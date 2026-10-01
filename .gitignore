@@ -1,0 +1,24 @@
+# secrets / local env
+.env
+.env.*
+!.env.example
+
+# local-only editor config (absolute paths)
+opencode.json
+
+# python / fastapi
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# os / ide
+.DS_Store
+.vscode/
+.idea/
+*.swp
