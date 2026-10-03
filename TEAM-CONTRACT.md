@@ -1,11 +1,14 @@
-# Team Contract · [Team name]
+# Team Contract · StackForge
 
 *Due with team lock, end of Week 3. Signed by everyone. Short beats ceremonial.*
 
 ## Members and roles
 | Name | GitHub | Primary role | Backup role |
-|---|---|---|---|
-|  |  |  |  |
+|---|---|---|
+| Jumber Pkhakadze | PhkhakadzeJumber |  AI engineer | UI designer
+| | | |
+| | | |
+|  | | |
 
 Roles rotate or stay fixed: [choose]. On Demo Day, anyone answers anything, so backup roles are how you learn each other's parts.
 

@@ -11,11 +11,8 @@
 | Member | GitHub username | Standing role |
 |---|---|---|
 | Jaba Adamia | jabaadamia | Repo keeper |
-|---|---|---|
 | Jumber Pkhakadze | PhkhakadzeJumber | Spec keeper |
-|---|---|---|
 | Irakli Abutidze | Irakli-Abutidze | Spec keeper |
-|---|---|---|
 | Giorgi Phurtseladze | mr-irrational | Eval keeper (from Week 4) |
 
 - **Repo keeper:** owns the repo; access, settings, branch rules, CI, tags. Makes the "ask first" changes to `.github/`.
