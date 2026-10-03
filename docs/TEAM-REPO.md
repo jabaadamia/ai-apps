@@ -1,4 +1,4 @@
-# Team Repo Guide · [Team name]
+# Team Repo Guide · StackForge
 
 *Your team's GitHub rulebook for the whole capstone, from Lab 2 to Demo Day. Copy this file to `docs/TEAM-REPO.md`, fill in section 1 together in Lab 2, and keep it true. Sections 2 to 11 are the course standard: they change only with my agreement (last section).*
 
@@ -11,9 +11,12 @@
 | Member | GitHub username | Standing role |
 |---|---|---|
 | Jaba Adamia | jabaadamia | Repo keeper |
-| | | Spec keeper |
-| | | Eval keeper (from Week 4) |
-| | |  |
+|---|---|---|
+| Jumber Pkhakadze | PhkhakadzeJumber | Spec keeper |
+|---|---|---|
+| Irakli Abutidze | Irakli-Abutidze | Spec keeper |
+|---|---|---|
+| Giorgi Phurtseladze | mr-irrational | Eval keeper (from Week 4) |
 
 - **Repo keeper:** owns the repo; access, settings, branch rules, CI, tags. Makes the "ask first" changes to `.github/`.
 - **Spec keeper:** `docs/spec.md` and `AGENTS.md` stay true and current.
