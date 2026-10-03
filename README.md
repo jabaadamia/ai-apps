@@ -1,9 +1,9 @@
-# [Product name]
+# MockMate
 
-**[One sentence: what it does, for whom.]**
-CS6920 capstone · Fall 2026 · [team name] · [member names]
+**AI software engineering interviewer, for companies interviewing or people preparing for interviews**
+CS6920 capstone · Fall 2026 · StackForge · Jaba Adamia, Jumber Pkhakadze, Giorgi Phurtseladze, Irakli Abutidze
 
-> Status: [Week N · what works today]
+> Status: [Week 3 · what works today: nothing]
 
 ## The problem
 Two or three sentences. Who hurts, and how, today.
