@@ -23,8 +23,8 @@ Teams of two: each person holds two roles. Roles decide who keeps a file honest,
 
 **Slice rota (recommended):** the person who drives the agent rotates every slice, and the reviewer is the next person in the rota, so everyone drives at least one slice before Week 4.
 
-Our capstone in one sentence: [product, for whom, why]
-Repo: [link] · Instructor access: [ZA-KIU collaborator / public] · Team OpenRouter key issued to: [name] (never paste the key here)
+Our capstone in one sentence: AI software engineering interviewer, for companies interviewing or people preparing for interviews
+Repo: [ai-apps](https://github.com/jabaadamia/ai-apps) · Instructor access: ZA-KIU collaborator · Team OpenRouter key issued to: jaba adamia (never paste the key here)
 
 ---
 

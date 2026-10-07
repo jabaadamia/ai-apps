@@ -1,4 +1,4 @@
-# Delegation log · [Product name]
+# Delegation log · MockMate
 
 One entry per delegation that mattered. Two minutes each. Lives at `docs/delegation-log.md`. HW1 asks for half a page of these.
 
