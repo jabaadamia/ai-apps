@@ -9,7 +9,7 @@ _Due with team lock, end of Week 3. Signed by everyone. Short beats ceremonial._
 | Jumber Pkhakadze    | PhkhakadzeJumber | AI engineer       | UI designer       |
 | Jaba Adamia         | jabaadamia       | Backend developer | AI engineer       |
 | Giorgi Phurtseladze | mr-irrational    | DevOps            | Frontend engineer |
-|                     |                  |                   |
+| Irakli Abutidze     | Irakli-Abutidze  | Frontend engineer | Deployment        |
 
 Roles rotate or stay fixed: rotate. On Demo Day, anyone answers anything, so backup roles are how you learn each other's parts.
 
