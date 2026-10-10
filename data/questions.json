@@ -1,0 +1,89 @@
+[
+  {
+    "id": "two-sum",
+    "kind": "coding",
+    "title": "Two Sum",
+    "difficulty": "easy",
+    "topics": ["arrays", "hash-map"],
+    "statement": "Given a list of integers nums and an integer target, return the indices of the two numbers that add up to target. Assume exactly one solution exists and do not reuse an element.",
+    "constraints": [
+      "2 <= len(nums) <= 10^4",
+      "Exactly one valid answer exists"
+    ],
+    "examples": [
+      {
+        "input": "nums = [2, 7, 11, 15], target = 9",
+        "output": "[0, 1]",
+        "explanation": "nums[0] + nums[1] = 2 + 7 = 9."
+      },
+      {
+        "input": "nums = [3, 2, 4], target = 6",
+        "output": "[1, 2]"
+      }
+    ],
+    "hints": [
+      "Think about what you need to remember while scanning the list once.",
+      "For each number, the complement (target minus the number) is what you are looking for.",
+      "A hash map from value to index turns the lookup into O(1)."
+    ],
+    "reference_solution": "def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i"
+  },
+  {
+    "id": "valid-parentheses",
+    "kind": "coding",
+    "title": "Valid Parentheses",
+    "statement": "Given a string containing only the characters '(', ')', '{', '}', '[' and ']', decide whether the brackets are closed in the correct order.",
+    "difficulty": "easy",
+    "topics": ["strings", "stack"],
+    "constraints": [
+      "1 <= len(s) <= 10^4",
+      "s consists of bracket characters only"
+    ],
+    "examples": [
+      {
+        "input": "s = \"()[]{}\"",
+        "output": "true"
+      },
+      {
+        "input": "s = \"(]\"",
+        "output": "false"
+      },
+      {
+        "input": "s = \"([)]\"",
+        "output": "false",
+        "explanation": "Brackets must close in the reverse order they were opened."
+      }
+    ],
+    "hints": [
+      "Which data structure remembers the most recent unclosed bracket?",
+      "Push opening brackets and pop when a matching closing bracket arrives.",
+      "A stack plus a closing-to-opening map solves it in one pass."
+    ],
+    "reference_solution": "def is_valid(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack"
+  },
+  {
+    "id": "parking-lot",
+    "kind": "oop-design",
+    "title": "Parking Lot",
+    "difficulty": "medium",
+    "topics": ["oop", "system-design"],
+    "statement": "Design a parking lot system with multiple floors and spot types (compact, regular, large). It must track free spots, park and unpark vehicles by license plate, and compute the fee from parked time. Explain your classes and their relationships.",
+    "requirements": [
+      "Multiple floors, each with spots of type compact, regular, or large",
+      "Park a vehicle by license plate; reject when no suitable spot is free",
+      "Unpark by license plate and report the fee based on parked time",
+      "A vehicle must fit the spot type (a truck cannot take a compact spot)"
+    ],
+    "deliverables": [
+      "Candidate classes with responsibilities",
+      "Relationships between classes (composition vs inheritance)",
+      "Key method signatures for park, unpark, and fee calculation"
+    ],
+    "hints": [
+      "Start by listing the nouns in the statement: which become classes?",
+      "Separate the concepts of spot, vehicle, ticket, and pricing.",
+      "Consider a spot-assignment strategy interface so compact/large rules can vary."
+    ],
+    "reference_solution": "Spot hierarchy (Spot <- CompactSpot/RegularSpot/LargeSpot) with can_fit(vehicle); Floor holds spots and finds a free fitting one; Ticket records plate, spot, entry time; PricingStrategy computes fee from duration; ParkingLot orchestrates park/unpark across floors."
+  }
+]
