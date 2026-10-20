@@ -21,3 +21,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** pending user review
 - **AGENTS.md change:** none needed
 - **Cost:** one session, first-try green
+
+### Entry 2 · Design Review documents
+- **Task:** write the Design Review package (`docs/DESIGN-REVIEW.md` + supporting docs) to the Lab-4 brief
+- **Delegated to:** opencode, with the Lab-4 brief, templates and the repo's spec/decisions as context
+- **Plan check:** the team chose long context over RAG and speech as the multimodal feature before any file was written; the agent drafted to those decisions
+- **Came back wrong:** the agent first proposed building a working RAG and reading usage logs; the team corrected it — no key exists, so the review is a design document, and the grounding choice is long context (see `docs/decisions/0003-long-context-over-rag.md`)
+- **Caught by:** the human read the Lab-4 source-of-truth page against the drafts and rejected the implementation scope
+- **Decision:** merged as docs at the Gate-3 PR
+- **AGENTS.md change:** grounding rules added, as Lab 4 (Part 4) requires: cite or refuse, never weaken a golden question
+- **Cost:** two sessions (one wasted on the RAG detour)

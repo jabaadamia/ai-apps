@@ -4,44 +4,55 @@
 People preparing for SWE interviews get almost no realistic practice. Peers are busy, and existing tools either give away solutions or grade nothing.
 
 ## Users
-Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds, done through a code editor plus chat. No whiteboard rounds.
+Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds, done through a code editor plus chat (or voice). No whiteboard rounds.
 
 ## Success criteria
-1. At least 3 people complete one full mock session (questions + code + final report) by Week 4.
-2. 100% of report responses validate against the rubric schema (checked by test, not by eye).
-3. Session latency stays reasonable once measured (baseline first, target after we have numbers).
+1. A session starts from the bank and bad input fails loudly: `POST /api/v1/sessions` returns the ordered questions the interviewer selected (optionally restricted to ids the candidate picked); a malformed payload returns 422 `{"error": ..., "field": ...}` (AC1, AC4).
+2. Every turn is safe and answers in the same mode: a turn returns one of `reply | question | hint | complete`, no response ever contains the solution to the current question, and a spoken answer gets a spoken reply (typed input gets text) (AC2, AC6, AC8).
+3. A finished session returns a report that validates against the rubric schema, including when the ~30-minute budget ends the session early (AC3).
+4. Cost and latency stay inside budget: median ≤ $0.02 per turn and p95 ≤ 6 s, read from `logs/usage.jsonl` at the Week 10 budget pass (AC7).
 
-## Core feature (Weeks 2 to 4 scope)
-One full interview session: the app asks questions from a fixed bank (leetcode-style + OOP design), the candidate answers in chat and writes code in the editor, and at the end the app returns one structured rubric report. Text chat first; speech comes later. Code is read-only for now (no execution). Hints during the session never reveal solutions.
+## Core feature (Weeks 2 to 6 scope)
+One full interview session, capped at about 30 minutes: the interviewer draws a set of questions from the bank (leetcode-style + OOP design, any difficulty) to fit that time — a hard problem or a design question may be the whole session — optionally restricted to ids the candidate picks but never required. The candidate answers in chat or by voice and writes code in the editor, and the interviewer replies in the same mode: speech for a spoken answer, text for a typed one. At the end the app returns one structured rubric report. Code is read-only for now (no execution). Hints during the session never reveal solutions.
+
+Two smaller features sit beside the core flow:
+- **Voice answers (Week 3, `lab3-multimodal`):** push-to-talk audio is transcribed, and a low-confidence transcript is confirmed with the candidate before it is used (`docs/confidence-policy.md`). A voice turn is answered with audio as well as text.
+- **Grounded help (Week 4, `lab4-rag`):** questions about the rubric, hint policy or session rules are answered only from MockMate's own policy documents, or refused. The corpus is small, so we ground with long context, not retrieval (`docs/decisions/0003-long-context-over-rag.md`).
 
 ## Context list
-- Question bank: fixed file in `data/`, written by us (leetcode-style + OOP design).
-- The session: its questions, the candidate's answers, code snapshots — request bodies, kept in memory for now.
+- Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design.
+- Policy documents: `data/corpus/` (rubric, hint policy, practice-only notice, session flow). The only source grounded help may cite.
+- The session: its questions, the candidate's answers, transcripts, code snapshots — request bodies, kept in memory for now.
 - The rubric: versioned in code next to the gateway (`src/llm.py` for now).
-- The model: reached only through `src/llm.py`; tests use a fake, never a key.
+- The model: reached only through `src/llm.py`; typed turns use `MODEL_ID`, voice turns use `VOICE_MODEL`; tests use a fake, never a key.
 
 ## Acceptance criteria
 - AC1: `POST /api/v1/sessions` starts a session from the bank and returns its questions.
-- AC2: `POST /api/v1/sessions/{id}/turn` accepts an answer + code snapshot and returns the next step (next question or hint, never a solution).
-- AC3: `POST /api/v1/sessions/{id}/report` returns the final rubric report as schema-valid JSON.
+- AC2: `POST /api/v1/sessions/{id}/turn` accepts an answer + code snapshot and returns the next step (`reply`, `question`, `hint` or `complete`), never a solution.
+- AC3: `POST /api/v1/sessions/{id}/report` returns the final rubric report as schema-valid JSON, also when the session ends at the time budget with a question unfinished.
 - AC4: malformed payloads return 422 with shape `{"error": ..., "field": ...}`.
 - AC5: every model call writes one log line (model, tokens in/out, cost_usd, latency_ms).
+- AC6: a low-confidence transcript is routed to confirm and is never scored until accepted (speech).
+- AC7: a grounded-help question is answered with a citation to a `data/corpus/` document or refused when no corpus sentence supports it; a citation that does not match a corpus document is refused, checked in code (long context, so refusal cannot come before the model call — `docs/decisions/0003-long-context-over-rag.md`).
+- AC8: a turn whose answer arrived by voice returns audio with its reply; a typed turn returns text only, and never audio.
 
 ## Napkin math
-~20 sessions/day × ~10 turns × (~2k tokens in + ~500 out) × 30 days ≈ 13M tokens/month. Exact $ follows the model price at the time; re-check before wiring the real model.
+A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design question, more for easy ones). Each model call carries the current question + hint ladder + turns (~3k tokens in, ~250 out); the whole corpus (~850 tokens) is added only on grounded-help turns. Typed turns use `MODEL_ID` at ≈ $0.0032; voice turns use `VOICE_MODEL` at ≈ $0.0030 for text in, text out and ~10 s of audio out, so the reply costs about the same either way. At 200 sessions/day × 12 turns × 30 days that is ≈ **$226/month** for interviewer turns, ≈ **$335/month** including grading, voice and grounded help (worked in `docs/DESIGN-REVIEW.md` §5), revisitable at the Week 10 budget pass. Exact $ follows the model price at the time; re-check before wiring the real model.
 
 ## Risks and safety
 - Report quality is subjective; tests pin down facts (schema, hints-not-solutions, error shape), not prose.
-- A user pastes someone else's take-home assignment expecting a solution → hint path refuses.
+- A user pastes someone else's take-home assignment expecting a solution → the hint path refuses (AC2/AC6).
+- Speech mis-transcription could score the wrong answer → low-confidence transcripts route to confirm, never to the grader (`docs/confidence-policy.md`).
+- A spoken reply could read code aloud or say something the text reply does not → the step is validated before it is spoken, and replies stay short and never contain code (AC8).
 - Practice only: output must never be presented or used as a hiring decision.
 
 ## Out of scope (for now)
-Speech in/out, code execution, auth, database, anything beyond a plain static page. Company-run automated interviews: later, if ever.
+Code execution, auth, database, retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
 
 ## First slice
 Criteria: AC1, AC4-on-stub (session start + 422 on bad input).
 Done when: `POST /api/v1/sessions` returns a session with bank questions, bad input returns 422 + error shape; `make test` green; CI green.
-Not in this slice: turns (AC2), report (AC3), log line (AC5), real model calls, frontend.
+Not in this slice: turns (AC2), report (AC3), log line (AC5), speech (AC6), grounded help (AC7), real model calls, frontend.
 
 ## Verification
 `make test` (runs `python -m pytest -q tests`). Green = all tests pass. `tests/` never calls a real model.
