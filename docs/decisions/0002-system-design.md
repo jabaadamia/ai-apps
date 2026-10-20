@@ -28,7 +28,7 @@
 - Interviewer drives via tool calls (`give_hint`, `advance_question`, `end_interview`); server validates each against policy. Hint caps enforced in code, not in prompts.
 - Anti-leak has 3 layers: spoken-style prompt (no code/algorithm reveal) + deterministic per-sentence filter + offline adversarial eval measuring leak rate. Prompts never contain hints or reference solutions.
 - Turns carry client `turn_id` (idempotent retries); concurrent turn on one session → `409`.
-- Speech is cascaded with sentence streaming (LLM streams → filter → TTS per sentence); realtime speech-to-speech rejected (bypasses policy/filter). Push-to-talk first, no VAD.
+- Speech is cascaded with sentence streaming (LLM streams → filter → TTS per sentence); realtime speech-to-speech rejected (bypasses policy/filter). Push-to-talk first, no VAD. **Week 4 update:** in the first build the voice turn is one call to an audio-capable model (`openai/gpt-audio-mini`) fed the *accepted transcript*, not raw audio, so the confidence filter still runs before the model and the separate TTS hop disappears. The cascade above is the target if reply quality or streaming needs it.
 - Grader: one call per question in parallel + summary call; scores aggregated in code; evidence must cite real turn ids; report states code was read, not executed.
 - Frontend migrates to React + TS + Vite with CodeMirror 6 and OpenAPI-generated types only when the static page outgrows itself.
 - Provider seams from day one: `LLM`/`STT`/`TTS` protocols with fakes; offline evals with scripted candidate personas (strong, weak, silent, off-topic, answer-demanding).

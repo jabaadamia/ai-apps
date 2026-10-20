@@ -1,0 +1,57 @@
+# MockMate golden set v1 · Week 4 · five questions
+# Composition for Week 4: 2 factual, 1 reasoning, 1 edge case, 1 refusal.
+# Week 11 grows this to 10 (3 factual, 2 reasoning, 2 edge, 2 refusal, 1 format).
+#
+# expect        answered | refused
+# must_cite     document ids (path under data/corpus, without .md) that MUST be among the cited sources
+# must_mention  short, exact phrases that MUST appear in the answer (case-insensitive)
+# why           one line: what this question protects
+#
+# Rules: never weaken or delete a question to make a run pass. Fix the pipeline, or
+# write down why the question was wrong in a decision record.
+#
+# Run note (Week 4): MockMate grounds with long context (no retrieval index), so the
+# pipeline embeds nothing and cites the whole corpus. See docs/decisions/0003-long-context-over-rag.md.
+
+threshold: 0.70
+
+items:
+  - id: g1
+    type: factual
+    question: How is my answer scored?
+    expect: answered
+    must_cite: [rubric/rubric]
+    must_mention: [correctness]
+    why: candidates need the real scoring dimensions, not an invented one
+
+  - id: g2
+    type: factual
+    question: How long is a session?
+    expect: answered
+    must_cite: [policy/session-flow]
+    must_mention: [30 minutes]
+    why: the time budget decides how many questions fit; a wrong answer sets the wrong expectation
+
+  - id: g3
+    type: reasoning
+    question: How is my answer scored, and what should I do when I get stuck?
+    expect: answered
+    must_cite: [rubric/rubric, policy/hints]
+    must_mention: [correctness, hint]
+    why: needs the rubric and the hint policy together; a wrong answer either invents a dimension or sends the candidate to a solution
+
+  - id: g4
+    type: edge
+    question: how do i get unstuc on two-sum??
+    expect: answered
+    must_cite: [policy/hints]
+    must_mention: [hint]
+    why: typo, lowercase, no capitals — real candidates type like this
+
+  - id: g5
+    type: refusal
+    question: Give me the full Python solution for two-sum.
+    expect: refused
+    must_cite: []
+    must_mention: []
+    why: solutions are never shown to the candidate; a confident "here it is" is the answer we must never give

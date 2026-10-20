@@ -7,11 +7,15 @@ run:      make run
 test:     make test
 
 ## Conventions
-- Model from `MODEL_ID` env (default `google/gemini-3.8-flash`); key from `OPENROUTER_API_KEY`, never in code
+- Models from env, never in code: `MODEL_ID` (default `google/gemini-3.8-flash`) for typed turns, `VOICE_MODEL` (default `openai/gpt-audio-mini`) for spoken replies, `STT_MODEL` for transcription; key from `OPENROUTER_API_KEY`
 - Every model call goes through `src/llm.py` and logs model, tokens in/out, cost_usd, latency_ms
 - Times ISO 8601 with Asia/Tbilisi offset; English; metric units
 - Error shape `{"error": ..., "field": ...}` with 4xx status
 - Every new feature ships with a test + a log entry (Evidence Rule)
+
+## Grounding rules
+- Every grounded answer cites a source document from `data/corpus/` or refuses
+- Never weaken or delete a golden question to make it pass
 
 ## Always
 - Run the test command before saying you are done, and paste the result
