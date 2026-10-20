@@ -26,9 +26,8 @@ in this slice. Fake data only, no PII.
   bad data hurts most; maps to the number-rule case in the template.
 - **Actual:** PASS — returned `422 {"error": "String should have at least 1 character", "field": "display_name"}`
   (first offender reported; parametrized cases for `level`/`focus_areas`/`years_experience` also `422`).
-- **How ran:** `test_create_rejects_bad_input` (parametrized bad-field matrix)
-  via `pytest hw1/PhkhakadzeJumber`, plus the combined bad payload above
-  through `TestClient`.
+- **How ran:** `test_create_rejects_bad_input` (parametrized) via
+  `pytest hw1/PhkhakadzeJumber`.
 
 ## 3. Refusal / unknown id (AC2 404)
 - **Input:** `GET /api/v1/users/00000000-0000-4000-8000-000000000000` (valid UUID, never created).
