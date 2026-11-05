@@ -29,5 +29,7 @@ test:     make test
 - Read or write .env, or print a key
 - Delete, skip, or weaken a test to make it pass
 - Push to main directly or merge your own PR
+- Put a caller, user or account id in a tool's arguments: identity comes from the request, never the model
+- Add a tool that deletes or sends anything without a person confirming it first
 
 <!-- Keep it under about 40 lines. It is loaded into every agent session: every line costs budget every time. -->

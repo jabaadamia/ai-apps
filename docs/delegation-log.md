@@ -31,3 +31,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** merged as docs at the Gate-3 PR
 - **AGENTS.md change:** grounding rules added, as Lab 4 (Part 4) requires: cite or refuse, never weaken a golden question
 - **Cost:** two sessions (one wasted on the RAG detour)
+
+### Entry 3 · Lab 5 tool frame
+- **Task:** the Lab 5 frame HW2 plugs into — contracts, registry, `call_tool`, model calls, MCP server, golden runner (no HW2 tool of my own here)
+- **Delegated to:** opencode, with the Lab 5 README and templates, the repo's spec, and `data/questions.json` as context
+- **Plan check:** the frame was specified task by task before any code (11 tasks, each ending in a green test run); the agent wrote each one, the human approved each commit
+- **Came back wrong:** three times. (1) The first `log_usage` design computed cost from a hardcoded price table; the human asked why the provider's own `usage.cost` was not used, and it was replaced. (2) Comments and test names carried the argument that produced them ("not what we computed", "rather than an estimate"); the human rejected that voice and they were rewritten to describe the code. (3) A missing `max_tokens` made the Model API refuse with 402; the agent first read that as a zero balance and had to retract it after a call with `max_tokens=32` succeeded
+- **Caught by:** the human reading the log line and the diff, then running the real call; and CI, which runs every test with no key
+- **Decision:** merged as the Lab 5 frame, tagged `lab5-tools-mcp`
+- **AGENTS.md change:** two `Never` lines — no caller or account id in tool arguments, and no tool that deletes or sends without a person confirming first
+- **Cost:** one session across six commits; three corrections, no wasted branches
