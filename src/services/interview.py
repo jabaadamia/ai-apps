@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 from src.ingest.bank import load_bank
+from src.schemas.sessions import QuestionOut, SessionOut
 
 
 class UnknownQuestionError(ValueError):
@@ -61,3 +62,18 @@ def start_session(
     )
     store.save(session)
     return session
+
+
+def to_out(session: Session) -> SessionOut:
+    """The one response shape for a session. QuestionOut drops hints and the reference solution."""
+    return SessionOut(
+        session_id=session.id,
+        status=session.status,
+        current_index=session.current_index,
+        questions=[QuestionOut(**question) for question in session.questions],
+    )
+
+
+# One store per process, shared by the HTTP door and the MCP door, so both see the same
+# sessions.
+STORE = InMemorySessionStore()
