@@ -2,7 +2,7 @@
 
 *One page. Every line is something an agent could build from and a test could check. Filled template: `Lab-4/templates/retrieval-spec.md`.*
 
-**Choice: long context, not retrieval** (decision [`0003`](decisions/0003-long-context-over-rag.md)). The corpus is six short documents, ~3,400 characters (~850 tokens), so it goes into the prompt whole: no embedding, no index, no k, no score threshold. Sections 2 and 3 record what we would build if the corpus grows; they are the switch plan, not the current design.
+**Choice: long context, not retrieval** (decision [`0003`](decisions/0003-long-context-over-rag.md)). The corpus is six short documents, ~3,400 characters (~850 tokens), so it goes into the prompt whole: no embedding, no index, no k, no score threshold. Sections 2 and 3 record what we would build if the corpus grows; they are the switch plan, not the current design. Since Week 7 the citation path is the `get_policy` tool, which serves one document per question and returns its path ([decision 0005](decisions/0005-policy-tool-over-whole-corpus.md)); there is still nothing to embed.
 
 ## 1 · What the documents are
 

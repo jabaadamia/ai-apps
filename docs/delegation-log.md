@@ -51,3 +51,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** merged as the frame correction. The tool, its `TOOLS` entry, its MCP registration and `evals/tools/team.yaml` are gone; the registry is empty; the gates, log line and loop keep their tests through `tests/support.py`, a contract and tool that exist only in the test suite. `tests/test_mcp.py` now fails if `start_session` comes back
 - **AGENTS.md change:** none needed — the "identity comes from the request, never the model" line already covers who creates a session
 - **Cost:** one session; the tag `lab5-tools-mcp` stays as it is, because it records the merge that happened
+
+### Entry 5 · get_policy tool for HW2
+- **Task:** AC7 through a tool whose citation is a value the server produced (HW2 product slice)
+- **Delegated to:** opencode, with AC7, the corpus, decision 0003 and the HW2 brief as context
+- **Plan check:** the contract was written before the code — one fixed set of six topics, a constant dict of six paths, then five cases — and the three registry questions were answered first: does the model have to ask for it, can it compute it, and what does it cost to keep out of the prompt
+- **Came back wrong:** twice, both caught by the suite rather than the plan. Three frame tests from the previous PR asserted the registry stayed empty, so they failed the moment the first real tool landed; they were rewritten to parametrise over the registry instead of naming a set. The first draft of `docs/tool-contracts.md` also listed `get_policy` in the owners table without a section behind it
+- **Caught by:** `pytest` on the branch, then the human reading the diff against the template
+- **Decision:** merged as the HW2 product pull request
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no wasted branches

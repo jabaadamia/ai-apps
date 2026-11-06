@@ -241,17 +241,18 @@ def test_an_empty_answer_is_not_passed_off_as_an_answer(log_at):
     assert reply.text.strip()
 
 
-def test_an_empty_registry_is_still_a_valid_model_call(log_at):
+def test_an_empty_registry_is_still_a_valid_model_call(log_at, monkeypatch):
+    monkeypatch.setattr(tools, "TOOLS", {})
     llm = fake_llm(turn(content="ok"))
     act.act("hi", llm=llm)
     assert llm.seen[0]["schemas"] == []
 
 
 def test_only_the_tools_this_caller_may_use_are_offered(log_at, monkeypatch):
-    monkeypatch.setitem(tools.TOOLS, "probe", probe())
     monkeypatch.setitem(tools.TOOLS, "review_answer",
                         Tool("review_answer", ProbeArgs, probe().run, offered_to=SIGNED_IN))
     llm = fake_llm(turn(content="ok"))
     act.act("hi", caller=None, llm=llm)
     offered = {schema["function"]["name"] for schema in llm.seen[0]["schemas"]}
-    assert offered == {"probe"}
+    assert offered == set(tools_for(None))
+    assert "review_answer" not in offered
