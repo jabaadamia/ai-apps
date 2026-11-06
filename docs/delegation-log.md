@@ -41,3 +41,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** merged as the Lab 5 frame, tagged `lab5-tools-mcp`
 - **AGENTS.md change:** two `Never` lines — no caller or account id in tool arguments, and no tool that deletes or sends without a person confirming first
 - **Cost:** one session across six commits; three corrections, no wasted branches
+
+### Entry 4 · Session start removed from the tool registry
+- **Task:** correct the Lab 5 frame before HW2 adds three tools on top of it (spec AC1, and the HW2 tool surface)
+- **Delegated to:** opencode, with the Lab 5 brief, the merged frame, and the HW2 brief as context
+- **Plan check:** the plan named the six files to touch, kept `POST /api/v1/sessions` and `src/services/interview.py` untouched, and replaced the tool's test coverage with a test-only contract instead of deleting it — approved before any edit
+- **Came back wrong:** the frame itself, one week earlier. `start_session` was the only capability that existed when the two-door frame was built, so it became the registry's first entry and the demo of both doors; that made "the model may create sessions" true in code, when sessions are created by the client and the model only runs inside one
+- **Caught by:** the human reading the registry while planning HW2, before the three student tools were written on top of it
+- **Decision:** merged as the frame correction. The tool, its `TOOLS` entry, its MCP registration and `evals/tools/team.yaml` are gone; the registry is empty; the gates, log line and loop keep their tests through `tests/support.py`, a contract and tool that exist only in the test suite. `tests/test_mcp.py` now fails if `start_session` comes back
+- **AGENTS.md change:** none needed — the "identity comes from the request, never the model" line already covers who creates a session
+- **Cost:** one session; the tag `lab5-tools-mcp` stays as it is, because it records the merge that happened
