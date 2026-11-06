@@ -1,14 +1,15 @@
 """The contract gate: what a tool accepts, checked before any tool code runs.
 
 The tests walk every Contract subclass, so a tool added later is covered without editing
-this file.
+this file. tests/support.py defines one more subclass, so the walk is never empty.
 """
 import json
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
-from src.contracts import IDENTITY_FIELDS, Contract, QuestionId, StartSession
+from src.contracts import IDENTITY_FIELDS, Contract, QuestionId
+from support import ProbeArgs
 
 
 def contracts() -> list[type[Contract]]:
@@ -90,11 +91,7 @@ def test_the_model_reads_a_docstring_as_the_description(model):
     assert (model.__doc__ or "").strip(), f"{model.__name__} has no description"
 
 
-# ---------------------------------------------------------------- StartSession, concretely
-
-
-def test_omitting_ids_means_the_whole_bank():
-    assert StartSession().question_ids is None
+# ---------------------------------------------------------------- QuestionId, concretely
 
 
 @pytest.mark.parametrize(
@@ -112,38 +109,14 @@ def test_omitting_ids_means_the_whole_bank():
     ],
 )
 def test_anything_that_is_not_a_question_id_is_refused(bad):
-    with pytest.raises(ValidationError) as caught:
-        StartSession(question_ids=[bad])
-    assert caught.value.errors()[0]["loc"] == ("question_ids", 0)
-
-
-def test_an_empty_list_is_refused_rather_than_meaning_all():
-    """None means the whole bank. [] meaning the same thing would be a silent surprise."""
     with pytest.raises(ValidationError):
-        StartSession(question_ids=[])
+        TypeAdapter(QuestionId).validate_python(bad)
 
 
-def test_the_list_has_a_ceiling():
-    with pytest.raises(ValidationError):
-        StartSession(question_ids=["two-sum"] * 11)
-
-
-def test_a_valid_selection_passes():
-    assert StartSession(question_ids=["two-sum", "parking-lot"]).question_ids == [
-        "two-sum",
-        "parking-lot",
-    ]
-
-
-def test_the_alias_is_usable_outside_a_contract():
-    """src/mcp_server.py annotates its function with QuestionId directly."""
-    from pydantic import TypeAdapter
-
-    adapter = TypeAdapter(QuestionId)
-    assert adapter.validate_python("valid-parentheses") == "valid-parentheses"
-    with pytest.raises(ValidationError):
-        adapter.validate_python("Valid Parentheses")
+@pytest.mark.parametrize("good", ["two-sum", "parking-lot", "valid-parentheses", "a1"])
+def test_a_real_question_id_passes(good):
+    assert TypeAdapter(QuestionId).validate_python(good) == good
 
 
 def test_the_schema_is_json_serialisable_so_both_doors_can_send_it():
-    assert json.loads(json.dumps(schema_of(StartSession)))["type"] == "object"
+    assert json.loads(json.dumps(schema_of(ProbeArgs)))["type"] == "object"

@@ -4,6 +4,10 @@ One entry per capability, pairing a name, a contract from src/contracts.py and a
 The same entry feeds both doors: src/act.py builds the function-calling schema from it and
 src/mcp_server.py calls the same function, so the two cannot describe a tool differently.
 
+The registry holds capabilities the model chooses to invoke. Session lifecycle is not one of
+them: starting a session is app code (`POST /api/v1/sessions`), because the model runs inside
+a session and does not create one.
+
 A refusal the caller can act on is raised as ToolFailure with a message that names the next
 step. Anything else is a bug and belongs in the logs, not in the model's context.
 """
@@ -14,12 +18,7 @@ from typing import Callable
 
 from pydantic import BaseModel
 
-from src.contracts import Contract, StartSession
-from src.ingest.bank import load_bank
-from src.schemas.sessions import SessionOut
-from src.services.interview import STORE, UnknownQuestionError
-from src.services.interview import start_session as create_session
-from src.services.interview import to_out
+from src.contracts import Contract
 
 # Who a request comes from. The harness has no accounts yet, so anything that carries a
 # caller id is treated as a signed-in user.
@@ -55,24 +54,7 @@ class Tool:
         }
 
 
-def start_session(args: StartSession) -> SessionOut:
-    """Start a practice session with the whole bank or the ids the caller chose."""
-    try:
-        session = create_session(STORE, question_ids=args.question_ids)
-    except UnknownQuestionError as exc:
-        known = ", ".join(sorted(question["id"] for question in load_bank()))
-        raise ToolFailure(
-            f"unknown question ids: {', '.join(exc.unknown)}. Available ids: {known}"
-        ) from None
-    return to_out(session)
-
-
-TOOLS: dict[str, Tool] = {
-    tool.name: tool
-    for tool in [
-        Tool("start_session", StartSession, start_session, effect=ADDS),
-    ]
-}
+TOOLS: dict[str, Tool] = {}
 
 
 def caller_kind(caller: str | None) -> str:

@@ -33,21 +33,7 @@ QuestionId = Annotated[
     Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", description="Question id, like two-sum"),
 ]
 
-MAX_QUESTIONS = 10
-
-
 class Contract(BaseModel):
     """Base class for every tool's arguments. Unknown fields are refused, not ignored."""
 
     model_config = ConfigDict(extra="forbid")
-
-
-class StartSession(Contract):
-    """Start a practice interview session and return its id with the questions in order. Changes state: the session exists afterwards."""
-
-    question_ids: list[QuestionId] | None = Field(
-        default=None,
-        min_length=1,
-        max_length=MAX_QUESTIONS,
-        description="Question ids to practise, in order. Omit to get the whole bank.",
-    )
