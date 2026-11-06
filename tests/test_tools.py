@@ -69,4 +69,6 @@ def test_a_visitor_only_sees_the_tools_that_change_nothing_or_add_to_it(monkeypa
     purge = Tool("purge_everything", ProbeArgs, PROBE.run, effect=DELETES)
     monkeypatch.setitem(tools.TOOLS, read.name, read)
     monkeypatch.setitem(tools.TOOLS, purge.name, purge)
-    assert set(tools_for(None)) == {"read_probe"}
+    offered = set(tools_for(None))
+    assert offered == set(tools.TOOLS) - {"purge_everything"}
+    assert "read_probe" in offered

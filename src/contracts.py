@@ -15,7 +15,7 @@ Tests: tests/test_contracts.py.
 """
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,7 +33,25 @@ QuestionId = Annotated[
     Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", description="Question id, like two-sum"),
 ]
 
+# One value per document in data/corpus/. The names are ours, not the model's: a topic selects
+# an entry in src.tools.POLICY_DOCS and is never joined to a path.
+PolicyTopic = Literal[
+    "rubric",
+    "hint-policy",
+    "practice-only",
+    "session-flow",
+    "coding-bank",
+    "oop-design-bank",
+]
+
+
 class Contract(BaseModel):
     """Base class for every tool's arguments. Unknown fields are refused, not ignored."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+class GetPolicy(Contract):
+    """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
+
+    topic: PolicyTopic = Field(description="Which policy document to read.")

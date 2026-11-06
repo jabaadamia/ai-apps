@@ -27,6 +27,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from src import tools
+from src.contracts import GetPolicy, PolicyTopic
+from src.schemas.policy import PolicyOut
 from src.tools import ToolFailure
 
 mcp = MCPServer(
@@ -49,6 +52,12 @@ def _run(body, args):
         return body(args)
     except ToolFailure as exc:
         raise ToolError(str(exc)) from None
+
+
+@mcp.tool(name="get_policy", annotations=READS)
+def get_policy(topic: PolicyTopic) -> PolicyOut:
+    """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
+    return _run(tools.get_policy, GetPolicy(topic=topic))
 
 
 if __name__ == "__main__":

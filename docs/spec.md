@@ -17,7 +17,7 @@ One full interview session, capped at about 30 minutes: the interviewer draws a 
 
 Two smaller features sit beside the core flow:
 - **Voice answers (Week 3, `lab3-multimodal`):** push-to-talk audio is transcribed, and a low-confidence transcript is confirmed with the candidate before it is used (`docs/confidence-policy.md`). A voice turn is answered with audio as well as text.
-- **Grounded help (Week 4, `lab4-rag`):** questions about the rubric, hint policy or session rules are answered only from MockMate's own policy documents, or refused. The corpus is small, so we ground with long context, not retrieval (`docs/decisions/0003-long-context-over-rag.md`).
+- **Grounded help (Week 4, `lab4-rag`):** questions about the rubric, hint policy or session rules are answered only from MockMate's own policy documents, or refused. The `get_policy` tool serves one document per question and returns the file it read, so the citation is a path the server produced; there is still no retrieval index (`docs/decisions/0005-policy-tool-over-whole-corpus.md`).
 
 ## Context list
 - Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design.
@@ -33,7 +33,7 @@ Two smaller features sit beside the core flow:
 - AC4: malformed payloads return 422 with shape `{"error": ..., "field": ...}`.
 - AC5: every model call writes one log line (model, tokens in/out, cost_usd, latency_ms).
 - AC6: a low-confidence transcript is routed to confirm and is never scored until accepted (speech).
-- AC7: a grounded-help question is answered with a citation to a `data/corpus/` document or refused when no corpus sentence supports it; a citation that does not match a corpus document is refused, checked in code (long context, so refusal cannot come before the model call — `docs/decisions/0003-long-context-over-rag.md`).
+- AC7: a grounded-help question is answered with a citation to a `data/corpus/` document or refused when no corpus sentence supports it; a citation that does not match a corpus document is refused, checked in code (the document is served by the `get_policy` tool, so `source` is a path the server returned — `docs/decisions/0005-policy-tool-over-whole-corpus.md`).
 - AC8: a turn whose answer arrived by voice returns audio with its reply; a typed turn returns text only, and never audio.
 
 ## Napkin math

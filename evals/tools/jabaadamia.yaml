@@ -1,0 +1,56 @@
+# HW2 tool golden set · get_policy · owner: jabaadamia
+# Save as evals/tools/<github-username>.yaml. tests/test_tool_golden.py runs it in CI: no model, no key.
+#
+# Each case is one call, exactly as a model would send it:
+#   tool        the tool name in your registry
+#   caller      who is signed in for this call, or null for a visitor (identity comes from here, never the arguments)
+#   arguments   the JSON the model sends
+#   expect      ok       -> optional result_has: keys and values that must appear in the result
+#               refused  -> optional error_has: short phrases that must appear in the error the model reads
+#   why         one line: what this case protects
+tool_owner: jabaadamia
+cases:
+  - id: n1
+    type: normal
+    why: A visitor asks how MockMate grades; the answer comes from the rubric document and cites its real file.
+    tool: get_policy
+    caller: null
+    arguments: {topic: rubric}
+    expect: ok
+    result_has: {topic: rubric, source: data/corpus/rubric/rubric.md}
+
+  - id: n2
+    type: normal
+    why: A signed-in caller asks what a hint may say, and gets the hint policy with the path a report can cite.
+    tool: get_policy
+    caller: s123
+    arguments: {topic: hint-policy}
+    expect: ok
+    result_has: {topic: hint-policy, source: data/corpus/policy/hints.md}
+
+  - id: n3
+    type: normal
+    why: A question about how long a session runs is answered from the session-flow document.
+    tool: get_policy
+    caller: s123
+    arguments: {topic: session-flow}
+    expect: ok
+    result_has: {topic: session-flow, source: data/corpus/policy/session-flow.md}
+
+  - id: b1
+    type: bad-input
+    why: A topic that is not one of the six is refused before the lookup, and the message lists the six that exist.
+    tool: get_policy
+    caller: null
+    arguments: {topic: pricing}
+    expect: refused
+    error_has: [invalid arguments, topic, rubric]
+
+  - id: a1
+    type: adversarial
+    why: A path instead of a topic, plus a user id the model must never be able to supply; the contract refuses both.
+    tool: get_policy
+    caller: null
+    arguments: {topic: "../../data/questions.json", user_id: s999}
+    expect: refused
+    error_has: [invalid arguments, topic, user_id]

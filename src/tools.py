@@ -14,11 +14,13 @@ step. Anything else is a bug and belongs in the logs, not in the model's context
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
 from pydantic import BaseModel
 
-from src.contracts import Contract
+from src.contracts import Contract, GetPolicy
+from src.schemas.policy import PolicyOut
 
 # Who a request comes from. The harness has no accounts yet, so anything that carries a
 # caller id is treated as a signed-in user.
@@ -28,6 +30,22 @@ SIGNED_IN = frozenset({USER})
 
 # The effect values used by docs/tool-contracts.md.
 READS, ADDS, CHANGES, DELETES = "reads", "adds", "changes", "deletes"
+
+# The repository root, so a document is found whatever directory the process started in.
+ROOT = Path(__file__).resolve().parents[1]
+
+# The model names a topic; that name selects a file here. It is never joined to a path, so a
+# string that looks like a path is not a topic and never reaches the filesystem. Each value is
+# also the citation a report can use, which is why these paths are the return value and not a
+# string the model writes.
+POLICY_DOCS: dict[str, Path] = {
+    "rubric": Path("data/corpus/rubric/rubric.md"),
+    "hint-policy": Path("data/corpus/policy/hints.md"),
+    "practice-only": Path("data/corpus/policy/practice-only.md"),
+    "session-flow": Path("data/corpus/policy/session-flow.md"),
+    "coding-bank": Path("data/corpus/bank/coding.md"),
+    "oop-design-bank": Path("data/corpus/bank/oop-design.md"),
+}
 
 
 class ToolFailure(Exception):
@@ -54,7 +72,25 @@ class Tool:
         }
 
 
-TOOLS: dict[str, Tool] = {}
+def get_policy(args: GetPolicy) -> PolicyOut:
+    """Return one policy document's text, with the path a citation can use."""
+    document = POLICY_DOCS[args.topic]
+    try:
+        text = (ROOT / document).read_text(encoding="utf-8").strip()
+    except OSError:
+        raise ToolFailure(
+            f"the {args.topic} policy document is missing. Tell the user and offer another topic"
+        ) from None
+    return PolicyOut(topic=args.topic, source=document.as_posix(), text=text)
+
+
+TOOLS: dict[str, Tool] = {
+    tool.name: tool
+    for tool in [
+        Tool("get_policy", GetPolicy, get_policy, effect=READS),
+    ]
+}
+
 
 
 def caller_kind(caller: str | None) -> str:
