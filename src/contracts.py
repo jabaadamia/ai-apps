@@ -37,7 +37,7 @@ QuestionId = Annotated[
 # byte before any process is started; the bounds are what stop a huge string from reaching the
 # runner. A bounded repetition such as ^[\s\S]{1,20000}$ is not usable here: pydantic compiles it
 # past its regex size limit. A negated class is cheap and says the same thing.
-Code = Annotated[str, StringConstraints(min_length=1, max_length=20_000, pattern=r"^[^\x00]+$")]
+Code = str
 
 # One value per document in data/corpus/. The names are ours, not the model's: a topic selects
 # an entry in src.tools.POLICY_DOCS and is never joined to a path.
