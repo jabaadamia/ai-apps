@@ -13,14 +13,14 @@ Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds
 4. Cost and latency stay inside budget: median ≤ $0.02 per turn and p95 ≤ 6 s, read from `logs/usage.jsonl` at the Week 10 budget pass (AC7).
 
 ## Core feature (Weeks 2 to 6 scope)
-One full interview session, capped at about 30 minutes: the interviewer draws a set of questions from the bank (leetcode-style + OOP design, any difficulty) to fit that time — a hard problem or a design question may be the whole session — optionally restricted to ids the candidate picks but never required. The candidate answers in chat or by voice and writes code in the editor, and the interviewer replies in the same mode: speech for a spoken answer, text for a typed one. At the end the app returns one structured rubric report. Code is read-only for now (no execution). Hints during the session never reveal solutions. The app creates and owns the session (`POST /api/v1/sessions`); the model runs inside a session and never starts one.
+One full interview session, capped at about 30 minutes: the interviewer draws a set of questions from the bank (leetcode-style + OOP design, any difficulty) to fit that time — a hard problem or a design question may be the whole session — optionally restricted to ids the candidate picks but never required. The candidate answers in chat or by voice and writes code in the editor, and the interviewer replies in the same mode: speech for a spoken answer, text for a typed one. At the end the app returns one structured rubric report. The interviewer can run the candidate's Python against a coding question's hidden tests with the `run_tests` tool and gets back counts and reasons only — never the tests, the expected answers or the reference solution; the code runs in a separate, time- and resource-limited process, which is not a container and not a security boundary (`docs/decisions/0006-code-execution-in-a-subprocess.md`). Hints during the session never reveal solutions. The app creates and owns the session (`POST /api/v1/sessions`); the model runs inside a session and never starts one.
 
 Two smaller features sit beside the core flow:
 - **Voice answers (Week 3, `lab3-multimodal`):** push-to-talk audio is transcribed, and a low-confidence transcript is confirmed with the candidate before it is used (`docs/confidence-policy.md`). A voice turn is answered with audio as well as text.
 - **Grounded help (Week 4, `lab4-rag`):** questions about the rubric, hint policy or session rules are answered only from MockMate's own policy documents, or refused. The `get_policy` tool serves one document per question and returns the file it read, so the citation is a path the server produced; there is still no retrieval index (`docs/decisions/0005-policy-tool-over-whole-corpus.md`).
 
 ## Context list
-- Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design.
+- Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design. Each coding question also carries its entry function and hidden tests (`entry`, `tests`), which never leave the server.
 - Policy documents: `data/corpus/` (rubric, hint policy, practice-only notice, session flow). The only source grounded help may cite.
 - The session: its questions, the candidate's answers, transcripts, code snapshots — request bodies, kept in memory for now.
 - The rubric: versioned in code next to the gateway (`src/llm.py` for now).
@@ -47,7 +47,7 @@ A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design qu
 - Practice only: output must never be presented or used as a hiring decision.
 
 ## Out of scope (for now)
-Code execution, auth, database, retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
+Code execution in any language but Python, or inside a container or VM; auth, database, retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
 
 ## First slice
 Criteria: AC1, AC4-on-stub (session start + 422 on bad input).

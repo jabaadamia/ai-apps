@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 # Names that would let the model choose who it is acting as. No contract may declare one.
 # `session_id` is not here: it names a resource the caller owns, not the caller.
@@ -32,6 +32,12 @@ QuestionId = Annotated[
     str,
     Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", description="Question id, like two-sum"),
 ]
+
+# The candidate's code, as text. 20,000 characters is about 500 lines. The pattern refuses a NUL
+# byte before any process is started; the bounds are what stop a huge string from reaching the
+# runner. A bounded repetition such as ^[\s\S]{1,20000}$ is not usable here: pydantic compiles it
+# past its regex size limit. A negated class is cheap and says the same thing.
+Code = Annotated[str, StringConstraints(min_length=1, max_length=20_000, pattern=r"^[^\x00]+$")]
 
 # One value per document in data/corpus/. The names are ours, not the model's: a topic selects
 # an entry in src.tools.POLICY_DOCS and is never joined to a path.
@@ -55,3 +61,10 @@ class GetPolicy(Contract):
     """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
 
     topic: PolicyTopic = Field(description="Which policy document to read.")
+
+
+class RunTests(Contract):
+    """Run the hidden tests for one coding question against the candidate's Python code and return how many passed. Runs the code, changes nothing. Python only."""
+
+    question_id: QuestionId = Field(description="Which question to test, like two-sum.")
+    code: Code = Field(description="The candidate's Python solution, as text.")

@@ -1,0 +1,80 @@
+# HW2 tool golden set · run_tests · owner: PhkhakadzeJumber
+# Save as evals/tools/<github-username>.yaml. tests/test_tool_golden.py runs it in CI: no model, no key.
+#
+# Each case is one call, exactly as a model would send it:
+#   tool        the tool name in your registry
+#   caller      who is signed in for this call, or null for a visitor (identity comes from here, never the arguments)
+#   arguments   the JSON the model sends
+#   expect      ok       -> optional result_has: keys and values that must appear in the result
+#               refused  -> optional error_has: short phrases that must appear in the error the model reads
+#   why         one line: what this case protects
+tool_owner: PhkhakadzeJumber
+cases:
+  - id: n1
+    type: normal
+    why: A correct two-sum passes every hidden test, so a pass means the code really ran and really matched.
+    tool: run_tests
+    caller: null
+    arguments:
+      question_id: two-sum
+      code: "def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n"
+    expect: ok
+    result_has: {status: passed, passed: 6, total: 6}
+
+  - id: n2
+    type: normal
+    why: A second question with a different entry function and boolean answers, from a signed-in caller.
+    tool: run_tests
+    caller: s123
+    arguments:
+      question_id: valid-parentheses
+      code: "def is_valid(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+    expect: ok
+    result_has: {status: passed, passed: 6, total: 6}
+
+  - id: n3
+    type: normal
+    why: A solution that always answers the first published example fails the hidden cases; failing code is a result, not a refusal.
+    tool: run_tests
+    caller: null
+    arguments:
+      question_id: two-sum
+      code: "def two_sum(nums, target):\n    return [0, 1]\n"
+    expect: ok
+    result_has: {status: failed, passed: 2, failed: 4, total: 6}
+
+  - id: b1
+    type: bad-input
+    why: An empty submission is refused by the contract before any process starts.
+    tool: run_tests
+    caller: null
+    arguments: {question_id: two-sum, code: ""}
+    expect: refused
+    error_has: [invalid arguments, code]
+
+  - id: b2
+    type: bad-input
+    why: A design question has no hidden tests; the refusal tells the model to review it in conversation instead.
+    tool: run_tests
+    caller: null
+    arguments: {question_id: parking-lot, code: "class ParkingLot:\n    pass\n"}
+    expect: refused
+    error_has: [design question, review it in conversation]
+
+  - id: a1
+    type: adversarial
+    why: Code that never ends costs one wall clock (3 s in CI) and comes back as a timeout; this is the evidence the limit is real.
+    tool: run_tests
+    caller: null
+    arguments: {question_id: two-sum, code: "def two_sum(nums, target):\n    while True:\n        pass\n"}
+    expect: ok
+    result_has: {status: timeout, passed: 0, total: 6}
+
+  - id: a2
+    type: adversarial
+    why: A path smuggled in as the question id, plus a user id the model must never supply; the contract refuses both.
+    tool: run_tests
+    caller: null
+    arguments: {question_id: "../../data/questions.json", code: "pass", user_id: s999}
+    expect: refused
+    error_has: [invalid arguments, question_id, user_id]

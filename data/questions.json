@@ -5,7 +5,7 @@
     "title": "Two Sum",
     "difficulty": "easy",
     "topics": ["arrays", "hash-map"],
-    "statement": "Given a list of integers nums and an integer target, return the indices of the two numbers that add up to target. Assume exactly one solution exists and do not reuse an element.",
+    "statement": "Implement two_sum(nums, target). Given a list of integers nums and an integer target, return the indices of the two numbers that add up to target. Assume exactly one solution exists and do not reuse an element.",
     "constraints": [
       "2 <= len(nums) <= 10^4",
       "Exactly one valid answer exists"
@@ -26,13 +26,22 @@
       "For each number, the complement (target minus the number) is what you are looking for.",
       "A hash map from value to index turns the lookup into O(1)."
     ],
+    "entry": "two_sum",
+    "tests": [
+      {"args": [[2, 7, 11, 15], 9], "expect": [0, 1]},
+      {"args": [[3, 2, 4], 6], "expect": [1, 2]},
+      {"args": [[3, 3], 6], "expect": [0, 1]},
+      {"args": [[1, 5, 9, -2], 7], "expect": [2, 3]},
+      {"args": [[0, 4, 3, 0], 0], "expect": [0, 3]},
+      {"args": [[-3, 4, 3, 90], 0], "expect": [0, 2]}
+    ],
     "reference_solution": "def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i"
   },
   {
     "id": "valid-parentheses",
     "kind": "coding",
     "title": "Valid Parentheses",
-    "statement": "Given a string containing only the characters '(', ')', '{', '}', '[' and ']', decide whether the brackets are closed in the correct order.",
+    "statement": "Implement is_valid(s). Given a string s containing only the characters '(', ')', '{', '}', '[' and ']', decide whether the brackets are closed in the correct order.",
     "difficulty": "easy",
     "topics": ["strings", "stack"],
     "constraints": [
@@ -58,6 +67,15 @@
       "Which data structure remembers the most recent unclosed bracket?",
       "Push opening brackets and pop when a matching closing bracket arrives.",
       "A stack plus a closing-to-opening map solves it in one pass."
+    ],
+    "entry": "is_valid",
+    "tests": [
+      {"args": ["()[]{}"], "expect": true},
+      {"args": ["(]"], "expect": false},
+      {"args": ["{[]}"], "expect": true},
+      {"args": ["(("], "expect": false},
+      {"args": ["]"], "expect": false},
+      {"args": ["([{}])()"], "expect": true}
     ],
     "reference_solution": "def is_valid(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack"
   },

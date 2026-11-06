@@ -19,6 +19,7 @@ def test_create_session_returns_bank_questions() -> None:
         assert {"id", "kind", "title", "difficulty", "statement"} <= set(question)
         assert "hints" not in question
         assert "reference_solution" not in question
+        assert "tests" not in question  # run_tests' hidden cases, with their expected answers
 
 
 def test_bank_shape_per_kind() -> None:

@@ -19,8 +19,11 @@ from typing import Callable
 
 from pydantic import BaseModel
 
-from src.contracts import Contract, GetPolicy
+from src import runner
+from src.contracts import Contract, GetPolicy, RunTests
+from src.ingest.bank import load_bank
 from src.schemas.policy import PolicyOut
+from src.schemas.run import RunOut
 
 # Who a request comes from. The harness has no accounts yet, so anything that carries a
 # caller id is treated as a signed-in user.
@@ -84,10 +87,39 @@ def get_policy(args: GetPolicy) -> PolicyOut:
     return PolicyOut(topic=args.topic, source=document.as_posix(), text=text)
 
 
+def run_tests(args: RunTests) -> RunOut:
+    """Run a question's hidden tests against the candidate's code; return counts and reasons only.
+
+    The question is looked up here, by id, in the bank: the id selects an entry and is never joined
+    to a path. Inputs, expected values and the reference solution stay on this side; the result
+    carries test numbers and reasons, never data (src/runner.py, src/schemas/run.py).
+    """
+    question = next((q for q in load_bank() if q["id"] == args.question_id), None)
+    if question is None:
+        raise ToolFailure(
+            f"there is no question called {args.question_id!r}; ask which question the candidate means"
+        )
+    if question["kind"] != "coding":
+        raise ToolFailure(
+            f"{args.question_id} is a design question, so there is nothing to execute; "
+            "review it in conversation instead"
+        )
+    if not question.get("entry") or not question.get("tests"):
+        raise ToolFailure(
+            f"{args.question_id} has no hidden tests yet, so its code cannot be run; "
+            "review the code in conversation instead"
+        )
+    return runner.run(args.question_id, question["entry"], question["tests"], args.code)
+
+
 TOOLS: dict[str, Tool] = {
     tool.name: tool
     for tool in [
         Tool("get_policy", GetPolicy, get_policy, effect=READS),
+        # reads: no product state changes. It does run work on the host, which is why the MCP door
+        # annotates it ACTS, not READS (docs/tool-contracts.md, run_tests). Offered to everyone,
+        # like get_policy: it needs no identity, and the wall clock caps what one call can spend.
+        Tool("run_tests", RunTests, run_tests, effect=READS, offered_to=EVERYONE),
     ]
 }
 
