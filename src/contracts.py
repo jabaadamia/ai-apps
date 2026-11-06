@@ -54,4 +54,4 @@ class Contract(BaseModel):
 class GetPolicy(Contract):
     """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
 
-    topic: PolicyTopic = Field(description="Which policy document to read.")
+    topic: str = Field(description="Which policy document to read.")
