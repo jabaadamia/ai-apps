@@ -61,3 +61,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** merged as the HW2 product pull request
 - **AGENTS.md change:** none needed
 - **Cost:** one session; no wasted branches
+
+### Entry 6 · run_tests tool for HW2
+- **Task:** `run_tests`, the first tool that executes candidate code: hidden tests in the bank, a child process per case, counts and reasons back, never data (HW2 product slice)
+- **Delegated to:** Claude Code (Opus 5.5), with AGENTS.md, the HW2 brief and templates, `docs/tool-contracts.md`, the frame and its tests, and a prompt listing the expected traps
+- **Plan check:** the agent read the repo and brief first and proposed a plan before any edit: files, contract, process shape, tests, the lock for the red run. The human approved it with three decisions: the team had agreed to execution, Windows is a supported dev platform (so rlimit tests skip there with a reason), and nothing is committed or pushed by the agent
+- **Came back wrong:** the plan caught three things the prompt had assumed. `offered_to=SIGNED_IN` was not actually available: `tests/test_mcp.py` requires the MCP door to expose exactly what a visitor is offered. "Writes 100 MB → SIGXFSZ → error" is not what happens: Python ignores SIGXFSZ, so the write raises `OSError` at 1 MiB, and the test asserts the file stops there instead. And the bank lookup could not live in `src/runner.py`, because `ToolFailure` lives in `src/tools.py`, which imports the runner. The agent itself got three things wrong. Its first `tests/test_runner.py` was a broken stub importing a module that does not exist, replaced before any run. One shell edit of the docs failed on quoting and changed nothing. Its red-run prediction listed five failures, and the dry run showed six: it missed `test_the_longest_code_the_contract_allows_is_accepted`
+- **Caught by:** `pytest` on Windows (185 passed, 5 skipped) and on Linux, Python 3.11, as a non-root user in a `python:3.11-slim` container (190 passed, none skipped), plus a dry run of the red run (`Code = str`) in the same container before anything was pushed
+- **Decision:** to go up as the HW2 product pull request for a teammate to review and merge; the agent did not commit, push or merge
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no wasted branches

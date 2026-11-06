@@ -5,10 +5,11 @@ in `src/contracts.py`, the body and the entry in `src/tools.py`, or the registra
 `src/mcp_server.py`. Tests: `tests/test_tools.py`, `tests/test_act.py`, `tests/test_mcp.py`,
 `tests/test_tool_golden.py`.*
 
-**One tool so far.** `get_policy` is the registry's first real entry, and the first tool added
-after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests` and
-`request_hint` arrive in their own product pull requests; each adds its section here, its
-`evals/tools/<username>.yaml`, and the tests below pick it up without edits.
+**Two tools so far.** `get_policy` was the registry's first real entry, and the first tool added
+after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests` is the
+second, and the first that runs code. `request_hint` arrives in its own product pull request; it
+adds its section here and its `evals/tools/<username>.yaml`, and the tests below pick it up
+without edits.
 
 ## What belongs in the registry
 
@@ -105,14 +106,75 @@ log files.
 
 **Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and `error_kind` on a refusal. No caller and no topic value: which policy a person read is not kept.
 
+## `run_tests`
+
+**In one sentence, for the model:** Run the hidden tests for one coding question against the candidate's Python code and return how many passed. Runs the code, changes nothing. Python only.
+
+| | |
+|---|---|
+| **Effect** | reads. No product state changes: no session, bank or log content is edited. It does start processes on the host, which is why its MCP annotation is `ACTS`, not `READS` (see below) |
+| **Undo** | nothing to undo: the temporary directory and every child process are gone when the call returns |
+| **Idempotent?** | yes for the product. The same code returns the same counts, unless it depends on time or randomness |
+| **Offered to** | everyone, visitors included, like `get_policy`. It needs no identity, and the 8 s per-call wall clock caps what one call can spend. (`tests/test_mcp.py` also requires the MCP door to expose exactly what a visitor is offered) |
+| **Identity from** | not needed. No tool accepts a caller |
+| **Touches** | the question bank (`data/questions.json`, read only, by id); one temporary directory holding `solution.py`, `case.json` and the verdict; one child `python -I -S -B src/harness.py` per test case. No network, no model, no other file written |
+| **Must never** | return a test input, an expected output, the reference solution, a traceback or the candidate's code; put the code in a log line or an error; treat a missing verdict as a pass; be described as a sandbox or a container |
+
+**Inputs.** Every string has a pattern; unknown fields are refused.
+
+| Argument | Type | Constraint | Description the model reads |
+|---|---|---|---|
+| `question_id` | string | `QuestionId`: `^[a-z0-9]+(-[a-z0-9]+)*$`, so a path, `two_sum` or `TWO-SUM` is refused | Which question to test, like two-sum. |
+| `code` | string | `Code`: 1 to 20,000 characters, no NUL byte (`^[^\x00]+$`). The bound is what stops a 10 MB body from becoming a process | The candidate's Python solution, as text. |
+
+**Result.** `RunOut` (`src/schemas/run.py`): `question_id`, `status` (`passed`, `failed`, `timeout` or `error`), `passed`, `failed`, `total` (`passed + failed == total` always, enforced by the model; `failed` counts everything that did not pass, including cases not tried after a timeout), `failures` (at most 3, each at most 200 characters, a test number and a reason: `test 2 of 6: wrong answer`, `test 4 of 6: the code raised ValueError`, `test 5 of 6: did not return JSON`) and `message` (one sentence naming the next step).
+
+`status` precedence: `timeout` if any case ran out of time; `error` if the code did not import, does not define the function, or any case could not be judged (it exited, crashed, hit a limit, raised `SystemExit` or `MemoryError`, or returned something that is not JSON); `failed` if every case was judged and some were wrong or raised an ordinary exception; otherwise `passed`. A timeout is a result, not a refusal: the tool worked, the code did not finish.
+
+**How it runs** (`src/runner.py`, `src/harness.py`, `docs/decisions/0006-code-execution-in-a-subprocess.md`). One fresh child per case, with cwd a fresh temp dir, `env={}`, stdin/stdout/stderr on `DEVNULL`, a new session, 3 s per case and 8 s per call on the parent's clock, and on expiry a kill of the whole process group. The child sets rlimits (CPU 4 s, address space 512 MiB, file size 1 MiB, 64 open files, 32 processes; hard equal to soft) before it imports the candidate, receives only the entry name and the arguments, and writes one verdict file. The parent compares `json.dumps(got, sort_keys=True)` with the expected value it kept: strict about `true` vs `1` and `1` vs `1.0`, order-sensitive inside lists. This is process isolation, not a container: it protects the host from accidents and unbounded work, not from a determined program reading files it can reach.
+
+**Expected failures.**
+
+| When | Message the model reads |
+|---|---|
+| empty code, more than 20,000 characters, or a NUL byte | `invalid arguments: code: ...`; no process is started |
+| a path or malformed id as `question_id` | `invalid arguments: question_id: String should match pattern ...` |
+| any extra field, such as `user_id` | `invalid arguments: user_id: Extra inputs are not permitted` |
+| a well-formed id that is not in the bank | `there is no question called 'a1'; ask which question the candidate means` |
+| a design question | `parking-lot is a design question, so there is nothing to execute; review it in conversation instead` |
+| a coding question with no hidden tests | `<id> has no hidden tests yet, so its code cannot be run; review the code in conversation instead` |
+
+These are results, not refusals, so `ok` is true and the message says what to do: `the code did not finish within 3 seconds; ...`, `the code did not import: SyntaxError on line 4; ...` (a line number, never the text), `the code does not define two_sum; ask the candidate to write a function named two_sum ...`, `the code did not import: ModuleNotFoundError; only the Python standard library is available ...`.
+
+**Tests and golden cases.**
+
+| Case | Expect | Where |
+|---|---|---|
+| a valid call, both coding questions | the reference solution passes all six hidden tests | `tests/test_run_tests.py`, `evals/tools/PhkhakadzeJumber.yaml` `n1`, `n2` |
+| a wrong or memorised solution | `failed`, counted, at most 3 reasons, no data | `tests/test_runner.py`, `tests/test_run_tests.py`, golden `n3` |
+| invalid arguments (empty, too long, NUL, path, missing id) | refused before any process starts | `tests/test_run_tests.py`, golden `b1` |
+| a design question | refused with the next step | `tests/test_run_tests.py`, golden `b2` |
+| identity in the arguments | refused | `tests/test_run_tests.py`, golden `a2` |
+| adversarial: an infinite loop | `timeout` in about 3 s, the parent survives | `tests/test_runner.py`, golden `a1` |
+| adversarial: path as `question_id` plus `user_id` | refused on both | golden `a2` |
+| adversarial: `os._exit`, `sys.exit`, `input()`, a syntax error, a missing function, 10 MB of print, a FIFO verdict, a non-JSON or huge return | `error` or `failed` as above; never `passed`, never a hang | `tests/test_runner.py` |
+| what the child can reach: cwd, `.env`, the API key, third-party imports | nothing from the repo, no key, no `PATH`, stdlib only | `tests/test_runner.py` |
+| resource limits: values set, write bomb, memory bomb, fork bomb | set and enforced (Linux; skipped with the reason on Windows, and `RLIMIT_AS` on macOS) | `tests/test_runner.py` |
+| hidden tests never reach a session response | `tests` absent from every question | `tests/test_sessions.py` |
+| not offered to this caller; the MCP door | shared gate; same schema, same body | `tests/test_act.py`, `tests/test_mcp.py` |
+
+**Why `ACTS` and `reads` differ.** `Tool.effect` answers "what happens to product state": nothing, so `reads`, and a visitor may be offered it. The MCP annotation answers "what should a host tell its user": this call executes code someone else wrote on the server's machine, so `read_only_hint` would be a false claim, and `src/mcp_server.py` registers it with `ACTS` (not read-only, not destructive, not idempotent).
+
+**Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and `error_kind` on a refusal. Never the code, the question id or the result. A timed-out run shows up as `latency_ms` around 3000, which is the evidence the wall clock ran.
+
 ---
 
 ## Owners
 
 | Tool | Owner | Mechanism | Effect | Lands in |
 |---|---|---|---|---|
-| `get_policy` | jabaadamia | provenance: the citation is a value the server produced | reads | this pull request |
-| `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | HW2 product PR |
+| `get_policy` | jabaadamia | provenance: the citation is a value the server produced | reads | #17 |
+| `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | this pull request |
 | `request_hint` | mr-irrational | absence: the answer is not in the prompt at all | reads | HW2 product PR |
 
 **Adding a tool takes four edits, one file and one test line:** a contract class in

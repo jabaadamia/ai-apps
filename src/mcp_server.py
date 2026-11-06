@@ -28,8 +28,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from src import tools
-from src.contracts import GetPolicy, PolicyTopic
+from src.contracts import Code, GetPolicy, PolicyTopic, QuestionId, RunTests
 from src.schemas.policy import PolicyOut
+from src.schemas.run import RunOut
 from src.tools import ToolFailure
 
 mcp = MCPServer(
@@ -58,6 +59,15 @@ def _run(body, args):
 def get_policy(topic: PolicyTopic) -> PolicyOut:
     """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
     return _run(tools.get_policy, GetPolicy(topic=topic))
+
+
+# ACTS, not READS: run_tests changes no product state (Tool.effect is "reads"), but it starts
+# processes and runs code someone else wrote on this host. A host should not present that to its
+# user as a read.
+@mcp.tool(name="run_tests", annotations=ACTS)
+def run_tests(question_id: QuestionId, code: Code) -> RunOut:
+    """Run the hidden tests for one coding question against the candidate's Python code and return how many passed. Runs the code, changes nothing. Python only."""
+    return _run(tools.run_tests, RunTests(question_id=question_id, code=code))
 
 
 if __name__ == "__main__":
