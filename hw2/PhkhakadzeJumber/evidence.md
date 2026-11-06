@@ -1,8 +1,8 @@
 # HW2 · Evidence · `run_tests` · PhkhakadzeJumber
 
 *`evals/tools/PhkhakadzeJumber.yaml`, run by `tests/test_tool_golden.py` in the CI job `test` that
-runs `pytest -q tests`. The results below come from a local run through `call_tool()` on
-6 November 2026, with no model and no key. TODO: confirm them against the green CI run below.*
+runs `pytest -q tests`. The "Actual" column comes from a local run through `call_tool()` on
+6 November 2026, with no model and no key. The same seven cases pass in the green CI run below.*
 
 ## The golden cases
 
@@ -48,9 +48,9 @@ there instead, the MCP schema would lose the bound and the pattern, and this tes
 
 ## The red run: proof the gate can fail
 
-Branch `TODO`, one line in `src/contracts.py`: `Code = Annotated[str, StringConstraints(...)]` →
+Branch `red-20-run-tests-code`, one line in `src/contracts.py`: `Code = Annotated[str, StringConstraints(...)]` →
 `Code = str`. Everything else stays the same: same body, same `extra="forbid"`, same golden file,
-same tests. Pull request **#TODO**, closed without merging.
+same tests. Pull request **#22**, closed without merging.
 
 **Predicted before pushing:** red on `test_every_string_is_an_id_a_pattern_or_a_fixed_set[RunTests]`,
 the empty, too-long and NUL-byte refusals in `tests/test_run_tests.py`, and golden
@@ -70,8 +70,9 @@ FAILED tests/test_tool_golden.py::test_tool_golden_case[PhkhakadzeJumber:b1]
   should be refused but ran: {'status': 'error', ... 'message': 'the code does not define two_sum; ...'}
 ```
 
-- CI run: TODO (link to the red Actions run)
-- TODO: update the result line if the CI numbers differ from the dry run.
+- CI run: https://github.com/jabaadamia/ai-apps/actions/runs/42266498521/job/128059693830?pr=22
+- Result in CI: **6 failed, 184 passed in 19.79s**, the same six failures as the dry run. The prediction
+  written before pushing named five of them; it missed `test_the_longest_code_the_contract_allows_is_accepted`.
 
 **What it taught me.** With the bound gone, `b1` was not refused; it ran. An empty string became a
 real process, and the tool calmly answered "the code does not define two_sum". Nothing crashed and
@@ -80,18 +81,17 @@ stayed green while the rule it protects had gone. The case asserts the refusal, 
 caught it. It also showed me why `max_length` is the important half of `Code`: the pattern alone
 looks like the lock, but the bound is what keeps a huge body from ever reaching `subprocess`.
 
-**Honest limit.** TODO: keep exactly one of these two sentences, whichever is true when the PR is
-open.
-- The merge button was blocked ("Required statuses must pass before merging").
-- The ruleset on this repository saves but does not enforce required status checks (GitHub Free,
-  private repository), so the merge button was not disabled: CI failed and the PR was closed
-  unmerged. I would rather write that down than claim a block that did not happen.
+**Honest limit.** The ruleset on this repository saves but does not enforce required status
+checks (GitHub Free, private repository), so the merge button on #22 was not disabled. CI failed
+and the PR was closed unmerged by decision, not because a button greyed out. I would rather write
+that down than claim a block that did not happen.
 
 ## The green run
 
-Product pull request **#TODO**, merged into `main` by a teammate: TODO (link to the green Actions run).
+Product pull request **#21**, merged into `main`:
+https://github.com/jabaadamia/ai-apps/actions/runs/42266240559/job/128058782089
 
-- TODO: the pass count from that run, including `tests/test_tool_golden.py[PhkhakadzeJumber:n1]`
-  through `[a2]` and `tests/test_mcp.py[run_tests]`.
+- **190 passed in 19.59s**, nothing skipped, including `tests/test_tool_golden.py[PhkhakadzeJumber:n1]`
+  through `[a2]` and `tests/test_mcp.py[run_tests]`. That matches the local Linux run (190 passed).
 - Nothing was skipped or weakened to get there. The 5 platform skips apply only on Windows, and CI
   runs on Linux.

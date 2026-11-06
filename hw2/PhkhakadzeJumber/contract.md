@@ -4,7 +4,7 @@
 registry entry), `src/runner.py` (the parent: processes, wall clock, comparison),
 `src/harness.py` (the child: limits, one call, one verdict), `src/schemas/run.py` (`RunOut`),
 `src/mcp_server.py` (`run_tests`), `evals/tools/PhkhakadzeJumber.yaml`, decision record
-`docs/decisions/0006-code-execution-in-a-subprocess.md`. Product pull request: #TODO.*
+`docs/decisions/0006-code-execution-in-a-subprocess.md`. Product pull request: #21 (issue #20).*
 
 **In one sentence, for the model:** Run the hidden tests for one coding question against the candidate's Python code and return how many passed. Runs the code, changes nothing. Python only.
 
