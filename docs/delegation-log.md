@@ -80,3 +80,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** pending review; a teammate merges
 - **AGENTS.md change:** none needed — "identity comes from the request, never the model" already covers why the session tools take no session id
 - **Cost:** one session; three live runs, 24 model calls, 24k tokens in and 6k out, $0.041 in total. The first two runs were prompt debugging, not the feature: the final run is $0.0028 per turn, and the tests spend nothing
+
+### Entry 8 · Week 6 contract before code
+- **Task:** the Week 6 documents before any Week 6 code: `docs/state-contract.md`, decisions `0008` (streaming) and `0009` (memory), AC9 and AC10 in `docs/spec.md`, two `AGENTS.md` lines (Lab 6 Parts 1 and 4)
+- **Delegated to:** Claude Code (Opus 5.5), with the Lab 6 README, templates and CampusPulse example, `docs/spec.md`, the merged turn slice (`src/services/interview.py`, `src/services/guard.py`, `src/act.py`) and decision `0007`
+- **Plan check:** the human asked whether MockMate needs streaming at all before anything was written. Reading the turn code answered it: the guard checks whole sentences after the loop, so streaming raw tokens would show a solution before the check runs. The plan changed from "add an SSE endpoint" to "stream only sentences that passed the guard" (`0008`), and the human chose docs first, code second
+- **Came back wrong:** the first plan numbered the memory record `0007`; Jaba's turn slice had already taken it, so streaming became `0008` and memory `0009`. Preferences were first sketched as free text ("remember: focus on testing", as in the Figma report screen); the contract narrowed them to values from the bank, because free text would be a prompt-injection path into every later session
+- **Caught by:** reading `main` after #25 merged, and checking each contract row against `Lab-6/resources/memory-governance.md`
+- **Decision:** to go up as a docs-only pull request for a teammate to review before the streaming and memory slices start; the agent did not commit, push or merge
+- **AGENTS.md change:** two lines under Never: no raw user id, recording or unstated fact stored; no memory write the user did not ask for, and no text streamed past the guard. `docs/tool-contracts.md` also lists forgetting as "not a tool"
+- **Cost:** one session; no code, no model calls
