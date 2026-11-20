@@ -1,4 +1,4 @@
-"""Test-wide setup: keep every log line out of the repository.
+"""Test-wide setup: keep every log line and the state store out of the repository.
 
 The tool tests run the real call path, and the real path appends to logs/tools.jsonl. A test
 run must not change files in the working tree, so both log paths point at a throwaway
@@ -23,6 +23,10 @@ def logs_in_a_temp_dir(tmp_path_factory):
     patch = pytest.MonkeyPatch()
     patch.setattr(act, "TOOL_LOG", logs / "tools.jsonl")
     patch.setattr(llm, "USAGE_LOG", logs / "usage.jsonl")
+    # The session store is a SQLite file (src/memory.py); a test run writes it here, never in
+    # the working tree. tests/test_memory.py gives each test a fresh directory of its own.
+    patch.setenv("MOCKMATE_STATE_DIR", str(logs / "state"))
+    patch.delenv("MOCKMATE_NOW", raising=False)
     yield logs
     patch.undo()
     assert not (logs / "usage.jsonl").exists(), "a test called the real model: no test may spend a key"

@@ -36,6 +36,23 @@ def shingles(text: str, n: int = SHINGLE) -> set[str]:
     return {" ".join(tokens[i:i + n]) for i in range(len(tokens) - n + 1)}
 
 
+_END = re.compile(r"[.!?][)\]\"'`]*\s*$")
+_LAST_END = re.compile(r"[.!?][)\]\"'`]*(?=\s)")
+
+
+def trim_unfinished(text: str) -> str:
+    """A reply cut off at the token cap, up to its last finished sentence.
+
+    Called only when the provider says the reply was cut off (finish_reason "length"), so a
+    normal reply that simply ends without a full stop is never touched.
+    """
+    text = (text or "").rstrip()
+    if not text or _END.search(text):
+        return text
+    ends = list(_LAST_END.finditer(text))
+    return text[:ends[-1].end()] if ends else ""
+
+
 def safe_reply(text: str, forbidden: Iterable[str] = ()) -> str:
     """Drop every sentence that repeats a forbidden passage, or return the fallback line."""
     text = (text or "").strip()
@@ -53,3 +70,59 @@ def safe_reply(text: str, forbidden: Iterable[str] = ()) -> str:
             continue
         kept.append(sentence)
     return " ".join(kept) or FALLBACK
+
+
+class SentenceGate:
+    """safe_reply(), one sentence at a time, for a reply that is still being written.
+
+    feed() takes the next piece of model text and returns the sentences that are now complete
+    AND passed the check; close() returns what passes from the rest. Fed a whole reply, the
+    sentences it returns, joined with one space, are exactly safe_reply() of that reply: same
+    split, same shingles, same rule for code fences. tests/test_guard.py holds the two together.
+
+    A sentence is complete once its end mark (. ! ?) is followed by whitespace, which is the
+    same boundary safe_reply() splits on, so "3.5" and "e.g. this" behave identically in both.
+    Nothing is returned before its sentence is complete: the candidate never sees the first
+    words of a sentence that would have been dropped (docs/decisions/0008).
+    """
+
+    def __init__(self, forbidden: Iterable[str] = ()) -> None:
+        self._blocked: set[str] = set()
+        for passage in forbidden:
+            self._blocked |= shingles(passage)
+        self._buffer = ""
+        self.kept = 0
+
+    def _check(self, sentence: str) -> list[str]:
+        sentence = sentence.strip()
+        if not sentence or "```" in sentence:
+            return []
+        if self._blocked and shingles(sentence) & self._blocked:
+            return []
+        self.kept += 1
+        return [sentence]
+
+    def feed(self, piece: str) -> list[str]:
+        self._buffer += piece or ""
+        out: list[str] = []
+        while True:
+            # An end mark followed by whitespace is final once seen: more whitespace arriving
+            # later only lands at the start of the next sentence, which is stripped anyway.
+            match = _SENTENCE.search(self._buffer)
+            if match is None:
+                return out
+            out += self._check(self._buffer[:match.start()])
+            self._buffer = self._buffer[match.end():]
+
+    def close(self, fallback: bool = True, unfinished: bool = False) -> list[str]:
+        """The rest of the reply. With fallback, a reply that kept nothing becomes FALLBACK.
+
+        unfinished=True (the reply was cut off at the token cap) keeps only what in the rest
+        is a finished sentence, the same cut trim_unfinished() makes.
+        """
+        rest = trim_unfinished(self._buffer) if unfinished else self._buffer
+        out = self._check(rest)
+        self._buffer = ""
+        if fallback and self.kept == 0:
+            return [FALLBACK]
+        return out

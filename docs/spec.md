@@ -23,7 +23,7 @@ Three smaller features sit beside the core flow:
 ## Context list
 - Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design. Each coding question also carries its entry function and hidden tests (`entry`, `tests`), which never leave the server.
 - Policy documents: `data/corpus/` (rubric, hint policy, practice-only notice, session flow). The only source grounded help may cite.
-- The session: its questions, the candidate's answers, transcripts, code snapshots — kept in `memory.db` (SQLite) for 24 hours after the last turn, by the rules in `docs/state-contract.md`.
+- The session: its questions, the candidate's answers, transcripts, code snapshots — kept in `state/memory.db` (SQLite) for 24 hours after the last turn, by the rules in `docs/state-contract.md`.
 - Practice preferences: topics, difficulty and round type a signed-in candidate asked MockMate to remember, kept 180 days (`docs/state-contract.md`).
 - The rubric: versioned in code next to the gateway (`src/llm.py` for now).
 - The model: reached only through `src/llm.py`; typed turns use `MODEL_ID`, voice turns use `VOICE_MODEL`; tests use a fake, never a key.

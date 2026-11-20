@@ -20,12 +20,13 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from src.llm import complete_tools, ms_since, now
+from src.llm import complete_tools, ms_since, now, stream, usage_numbers
 from src.tools import Tool, ToolFailure, tools_for
 
 MAX_ROUNDS = 3
@@ -46,6 +47,7 @@ class Reply:
     status: str                                    # "answered" or "stopped"
     text: str
     calls: list[dict] = field(default_factory=list)
+    truncated: bool = False                        # cut off at MAX_TOKENS mid-reply
 
     def to_dict(self) -> dict:
         return {"status": self.status, "text": self.text, "calls": self.calls}
@@ -145,7 +147,8 @@ def act(question: str, caller: str | None = None, llm=complete_tools,
         msg = llm(messages, schemas)
         if not msg.get("tool_calls"):
             if (msg.get("content") or "").strip():
-                return Reply("answered", msg["content"], calls)
+                return Reply("answered", msg["content"], calls,
+                             truncated=msg.get("finish_reason") == "length")
             if nudged:
                 return Reply("stopped", "The interviewer returned no answer. Try rephrasing.", calls)
             nudged = True
@@ -156,6 +159,65 @@ def act(question: str, caller: str | None = None, llm=complete_tools,
         for call in msg["tool_calls"]:
             outcome = call_tool(call, allowed, caller)
             calls.append(outcome)
+            payload = {"result": outcome["result"]} if outcome["ok"] else {"error": outcome["error"]}
+            messages.append({"role": "tool", "tool_call_id": call["id"],
+                             "content": json.dumps(payload)})
+
+    return Reply(
+        "stopped",
+        f"I could not finish that in {MAX_ROUNDS} tool steps. Nothing else was changed.",
+        calls,
+    )
+
+
+def act_events(question: str, caller: str | None = None, llm=stream,
+               tools: dict[str, Tool] | None = None,
+               system: str = SYSTEM) -> Generator[tuple[str, dict], None, Reply]:
+    """act(), streamed: the same bounded loop, the same three gates, the same nudge.
+
+    Each round is one streamed model call. Yields events as they happen:
+      ("text",  {"text": piece})            model text, NOT yet checked by the guard
+      ("tool",  {"tool": name, "ok": bool}) after each call_tool(); never arguments or results
+      ("round", {"ttft_ms", "tokens_in", "tokens_out", "cost_usd"}) after each model call
+    and returns the same Reply act() would (read it with `reply = yield from act_events(...)`).
+
+    The caller owns what reaches a person. The turn feeds "text" through
+    src/services/guard.SentenceGate, so no unchecked word leaves the server
+    (docs/decisions/0008-stream-sentences-after-the-guard.md).
+    """
+    allowed = tools if tools is not None else tools_for(caller)
+    schemas = [tool.schema() for tool in allowed.values()]
+    messages: list[dict] = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": question},
+    ]
+    calls: list[dict] = []
+    nudged = False
+
+    for _ in range(MAX_ROUNDS):
+        s = llm(messages, schemas)
+        for piece in s:
+            yield "text", {"text": piece}
+        tokens_in, tokens_out, cost = usage_numbers(getattr(s, "usage", None))
+        yield "round", {"ttft_ms": getattr(s, "ttft_ms", None), "tokens_in": tokens_in,
+                        "tokens_out": tokens_out, "cost_usd": cost}
+        msg = {"content": s.text or None, "tool_calls": s.tool_calls,
+               "reasoning_details": getattr(s, "reasoning_details", None)}
+        if not msg["tool_calls"]:
+            if (msg["content"] or "").strip():
+                return Reply("answered", msg["content"], calls,
+                             truncated=getattr(s, "finish_reason", None) == "length")
+            if nudged:
+                return Reply("stopped", "The interviewer returned no answer. Try rephrasing.", calls)
+            nudged = True
+            messages.append({"role": "user", "content": EMPTY_NUDGE})
+            continue
+
+        messages.append(as_assistant(msg))
+        for call in msg["tool_calls"]:
+            outcome = call_tool(call, allowed, caller)
+            calls.append(outcome)
+            yield "tool", {"tool": str(call.get("name") or "")[:64], "ok": outcome["ok"]}
             payload = {"result": outcome["result"]} if outcome["ok"] else {"error": outcome["error"]}
             messages.append({"role": "tool", "tool_call_id": call["id"],
                              "content": json.dumps(payload)})

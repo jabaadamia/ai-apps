@@ -8,9 +8,11 @@ in `src/contracts.py`, the body and the entry in `src/tools.py`, or the registra
 **Three registry tools so far.** `get_policy` was the registry's first real entry, and the first
 tool added after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests`
 is the second, and the first that runs code. `find_questions` is the third: the read half of
-adaptive re-planning (`docs/decisions/0008-question-bank-search.md`). The turn adds two more model tools, `give_hint` and
+adaptive re-planning (`docs/decisions/0010-question-bank-search.md`). The turn adds two more model tools, `give_hint` and
 `advance_question`, which are **not** registry entries: they change one live session and are built
-for the request (`docs/decisions/0007-session-tools-bound-to-the-request.md`).
+for the request (`docs/decisions/0007-session-tools-bound-to-the-request.md`). Since Week 6 a
+signed-in turn also gets `remember_preference`, built the same way and bound to the caller
+(`docs/decisions/0009-what-mockmate-remembers.md`).
 
 ## What belongs in the registry
 
@@ -232,7 +234,7 @@ reaches the prompt. A session's `question_ids` are fixed when it starts, so they
 "something harder for the last 15 minutes"; only the interviewer knows, mid-session, that the
 candidate finished early. Pasting the whole bank into every turn would cost tokens on every call
 and put every statement in the context to find one. The tool sends a filtered, bounded slice, only
-when the model asks. Alternatives are in `docs/decisions/0008-question-bank-search.md`.
+when the model asks. Alternatives are in `docs/decisions/0010-question-bank-search.md`.
 
 **Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and
 `error_kind` on a refusal. No caller, no filter values and no question ids: what a candidate
@@ -250,8 +252,9 @@ opened; `src/act.py` runs them through the same three gates and writes the same 
 `docs/decisions/0007-session-tools-bound-to-the-request.md`.
 
 **What the turn offers.** The registry's visitor tools (`get_policy`, `run_tests`,
-`find_questions`) plus these two, so a tool added to the registry later joins turns without an
-edit. The model reads five function schemas per turn; it never sees a session id or a hint. A
+`find_questions`) plus these two, and `remember_preference` when the request names a signed-in
+caller, so a tool added to the registry later joins turns without an edit. The model reads five
+function schemas per turn (six when signed in); it never sees a session id, a user id or a hint. A
 question id outside the session reaches it only through `find_questions`, as the projection a
 candidate would see.
 
@@ -317,6 +320,46 @@ question itself is in the turn response (`step.type = question`), or `complete` 
 the last answer returns `complete`, silence never advances even when the model asks, a turn after
 completion is `complete` without a model call, one step per turn.
 
+### `remember_preference` (Week 6, signed-in callers only)
+
+**In one sentence, for the model:** Save practice preferences the candidate explicitly asked you to remember, like "remember that I want to practise hash maps, medium difficulty". Call it only when they ask. Topics must come from the question bank. The server confirms what was saved and how to delete it.
+
+**Why it is built per turn, like the session tools.** It writes for one caller, and the caller
+comes from the request (`X-User-Id`, until real sign-in). Registering it would mean serving it
+over MCP, where a host has no signed-in caller, or adding an identity argument. The turn builds it
+only when the request names a caller and closes it over that caller; a visitor is never offered it
+(`docs/decisions/0009-what-mockmate-remembers.md`, `docs/state-contract.md` row 2).
+
+| | |
+|---|---|
+| **Effect** | adds: one `preference` row for this caller in `memory.db` |
+| **Undo** | `DELETE /me/memory` (the Forget me button). There is no forget tool: deleting never needs the model |
+| **Idempotent?** | yes. Saying it again merges into the same row and restarts its 180 days |
+| **Offered to** | signed-in callers, inside one turn. Never to a visitor, never through MCP |
+| **Identity from** | the request's `X-User-Id`, stored only as a 12-character hash. No argument names a caller |
+| **Touches** | `memory.db`, after the loop returns: a turn whose model call fails saves nothing |
+| **Must never** | store free text, store a topic the bank does not have, store anything the candidate did not ask for, or store the raw user id |
+
+**Inputs.** `topics` (up to 5, each `^[a-z]+(-[a-z]+)*$`, then checked against the bank's topics),
+`difficulty` (`easy`, `medium`, `hard`), `round` (`coding`, `oop-design`). At least one is required.
+
+**Result.** `PreferenceOut` (`src/schemas/memory.py`): what will be stored, `kept_for`, `delete_with`.
+The candidate reads the server's own sentence, appended to the step's message: *"Saved: focus on
+hash-map; easy difficulty. You can delete this any time from Memory, or with DELETE /me/memory."*
+
+**Expected failures.**
+
+| When | Message the model reads |
+|---|---|
+| no field was given | `nothing to remember: ask which topics, difficulty or round type they want saved` |
+| a topic is not in the bank | `not topics in the question bank: <topics>. Known topics: <the bank's topics>` |
+| a topic carries anything but a topic name (a sentence, instructions) | the contract refuses it before the tool runs |
+
+**Tests.** `tests/test_memory.py`: a signed-in request saves and is told how to delete, a visitor is
+not offered the tool even when asking, injected text and unknown topics and an identity field are
+refused with nothing stored, a failed turn saves nothing, and saved preferences choose the next
+session's questions.
+
 ### What the server enforces, in code
 
 | Rule | Where |
@@ -324,7 +367,7 @@ completion is `complete` without a model call, one step per turn.
 | a blank answer never advances | `advance_question` refuses in `src/services/interview.py` |
 | the ladder is in order and capped | `give_hint` reads `hints_used` and refuses past the end |
 | one state change per turn | both tools refuse once the turn's move is set |
-| a failed model call records nothing | the move is applied after `act()` returns, not inside a tool |
+| a failed model call records nothing | the move and any `remember_preference` write are applied after the loop returns, not inside a tool |
 | a reply never repeats the solution or an unserved hint | `safe_reply` in `src/services/guard.py` |
 | every call is logged | `src/act.py`, one `logs/tools.jsonl` line per call |
 
@@ -336,9 +379,10 @@ completion is `complete` without a model call, one step per turn.
 |---|---|---|---|---|
 | `get_policy` | jabaadamia | provenance: the citation is a value the server produced | reads | #17 |
 | `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | #21 |
-| `give_hint` | jabaadamia | absence: the rung is not in the prompt until the server serves it | changes | this pull request |
-| `advance_question` | jabaadamia | judgment: only the model can tell an answer from thinking aloud | changes | this pull request |
-| `find_questions` | mr-irrational | discovery: the bank is server-held, and only the model knows mid-session that it needs another question | reads | this pull request. Replaces the planned `request_hint`, which `give_hint` already covers (`0007`, `0008`) |
+| `give_hint` | jabaadamia | absence: the rung is not in the prompt until the server serves it | changes | #25 |
+| `advance_question` | jabaadamia | judgment: only the model can tell an answer from thinking aloud | changes | #25 |
+| `find_questions` | mr-irrational | discovery: the bank is server-held, and only the model knows mid-session that it needs another question | reads | #29. Replaces the planned `request_hint`, which `give_hint` already covers (`0007`, `0010`) |
+| `remember_preference` | PhkhakadzeJumber | consent: written only when the candidate asks, and the server says so | adds | Week 6 streaming and memory pull request |
 
 **Adding a registry tool takes four edits, one file and one test line:** a contract class in
 `src/contracts.py`, a body plus a `TOOLS` entry in `src/tools.py`, a registration in

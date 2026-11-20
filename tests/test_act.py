@@ -282,3 +282,56 @@ def test_a_caller_can_set_the_system_prompt(log_at):
     assert llm.seen[0]["messages"][0] == {
         "role": "system", "content": "You are one turn of an interview."
     }
+
+
+# ---------------------------------------------------------------- Week 6: the streamed loop
+
+from support import FakeStream, stream_llm  # noqa: E402
+
+
+def drain(gen):
+    """Run act_events to the end: (events, the Reply it returned)."""
+    events = []
+    while True:
+        try:
+            events.append(next(gen))
+        except StopIteration as stop:
+            return events, stop.value
+
+
+def test_act_events_streams_text_and_returns_the_same_reply_as_act(log_at, registered):
+    llm = stream_llm(FakeStream(["What is ", "the complexity?"]))
+    events, reply = drain(act.act_events("Give me a question", llm=llm))
+    assert [e for e in events if e[0] == "text"] == [("text", {"text": "What is "}),
+                                                     ("text", {"text": "the complexity?"})]
+    assert reply.status == "answered" and reply.text == "What is the complexity?"
+
+
+def test_act_events_runs_tools_through_the_same_gates(log_at, registered):
+    llm = stream_llm(
+        FakeStream(tool_calls=[tool_call(), tool_call("not_offered", "{}", "call_2"),
+                               tool_call(arguments='{"label": "two-sum", "extra": 1}', id="call_3")]),
+        FakeStream(["Done."]),
+    )
+    events, reply = drain(act.act_events("Use the probe", llm=llm))
+    assert [e[1] for e in events if e[0] == "tool"] == [
+        {"tool": "probe", "ok": True}, {"tool": "not_offered", "ok": False}, {"tool": "probe", "ok": False}]
+    assert len(registered.calls) == 1                     # only the contract-valid call ran
+    assert reply.text == "Done."
+    assert [line["error_kind"] for line in lines(log_at) if not line["ok"]] == \
+        ["not_offered", "invalid_arguments"]
+
+
+def test_act_events_reports_each_model_round(log_at, registered):
+    from types import SimpleNamespace
+    usage = SimpleNamespace(prompt_tokens=100, completion_tokens=10, cost=0.0001)
+    llm = stream_llm(FakeStream(tool_calls=[tool_call()], usage=usage), FakeStream(["Ok."], usage=usage))
+    events, _ = drain(act.act_events("go", llm=llm))
+    rounds = [e[1] for e in events if e[0] == "round"]
+    assert len(rounds) == 2 and rounds[1]["tokens_in"] == 100 and rounds[1]["ttft_ms"] == 7
+
+
+def test_act_events_nudges_once_then_stops(log_at):
+    llm = stream_llm(FakeStream([]), FakeStream([]))
+    _, reply = drain(act.act_events("go", llm=llm, tools={}))
+    assert reply.status == "stopped" and len(llm.seen) == 2

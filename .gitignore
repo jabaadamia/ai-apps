@@ -17,8 +17,9 @@ venv/
 htmlcov/
 *.log
 
-# local run artifacts: one line per model call / tool call
+# local run artifacts: one line per model call / tool call, and the state store
 logs/
+state/
 
 # os / ide
 .DS_Store

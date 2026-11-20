@@ -102,3 +102,20 @@ class RunTests(Contract):
 
     question_id: QuestionId = Field(description="Which question to test, like two-sum.")
     code: Code = Field(description="The candidate's Python solution, as text.")
+
+
+# A topic as it appears in a question's `topics` in data/questions.json: lowercase words joined
+# by single hyphens. The pattern refuses a sentence of instructions; the tool then refuses any
+# topic the bank does not have, so nothing but a known topic name is ever stored or reused.
+Topic = Annotated[str, StringConstraints(min_length=2, max_length=30, pattern=r"^[a-z]+(-[a-z]+)*$")]
+
+
+class RememberPreference(Contract):
+    """Save practice preferences the candidate explicitly asked you to remember, like "remember that I want to practise hash maps, medium difficulty". Call it only when they ask. Topics must come from the question bank. The server confirms what was saved and how to delete it."""
+
+    topics: list[Topic] = Field(default_factory=list, max_length=5,
+                                description="Up to 5 bank topics to focus on, like hash-map.")
+    difficulty: Literal["easy", "medium", "hard"] | None = Field(
+        default=None, description="Preferred difficulty, if the candidate said one.")
+    round: Literal["coding", "oop-design"] | None = Field(
+        default=None, description="Preferred round type, if the candidate said one.")
