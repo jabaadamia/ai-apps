@@ -139,7 +139,7 @@ TOOLS: dict[str, Tool] = {
     for tool in [
         Tool("get_policy", GetPolicy, get_policy, effect=READS),
         # reads: the bank, through the candidate's projection. It changes no session: picking a
-        # question and moving to it is the write half, a session tool (docs/decisions/0008).
+        # question and moving to it is the write half, a session tool (docs/decisions/0010).
         Tool("find_questions", FindQuestions, find_questions, effect=READS, offered_to=EVERYONE),
         # reads: no product state changes. It does run work on the host, which is why the MCP door
         # annotates it ACTS, not READS (docs/tool-contracts.md, run_tests). Offered to everyone,
