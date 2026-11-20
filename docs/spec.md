@@ -15,14 +15,16 @@ Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds
 ## Core feature (Weeks 2 to 6 scope)
 One full interview session, capped at about 30 minutes: the interviewer draws a set of questions from the bank (leetcode-style + OOP design, any difficulty) to fit that time — a hard problem or a design question may be the whole session — optionally restricted to ids the candidate picks but never required. The candidate answers in chat or by voice and writes code in the editor, and the interviewer replies in the same mode: speech for a spoken answer, text for a typed one. At the end the app returns one structured rubric report. The interviewer can run the candidate's Python against a coding question's hidden tests with the `run_tests` tool and gets back counts and reasons only — never the tests, the expected answers or the reference solution; the code runs in a separate, time- and resource-limited process, which is not a container and not a security boundary (`docs/decisions/0006-code-execution-in-a-subprocess.md`). Hints during the session never reveal solutions. The app creates and owns the session (`POST /api/v1/sessions`); the model runs inside a session and never starts one.
 
-Two smaller features sit beside the core flow:
+Three smaller features sit beside the core flow:
 - **Voice answers (Week 3, `lab3-multimodal`):** push-to-talk audio is transcribed, and a low-confidence transcript is confirmed with the candidate before it is used (`docs/confidence-policy.md`). A voice turn is answered with audio as well as text.
 - **Grounded help (Week 4, `lab4-rag`):** questions about the rubric, hint policy or session rules are answered only from MockMate's own policy documents, or refused. The `get_policy` tool serves one document per question and returns the file it read, so the citation is a path the server produced; there is still no retrieval index (`docs/decisions/0005-policy-tool-over-whole-corpus.md`).
+- **Streaming and session state (Week 6, `lab6-streaming-state`):** a typed reply streams to the page one sentence at a time, and every sentence passes the anti-leak check before it is sent (`docs/decisions/0008-stream-sentences-after-the-guard.md`); voice replies stay whole. The session is kept for 24 hours after its last turn, and practice preferences are kept only when the candidate asks; both can be seen with `GET /me/memory` and deleted with `DELETE /me/memory` (`docs/state-contract.md`, `docs/decisions/0009-what-mockmate-remembers.md`).
 
 ## Context list
 - Question bank: fixed file in `data/` (`data/questions.json`), leetcode-style + OOP design. Each coding question also carries its entry function and hidden tests (`entry`, `tests`), which never leave the server.
 - Policy documents: `data/corpus/` (rubric, hint policy, practice-only notice, session flow). The only source grounded help may cite.
-- The session: its questions, the candidate's answers, transcripts, code snapshots — request bodies, kept in memory for now.
+- The session: its questions, the candidate's answers, transcripts, code snapshots — kept in `memory.db` (SQLite) for 24 hours after the last turn, by the rules in `docs/state-contract.md`.
+- Practice preferences: topics, difficulty and round type a signed-in candidate asked MockMate to remember, kept 180 days (`docs/state-contract.md`).
 - The rubric: versioned in code next to the gateway (`src/llm.py` for now).
 - The model: reached only through `src/llm.py`; typed turns use `MODEL_ID`, voice turns use `VOICE_MODEL`; tests use a fake, never a key.
 
@@ -35,6 +37,8 @@ Two smaller features sit beside the core flow:
 - AC6: a low-confidence transcript is routed to confirm and is never scored until accepted (speech).
 - AC7: a grounded-help question is answered with a citation to a `data/corpus/` document or refused when no corpus sentence supports it; a citation that does not match a corpus document is refused, checked in code (the document is served by the `get_policy` tool, so `source` is a path the server returned — `docs/decisions/0005-policy-tool-over-whole-corpus.md`).
 - AC8: a turn whose answer arrived by voice returns audio with its reply; a typed turn returns text only, and never audio.
+- AC9: `POST /api/v1/sessions/{id}/turn/stream` streams a typed turn as Server-Sent Events (`sentence`, `tool`, `step`, `done`, `error`); every `sentence` has passed the anti-leak check, the final `step` equals what `/turn` returns, and the stream writes one usage line with `ttft_ms`.
+- AC10: what MockMate stores follows `docs/state-contract.md`: one session's turns never reach another session's prompt, a row past its lifetime is never read, a preference is written only when a signed-in candidate asks, and `DELETE /me/memory` removes the rows without a model and returns the counts.
 
 ## Napkin math
 A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design question, more for easy ones). Each model call carries the current question + hint ladder + turns (~3k tokens in, ~250 out); the whole corpus (~850 tokens) is added only on grounded-help turns. Typed turns use `MODEL_ID` at ≈ $0.0032; voice turns use `VOICE_MODEL` at ≈ $0.0030 for text in, text out and ~10 s of audio out, so the reply costs about the same either way. At 200 sessions/day × 12 turns × 30 days that is ≈ **$226/month** for interviewer turns, ≈ **$335/month** including grading, voice and grounded help (worked in `docs/DESIGN-REVIEW.md` §5), revisitable at the Week 10 budget pass. Exact $ follows the model price at the time; re-check before wiring the real model.
@@ -47,7 +51,7 @@ A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design qu
 - Practice only: output must never be presented or used as a hiring decision.
 
 ## Out of scope (for now)
-Code execution in any language but Python, or inside a container or VM; auth, database, retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
+Code execution in any language but Python, or inside a container or VM; real sign-in (a stand-in `X-User-Id` header until then), a database server (one SQLite file only), retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
 
 ## First slice
 Criteria: AC1, AC4-on-stub (session start + 422 on bad input).
