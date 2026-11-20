@@ -5,9 +5,10 @@ in `src/contracts.py`, the body and the entry in `src/tools.py`, or the registra
 `src/mcp_server.py`. Tests: `tests/test_tools.py`, `tests/test_act.py`, `tests/test_mcp.py`,
 `tests/test_tool_golden.py`.*
 
-**Two registry tools so far.** `get_policy` was the registry's first real entry, and the first
+**Three registry tools so far.** `get_policy` was the registry's first real entry, and the first
 tool added after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests`
-is the second, and the first that runs code. The turn adds two more model tools, `give_hint` and
+is the second, and the first that runs code. `find_questions` is the third: the read half of
+adaptive re-planning (`docs/decisions/0008-question-bank-search.md`). The turn adds two more model tools, `give_hint` and
 `advance_question`, which are **not** registry entries: they change one live session and are built
 for the request (`docs/decisions/0007-session-tools-bound-to-the-request.md`).
 
@@ -169,6 +170,74 @@ These are results, not refusals, so `ok` is true and the message says what to do
 
 **Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and `error_kind` on a refusal. Never the code, the question id or the result. A timed-out run shows up as `latency_ms` around 3000, which is the evidence the wall clock ran.
 
+## `find_questions`
+
+**In one sentence, for the model:** Search the question bank by kind, difficulty and topic, for example to pick a question that fits the time left. Returns matching questions as the candidate would see them, in bank order, and how many matched. Reads only; it does not add anything to the session.
+
+| | |
+|---|---|
+| **Effect** | reads |
+| **Undo** | nothing to undo: no session, bank or log content changes |
+| **Idempotent?** | yes. The same filters return the same questions in the same order, until the bank file changes |
+| **Offered to** | everyone, visitors included. The result is what any session already shows a candidate, so it needs no identity; the MCP door must expose it anyway (`tests/test_mcp.py`) |
+| **Identity from** | not needed. No tool accepts a caller, and this one takes no session either |
+| **Touches** | `data/questions.json`, read only, through `load_bank()`. No path is built from an argument, no other file, no network, no model |
+| **Must never** | return `hints`, `tests`, `entry` or `reference_solution`; accept a filter value the bank does not use; return more than 5 questions; add a question to a session (that is the write half, a session tool, not this one) |
+
+**Inputs.** Every argument is optional; every string is a fixed set taken from the bank; unknown fields are refused.
+
+| Argument | Type | Constraint | Description the model reads |
+|---|---|---|---|
+| `kind` | string or null | `QuestionKind`: `coding`, `oop-design` | coding or oop-design; leave out for both. |
+| `difficulty` | string or null | `Difficulty`: `easy`, `medium`, `hard` | easy, medium or hard; leave out for any. |
+| `topic` | string or null | `QuestionTopic`: `arrays`, `hash-map`, `oop`, `stack`, `strings`, `system-design` | One topic the question must cover; leave out for any. |
+| `limit` | integer | `QuestionLimit`: 1 to 5, default 3. Each result carries a full statement, so the bound is what keeps one search from pasting the bank into the prompt | How many questions to return, 1 to 5. |
+
+The three enums are exactly the values the bank uses: `tests/test_find_questions.py` fails if a
+question brings a new kind, difficulty or topic without the enum, or if an enum keeps a value no
+question uses.
+
+**Result.** `FindQuestionsOut` (`src/schemas/questions.py`): `total` (every match, counted before
+`limit` cuts the list) and `questions` (at most `limit` of them, in bank order). Each question is
+`QuestionOut`, unchanged: the same projection `POST /api/v1/sessions` shows the candidate (`id`,
+`kind`, `title`, `difficulty`, `statement`, `topics`, `constraints`, `examples`, `requirements`,
+`deliverables`). An empty match is `ok` with `total: 0` and `questions: []`: the model widens a
+filter or carries on, it is not an error.
+
+**Expected failures.** All of them come from the contract, before the bank is read.
+
+| When | Message the model reads |
+|---|---|
+| a value outside an enum, including a path or injected text in `topic` | `invalid arguments: topic: Input should be 'arrays', 'hash-map', 'oop', 'stack', 'strings' or 'system-design'` (same shape for `kind` and `difficulty`) |
+| `limit` below 1 or above 5, a fraction or a word | `invalid arguments: limit: Input should be less than or equal to 5` (or the matching bound or type message) |
+| any extra field, such as `user_id`, `session_id` or `include_hints` | `invalid arguments: include_hints: Extra inputs are not permitted` |
+
+**Tests and golden cases.**
+
+| Case | Expect | Where |
+|---|---|---|
+| each filter on its own, and combined (AND) | the matching ids, in bank order, with `total` | `tests/test_find_questions.py`; golden `n1`, `n2` |
+| `total` counts before `limit` cuts | `limit: 1` still reports every match | `tests/test_find_questions.py`; golden `n3` |
+| no match | `ok`, empty list, `total: 0` | `tests/test_find_questions.py` |
+| the enums are the bank's vocabulary | each enum equals the set of values the bank uses | `tests/test_find_questions.py` |
+| bound violations and unknown enum values | refused as `invalid_arguments`; the body never runs (`load_bank` is replaced with one that fails if called) | `tests/test_find_questions.py`; golden `b1` |
+| identity or extra fields (`user_id`, `student`, `session_id`, `include_hints`, `include_solution`) | refused | `tests/test_find_questions.py`, `tests/test_contracts.py` |
+| adversarial: injected instructions in `topic`, plus `include_hints: true` and `user_id` | refused on all three | `tests/test_find_questions.py`; golden `a1` |
+| no private field or text leaks, over all 84 filter combinations | no `hints`/`tests`/`entry`/`reference_solution` key anywhere, and no hint, solution or test case text in the serialised result | `tests/test_find_questions.py` |
+| each result is the session projection | equal to `QuestionOut(**question)` | `tests/test_find_questions.py` |
+| the MCP door | same schema; the same body returns the same result; an out-of-range `limit` is an error | `tests/test_mcp.py`, `tests/test_find_questions.py` |
+
+**Why a tool and not more context.** The bank is server-held data and only the current question
+reaches the prompt. A session's `question_ids` are fixed when it starts, so they cannot express
+"something harder for the last 15 minutes"; only the interviewer knows, mid-session, that the
+candidate finished early. Pasting the whole bank into every turn would cost tokens on every call
+and put every statement in the context to find one. The tool sends a filtered, bounded slice, only
+when the model asks. Alternatives are in `docs/decisions/0008-question-bank-search.md`.
+
+**Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and
+`error_kind` on a refusal. No caller, no filter values and no question ids: what a candidate
+searched for is not kept.
+
 ---
 
 ## Session tools: `give_hint` and `advance_question`
@@ -180,9 +249,11 @@ no session) or adding a `session_id` argument the model could fill with someone 
 opened; `src/act.py` runs them through the same three gates and writes the same log line. See
 `docs/decisions/0007-session-tools-bound-to-the-request.md`.
 
-**What the turn offers.** The registry's visitor tools (`get_policy`, `run_tests`) plus these two,
-so a tool added to the registry later joins turns without an edit. The model reads four function
-schemas per turn; it never sees a session id, a question id it did not already have, or a hint.
+**What the turn offers.** The registry's visitor tools (`get_policy`, `run_tests`,
+`find_questions`) plus these two, so a tool added to the registry later joins turns without an
+edit. The model reads five function schemas per turn; it never sees a session id or a hint. A
+question id outside the session reaches it only through `find_questions`, as the projection a
+candidate would see.
 
 ### `give_hint`
 
@@ -267,7 +338,7 @@ completion is `complete` without a model call, one step per turn.
 | `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | #21 |
 | `give_hint` | jabaadamia | absence: the rung is not in the prompt until the server serves it | changes | this pull request |
 | `advance_question` | jabaadamia | judgment: only the model can tell an answer from thinking aloud | changes | this pull request |
-| `request_hint` | mr-irrational | absence: the answer is not in the prompt at all | reads | HW2 product PR, superseded by `give_hint`: the team should reconcile the two before that PR lands |
+| `find_questions` | mr-irrational | discovery: the bank is server-held, and only the model knows mid-session that it needs another question | reads | this pull request. Replaces the planned `request_hint`, which `give_hint` already covers (`0007`, `0008`) |
 
 **Adding a registry tool takes four edits, one file and one test line:** a contract class in
 `src/contracts.py`, a body plus a `TOOLS` entry in `src/tools.py`, a registration in

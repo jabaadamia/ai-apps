@@ -4,7 +4,9 @@ from src.app import app
 
 client = TestClient(app)
 
-EXPECTED_IDS = ["two-sum", "valid-parentheses", "parking-lot"]
+# With no question_ids, a session gets the whole bank in bank order (start_session). Two design
+# questions joined the bank with find_questions (docs/decisions/0008-question-bank-search.md).
+EXPECTED_IDS = ["two-sum", "valid-parentheses", "parking-lot", "rate-limiter", "booking-system"]
 
 
 def test_create_session_returns_bank_questions() -> None:

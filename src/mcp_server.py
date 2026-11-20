@@ -28,8 +28,20 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from src import tools
-from src.contracts import Code, GetPolicy, PolicyTopic, QuestionId, RunTests
+from src.contracts import (
+    Code,
+    Difficulty,
+    FindQuestions,
+    GetPolicy,
+    PolicyTopic,
+    QuestionId,
+    QuestionKind,
+    QuestionLimit,
+    QuestionTopic,
+    RunTests,
+)
 from src.schemas.policy import PolicyOut
+from src.schemas.questions import FindQuestionsOut
 from src.schemas.run import RunOut
 from src.tools import ToolFailure
 
@@ -59,6 +71,20 @@ def _run(body, args):
 def get_policy(topic: PolicyTopic) -> PolicyOut:
     """Read one of MockMate's own policy documents and return its text with the file it came from, so a policy answer can cite a real document. Reads only."""
     return _run(tools.get_policy, GetPolicy(topic=topic))
+
+
+@mcp.tool(name="find_questions", annotations=READS)
+def find_questions(
+    kind: QuestionKind | None = None,
+    difficulty: Difficulty | None = None,
+    topic: QuestionTopic | None = None,
+    limit: QuestionLimit = 3,
+) -> FindQuestionsOut:
+    """Search the question bank by kind, difficulty and topic, for example to pick a question that fits the time left. Returns matching questions as the candidate would see them, in bank order, and how many matched. Reads only; it does not add anything to the session."""
+    return _run(
+        tools.find_questions,
+        FindQuestions(kind=kind, difficulty=difficulty, topic=topic, limit=limit),
+    )
 
 
 # ACTS, not READS: run_tests changes no product state (Tool.effect is "reads"), but it starts
