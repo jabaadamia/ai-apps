@@ -48,7 +48,7 @@ Two deliberate mutations of the body, reverted afterwards:
 Branch `red-29-find-questions-topic` (commit `4613455`, cut from `main` after #29 merged), one line in `src/contracts.py`, inside
 `FindQuestions`: `topic: QuestionTopic | None = Field(...)` → `topic: str | None = Field(...)`.
 Everything else is identical: same body, same `extra="forbid"`, same golden file, same tests. Pull
-request **#__**, closed without merging.
+request **#30**, closed without merging.
 
 **Predicted before pushing:** 6 failures. The open-string walk in `tests/test_contracts.py`; the
 both-doors test, because the MCP signature still declares the enum while the function-calling
@@ -93,5 +93,5 @@ Product pull request **#29**, merged into `main` as `9c00509`: __ *(CI run link 
 ## Follow-up
 
 #27 and #29 both added a decision numbered `0008`. #27 merged first, so the question-bank decision
-was renumbered to `0010` in pull request **#__** (branch `docs-adr-0010-question-bank-search`), which
+was renumbered to `0010` in pull request **#33** (branch `docs-adr-0010-question-bank-search`), which
 also changes the owners row from "this pull request" to #29.
