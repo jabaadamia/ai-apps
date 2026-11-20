@@ -52,8 +52,7 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **AGENTS.md change:** none needed — the "identity comes from the request, never the model" line already covers who creates a session
 - **Cost:** one session; the tag `lab5-tools-mcp` stays as it is, because it records the merge that happened
 
-### Entry 5 · get_policy tool for HW2
-- **Task:** AC7 through a tool whose citation is a value the server produced (HW2 product slice)
+### Entry 5 · get_policy tool for HW2- **Task:** AC7 through a tool whose citation is a value the server produced (HW2 product slice)
 - **Delegated to:** opencode, with AC7, the corpus, decision 0003 and the HW2 brief as context
 - **Plan check:** the contract was written before the code — one fixed set of six topics, a constant dict of six paths, then five cases — and the three registry questions were answered first: does the model have to ask for it, can it compute it, and what does it cost to keep out of the prompt
 - **Came back wrong:** twice, both caught by the suite rather than the plan. Three frame tests from the previous PR asserted the registry stayed empty, so they failed the moment the first real tool landed; they were rewritten to parametrise over the registry instead of naming a set. The first draft of `docs/tool-contracts.md` also listed `get_policy` in the owners table without a section behind it
@@ -71,3 +70,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** to go up as the HW2 product pull request for a teammate to review and merge; the agent did not commit, push or merge
 - **AGENTS.md change:** none needed
 - **Cost:** one session; no wasted branches
+
+### Entry 7 · Turns, model-driven, on main
+- **Task:** AC2, `POST /api/v1/sessions/{id}/turn`, with AC5 on every turn (voice, AC8, stays out)
+- **Delegated to:** opencode (deepseek-v4.1-flash), with spec v1, decisions 0002 and 0006, the Lab 5 frame, and the abandoned `slice-2-turns` branch from Week 3 as context
+- **Plan check:** the old branch was 14 commits behind and its policy was the part to throw away: `"stuck" in answer` served a hint and `"?" in answer` replied, which is a stub, not an interviewer. The plan kept the branch's shapes (`TurnOut`/`NextStep`, one of `reply | question | hint | complete`, session state echoed back) and replaced the policy with the tool frame: `get_policy` and `run_tests` from the registry plus `give_hint` and `advance_question` built per turn. Three decisions were taken before any edit: the two session tools are not registry entries and are not served over MCP (`0007`), a blank answer never advances, and one state change per turn. Tests were written first and read before the first run
+- **Came back wrong:** twice, and the suite caught neither — the live model did. (1) The first prompt let the interviewer ask for more work instead of advancing: five live turns produced five replies and the session never moved off question one. The prompt now says every turn is exactly one of advance, hint or reply, and an answer that addresses the question advances. (2) Gemini 3 returned one empty turn (979 output tokens, no text, no tool call), which reached the candidate as "The interviewer returned no answer. Try rephrasing." `act()` now nudges once, then stops with a safe line, and a turn test scripts the same failure
+- **Caught by:** three live runs against `google/gemini-3.8-flash` on the same five-turn script. The first never advanced (four turns, four replies); the second exposed the empty turn; the third is the behaviour that shipped: 5 turns (advance, hint, an answer to the wrong question, a policy question, completion), 9 model calls, $0.014, slowest call 9.7 s. Then `make test` and CI
+- **Decision:** pending review; a teammate merges
+- **AGENTS.md change:** none needed — "identity comes from the request, never the model" already covers why the session tools take no session id
+- **Cost:** one session; three live runs, 24 model calls, 24k tokens in and 6k out, $0.041 in total. The first two runs were prompt debugging, not the feature: the final run is $0.0028 per turn, and the tests spend nothing

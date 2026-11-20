@@ -5,10 +5,16 @@ run must not change files in the working tree, so both log paths point at a thro
 directory for the whole session. A test that needs to read the lines asks for a path of its
 own instead (see tests/test_act.py::log_at), and that per-test patch still wins because it is
 applied later.
+
+The teardown is also the proof that no test calls a real model: every model call writes
+logs/usage.jsonl, and a test that reached the gateway without patching USAGE_LOG would leave a
+line here. Tests that exercise the gateway patch the path themselves (tests/test_llm.py).
 """
 import pytest
+from fastapi.testclient import TestClient
 
 from src import act, llm
+from src.app import app
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -19,3 +25,22 @@ def logs_in_a_temp_dir(tmp_path_factory):
     patch.setattr(llm, "USAGE_LOG", logs / "usage.jsonl")
     yield logs
     patch.undo()
+    assert not (logs / "usage.jsonl").exists(), "a test called the real model: no test may spend a key"
+
+
+@pytest.fixture()
+def client() -> TestClient:
+    return TestClient(app)
+
+
+@pytest.fixture()
+def make_session(client: TestClient):
+    """A real session from the bank, so a turn test starts from the same place the app does."""
+
+    def _make(question_ids: list[str] | None = None) -> dict:
+        payload: dict = {} if question_ids is None else {"question_ids": question_ids}
+        resp = client.post("/api/v1/sessions", json=payload)
+        assert resp.status_code == 201, resp.text
+        return resp.json()
+
+    return _make

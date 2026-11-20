@@ -23,6 +23,8 @@ def load_bank(path: str | None = None) -> list[dict]:
             raise ValueError(f"question {question.get('id', '?')!r} missing: {', '.join(missing)}")
         if question["kind"] not in ALLOWED_KINDS:
             raise ValueError(f"question {question.get('id', '?')!r} has unknown kind: {question['kind']!r}")
+        if not isinstance(question["hints"], list) or not question["hints"]:
+            raise ValueError(f"question {question['id']!r} needs a non-empty hints list")
         if question["kind"] == "coding" and not question.get("examples"):
             raise ValueError(f"coding question {question['id']!r} needs at least one example")
         if question["kind"] == "oop-design" and not question.get("requirements"):

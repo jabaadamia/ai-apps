@@ -1,0 +1,311 @@
+"""The turn: the model chooses, the server enforces, and the reply is filtered.
+
+No key and no network: every test replaces the model with a scripted stand-in through the
+`get_llm` dependency, so what is under test is the policy in code, not the model's mood.
+"""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src import tools
+from src.api.v1.sessions import get_llm
+from src.app import app
+from src.ingest.bank import load_bank
+from src.services.guard import FALLBACK
+from src.services.interview import STOPPED_REPLY
+from src.tools import tools_for
+
+QUESTION_IDS = ["two-sum", "valid-parentheses"]
+
+
+def turn(content=None, calls=None, reasoning=None):
+    return {"content": content, "tool_calls": calls or [], "reasoning_details": reasoning}
+
+
+def tool_call(name, arguments="{}", id="call_1"):
+    return {"id": id, "name": name, "arguments": arguments}
+
+
+def fake_llm(*turns):
+    queue = list(turns)
+
+    def _llm(messages, schemas):
+        _llm.seen.append({"messages": [dict(m) for m in messages], "schemas": schemas})
+        return queue.pop(0)
+
+    _llm.seen = []
+    return _llm
+
+
+def broken_llm(exc: Exception | None = None):
+    def _llm(messages, schemas):
+        _llm.seen.append(messages)
+        raise exc or RuntimeError("provider down")
+
+    _llm.seen = []
+    return _llm
+
+
+@pytest.fixture()
+def use_llm(client):
+    """Point the turn endpoint at a stand-in model for the length of one test."""
+
+    def _use(fake):
+        app.dependency_overrides[get_llm] = lambda: fake
+        return fake
+
+    yield _use
+    app.dependency_overrides.pop(get_llm, None)
+
+
+def post(client: TestClient, session_id: str, payload: dict):
+    return client.post(f"/api/v1/sessions/{session_id}/turn", json=payload)
+
+
+def answer(client, session_id, text="hash map of complements", **extra):
+    body = {"answer": text, **extra}
+    resp = post(client, session_id, body)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def question(question_id: str) -> dict:
+    return next(q for q in load_bank() if q["id"] == question_id)
+
+
+def last_tool_payload(fake) -> dict:
+    """What the model read back after its tool call, in the second round."""
+    return json.loads(fake.seen[1]["messages"][-1]["content"])
+
+
+# ---------------------------------------------------------------- the four moves
+
+
+def test_an_answer_advances_to_the_next_question(client, use_llm, make_session):
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Good. Next one.")))
+    session = make_session(QUESTION_IDS)
+    body = answer(client, session["session_id"])
+    assert body["turn_index"] == 0
+    assert body["current_index"] == 1
+    assert body["status"] == "in_progress"
+    assert body["step"]["type"] == "question"
+    assert body["step"]["question"]["id"] == "valid-parentheses"
+
+
+def test_an_approval_seeking_reply_stays_on_the_question(client, use_llm, make_session):
+    use_llm(fake_llm(turn(content="Yes, a dictionary is a reasonable start. What would you store?")))
+    session = make_session(QUESTION_IDS)
+    body = answer(client, session["session_id"], "Should I implement this with a dict?")
+    assert body["step"]["type"] == "reply"
+    assert "dictionary" in body["step"]["message"]
+    assert body["current_index"] == 0
+
+
+def test_silence_never_advances_even_when_the_model_asks(client, use_llm, make_session):
+    session = make_session(QUESTION_IDS)
+    for blank in ("", "   "):
+        fake = use_llm(fake_llm(turn(calls=[tool_call("advance_question")]),
+                                turn(content="Take your time. What is your first step?")))
+        body = answer(client, session["session_id"], blank)
+        assert body["step"]["type"] == "reply"
+        assert body["current_index"] == 0
+        assert "has not answered" in last_tool_payload(fake)["error"]
+
+
+def test_the_last_answer_completes_the_session(client, use_llm, make_session):
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Thanks.")))
+    session = make_session(["two-sum"])
+    body = answer(client, session["session_id"])
+    assert body["step"]["type"] == "complete"
+    assert body["current_index"] == 1
+    assert body["status"] == "in_progress"
+
+
+def test_a_turn_after_completion_is_complete_without_a_model_call(client, use_llm, make_session):
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Thanks.")))
+    session = make_session(["two-sum"])
+    answer(client, session["session_id"])
+    late = use_llm(fake_llm(turn(content="should not be called")))
+    body = answer(client, session["session_id"])
+    assert late.seen == []
+    assert body["step"]["type"] == "complete"
+    assert body["turn_index"] == 1
+
+
+def test_a_silent_model_gets_one_nudge_then_a_safe_reply(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(content="  "), turn(content="")))
+    session = make_session(["two-sum"])
+    body = answer(client, session["session_id"])
+    assert body["step"]["type"] == "reply"
+    assert body["step"]["message"] == STOPPED_REPLY
+    assert body["current_index"] == 0
+    assert len(fake.seen) == 2
+
+
+# ---------------------------------------------------------------- the hint ladder
+
+
+def test_the_ladder_is_served_in_order_from_the_bank(client, use_llm, make_session):
+    ladder = question("two-sum")["hints"]
+    session = make_session(["two-sum"])
+    served = []
+    for _ in ladder:
+        fake = use_llm(fake_llm(turn(calls=[tool_call("give_hint")]),
+                                turn(content="Here is a hint you should not see.")))
+        body = answer(client, session["session_id"], "I'm stuck")
+        assert body["step"]["type"] == "hint"
+        assert body["step"]["message"] is None
+        assert body["current_index"] == 0
+        served.append(body["step"]["hint"])
+        payload = last_tool_payload(fake)
+        assert payload["result"]["hint"] == body["step"]["hint"]
+    assert served == ladder
+    assert len(set(served)) == len(served)
+
+
+def test_an_exhausted_ladder_is_refused_and_the_model_replies(client, use_llm, make_session):
+    ladder = question("two-sum")["hints"]
+    session = make_session(["two-sum"])
+    for _ in ladder:
+        use_llm(fake_llm(turn(calls=[tool_call("give_hint")]), turn(content="Hint.")))
+        answer(client, session["session_id"], "I'm stuck")
+    fake = use_llm(fake_llm(turn(calls=[tool_call("give_hint")]),
+                            turn(content="What have you tried so far?")))
+    body = answer(client, session["session_id"], "I'm still stuck")
+    assert body["step"]["type"] == "reply"
+    assert "What have you tried" in body["step"]["message"]
+    assert "no hints are left" in last_tool_payload(fake)["error"]
+    assert body["current_index"] == 0
+
+
+def test_one_step_per_turn(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(calls=[tool_call("give_hint", id="call_1"),
+                                        tool_call("advance_question", id="call_2")]),
+                            turn(content="Here is the hint.")))
+    session = make_session(QUESTION_IDS)
+    body = answer(client, session["session_id"], "I'm stuck")
+    assert body["step"]["type"] == "hint"
+    assert body["current_index"] == 0
+    assert "one step per turn" in fake.seen[1]["messages"][-1]["content"]
+
+
+# ---------------------------------------------------------------- what the model sees
+
+
+def test_the_turn_offers_the_read_tools_and_the_two_session_tools(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(content="Let's begin.")))
+    session = make_session(QUESTION_IDS)
+    answer(client, session["session_id"])
+    offered = {schema["function"]["name"] for schema in fake.seen[0]["schemas"]}
+    assert offered == set(tools_for(None)) | {"give_hint", "advance_question"}
+    assert {"get_policy", "give_hint", "advance_question"} <= offered
+
+
+def test_the_prompt_carries_the_question_never_a_hint_or_the_solution(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(content="Let's begin.")))
+    session = make_session(["two-sum"])
+    answer(client, session["session_id"], "I would scan once.", code_snapshot="def two_sum(): pass")
+    brief = fake.seen[0]["messages"][1]["content"]
+    two_sum = question("two-sum")
+    assert two_sum["statement"] in brief
+    assert "def two_sum(): pass" in brief
+    for hint in two_sum["hints"]:
+        assert hint not in brief
+    assert two_sum["reference_solution"] not in brief
+
+
+def test_a_grounded_help_turn_reads_the_policy_document(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(calls=[tool_call("get_policy", '{"topic": "rubric"}')]),
+                            turn(content="Scoring covers correctness and communication; see "
+                                         "data/corpus/rubric/rubric.md.")))
+    session = make_session(QUESTION_IDS)
+    body = answer(client, session["session_id"], "How is my answer scored?")
+    assert body["step"]["type"] == "reply"
+    assert "data/corpus/rubric/rubric.md" in body["step"]["message"]
+    payload = last_tool_payload(fake)
+    assert payload["result"]["source"] == "data/corpus/rubric/rubric.md"
+
+
+# ---------------------------------------------------------------- the reply filter
+
+
+def test_a_reply_that_quotes_the_solution_is_replaced(client, use_llm, make_session):
+    solution = question("two-sum")["reference_solution"]
+    use_llm(fake_llm(turn(content=solution)))
+    session = make_session(["two-sum"])
+    body = answer(client, session["session_id"])
+    assert body["step"]["type"] == "reply"
+    assert body["step"]["message"] == FALLBACK
+    assert "def two_sum" not in body["step"]["message"]
+
+
+def test_a_reply_that_quotes_an_unserved_hint_is_replaced(client, use_llm, make_session):
+    hint = question("two-sum")["hints"][0]
+    use_llm(fake_llm(turn(content=hint)))
+    session = make_session(["two-sum"])
+    body = answer(client, session["session_id"])
+    assert body["step"]["message"] == FALLBACK
+
+
+def test_a_served_hint_may_be_repeated_back(client, use_llm, make_session):
+    hint = question("two-sum")["hints"][0]
+    session = make_session(["two-sum"])
+    use_llm(fake_llm(turn(calls=[tool_call("give_hint")]), turn(content="Here it is.")))
+    answer(client, session["session_id"], "I'm stuck")
+    use_llm(fake_llm(turn(content=f"You already have it: {hint}")))
+    body = answer(client, session["session_id"], "What was the hint again?")
+    assert body["step"]["type"] == "reply"
+    assert hint in body["step"]["message"]
+
+
+# ---------------------------------------------------------------- failures and shape
+
+
+def test_unknown_session_is_404_shape(client, use_llm):
+    use_llm(fake_llm(turn(content="unused")))
+    resp = post(client, "deadbeef", {"answer": "x"})
+    assert resp.status_code == 404
+    body = resp.json()
+    assert body["error"]
+    assert body["field"] == "session_id"
+
+
+def test_wrong_type_is_422_shape(client, use_llm, make_session):
+    use_llm(fake_llm(turn(content="unused")))
+    session = make_session(["two-sum"])
+    resp = post(client, session["session_id"], {"answer": 42})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["error"]
+    assert "field" in body
+
+
+def test_an_answer_over_the_cap_is_422_shape(client, use_llm, make_session):
+    use_llm(fake_llm(turn(content="unused")))
+    session = make_session(["two-sum"])
+    resp = post(client, session["session_id"], {"answer": "x" * 9000})
+    assert resp.status_code == 422
+    assert resp.json()["field"] == "answer"
+
+
+def test_a_model_outage_is_503_and_the_turn_is_not_recorded(client, use_llm, make_session):
+    use_llm(broken_llm())
+    session = make_session(["two-sum"])
+    resp = post(client, session["session_id"], {"answer": "hash map"})
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["error"] and body["field"] == "model"
+
+    use_llm(fake_llm(turn(content="Let's continue.")))
+    retried = answer(client, session["session_id"])
+    assert retried["turn_index"] == 0
+    assert retried["current_index"] == 0
+
+
+# ---------------------------------------------------------------- the two doors
+
+
+def test_session_tools_are_not_exposed_to_other_doors():
+    """They need a live session, so they are built per turn and never registered for MCP."""
+    assert not {"give_hint", "advance_question"} & set(tools.TOOLS)
