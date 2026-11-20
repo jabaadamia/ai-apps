@@ -71,7 +71,7 @@ FAILED tests/test_tool_golden.py::test_tool_golden_case[mr-irrational:a1]
 ```
 
 - CI run: https://github.com/jabaadamia/ai-apps/actions/runs/44785079963/job/136457666810?pr=30
-- Result in CI: __
+- Result in CI: **6 failed, 368 passed in 20.37s**, the same six as the dry run, so the prediction held in CI too. 368 rather than 365 because Linux runs the three rlimit tests that macOS skips. Golden `a1` failed for the reason it was written for: `assert 'topic' in 'invalid arguments: include_hints: extra inputs are not permitted; user_id: extra inputs are not permitted'`
 
 **What it taught me.** Golden `a1` was still "refused" on the red branch, because the two extra
 fields kept tripping `extra="forbid"`. A case that only checked "refused" would have stayed green
