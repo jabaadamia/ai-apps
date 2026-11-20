@@ -65,7 +65,6 @@
     ],
     "hints": [
       "Which data structure remembers the most recent unclosed bracket?",
-      "Push opening brackets and pop when a matching closing bracket arrives.",
       "A stack plus a closing-to-opening map solves it in one pass."
     ],
     "entry": "is_valid",
@@ -100,6 +99,7 @@
     "hints": [
       "Start by listing the nouns in the statement: which become classes?",
       "Separate the concepts of spot, vehicle, ticket, and pricing.",
+      "Sketch the fee formula first: what inputs does pricing need?",
       "Consider a spot-assignment strategy interface so compact/large rules can vary."
     ],
     "reference_solution": "Spot hierarchy (Spot <- CompactSpot/RegularSpot/LargeSpot) with can_fit(vehicle); Floor holds spots and finds a free fitting one; Ticket records plate, spot, entry time; PricingStrategy computes fee from duration; ParkingLot orchestrates park/unpark across floors."

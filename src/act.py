@@ -11,7 +11,9 @@ carries the tool name, ok, latency and an error kind -- never the caller, never 
 values.
 
 The loop in act() is the Week 5 pattern: send the question plus the schemas this caller may
-use, run what the model asks for, feed results back, and stop after MAX_ROUNDS.
+use, run what the model asks for, feed results back, and stop after MAX_ROUNDS. A caller that
+owns a narrower set of tools than the registry -- the turn endpoint, whose tools are bound to
+one session -- passes that set in, together with the system prompt its role needs.
 """
 from __future__ import annotations
 
@@ -34,6 +36,9 @@ Ask one question at a time and wait for the candidate before moving on.
 Never reveal a reference solution, the hint ladder or the scoring notes.
 Call a tool when you need information you do not already have.
 Answer in English, in a few short sentences."""
+
+EMPTY_NUDGE = ("You returned no text and no tool call. Reply to the candidate in text, "
+               "or call one of the tools.")
 
 
 @dataclass
@@ -116,22 +121,36 @@ def as_assistant(msg: dict) -> dict:
     return turn
 
 
-def act(question: str, caller: str | None = None, llm=complete_tools) -> Reply:
-    """Ask the interviewer one thing, letting it call tools, and stop after MAX_ROUNDS."""
-    allowed = tools_for(caller)
+def act(question: str, caller: str | None = None, llm=complete_tools,
+        tools: dict[str, Tool] | None = None, system: str = SYSTEM) -> Reply:
+    """Ask the interviewer one thing, letting it call tools, and stop after MAX_ROUNDS.
+
+    `tools` overrides what the registry would offer this caller; the turn endpoint passes the
+    registry's read tools plus the two tools bound to the session it is running.
+
+    A model turn that carries neither text nor a tool call is a known failure of thinking models:
+    it spent its output on reasoning and returned nothing. It gets one nudge, then the loop stops
+    rather than spend the rest of the budget on empty replies.
+    """
+    allowed = tools if tools is not None else tools_for(caller)
     schemas = [tool.schema() for tool in allowed.values()]
     messages: list[dict] = [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": system},
         {"role": "user", "content": question},
     ]
     calls: list[dict] = []
+    nudged = False
 
     for _ in range(MAX_ROUNDS):
         msg = llm(messages, schemas)
         if not msg.get("tool_calls"):
-            if not (msg.get("content") or "").strip():
+            if (msg.get("content") or "").strip():
+                return Reply("answered", msg["content"], calls)
+            if nudged:
                 return Reply("stopped", "The interviewer returned no answer. Try rephrasing.", calls)
-            return Reply("answered", msg["content"], calls)
+            nudged = True
+            messages.append({"role": "user", "content": EMPTY_NUDGE})
+            continue
 
         messages.append(as_assistant(msg))
         for call in msg["tool_calls"]:

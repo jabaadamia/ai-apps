@@ -63,6 +63,19 @@ class GetPolicy(Contract):
     topic: PolicyTopic = Field(description="Which policy document to read.")
 
 
+# The two session tools take no arguments: the session they act on is the one the request
+# opened, so the model never names a session, a question or a rung. Nothing here can select
+# another candidate's session, and the server picks which hint rung comes next.
+
+
+class GiveHint(Contract):
+    """Serve the next hint for the question in progress, from the curated ladder. The server picks the rung; you never write a hint yourself."""
+
+
+class AdvanceQuestion(Contract):
+    """Move the session to the next question once the candidate has answered the current one. Refused when the answer is empty or the questions are done."""
+
+
 class RunTests(Contract):
     """Run the hidden tests for one coding question against the candidate's Python code and return how many passed. Runs the code, changes nothing. Python only."""
 

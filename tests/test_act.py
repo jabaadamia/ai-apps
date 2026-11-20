@@ -235,10 +235,20 @@ def test_the_loop_stops_after_max_rounds(log_at, registered):
     assert len(llm.seen) == MAX_ROUNDS
 
 
-def test_an_empty_answer_is_not_passed_off_as_an_answer(log_at):
-    reply = act.act("Say nothing", llm=fake_llm(turn(content="   ")))
+def test_an_empty_answer_gets_one_nudge_then_stops(log_at):
+    llm = fake_llm(turn(content="   "), turn(content=""))
+    reply = act.act("Say nothing", llm=llm)
     assert reply.status == "stopped"
     assert reply.text.strip()
+    assert len(llm.seen) == 2
+    assert "no text and no tool call" in llm.seen[1]["messages"][-1]["content"]
+
+
+def test_a_nudged_model_that_answers_is_an_answer(log_at):
+    llm = fake_llm(turn(content="   "), turn(content="Here is the answer."))
+    reply = act.act("Say something", llm=llm)
+    assert reply.status == "answered"
+    assert reply.text == "Here is the answer."
 
 
 def test_an_empty_registry_is_still_a_valid_model_call(log_at, monkeypatch):
@@ -256,3 +266,19 @@ def test_only_the_tools_this_caller_may_use_are_offered(log_at, monkeypatch):
     offered = {schema["function"]["name"] for schema in llm.seen[0]["schemas"]}
     assert offered == set(tools_for(None))
     assert "review_answer" not in offered
+
+
+def test_a_caller_can_narrow_the_tool_set(log_at):
+    """The turn endpoint offers its session tools this way: built per call, not registered."""
+    llm = fake_llm(turn(content="ok"))
+    act.act("hi", tools={"probe": probe()}, llm=llm)
+    offered = {schema["function"]["name"] for schema in llm.seen[0]["schemas"]}
+    assert offered == {"probe"}
+
+
+def test_a_caller_can_set_the_system_prompt(log_at):
+    llm = fake_llm(turn(content="ok"))
+    act.act("hi", system="You are one turn of an interview.", llm=llm)
+    assert llm.seen[0]["messages"][0] == {
+        "role": "system", "content": "You are one turn of an interview."
+    }

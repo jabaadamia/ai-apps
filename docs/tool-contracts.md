@@ -5,11 +5,11 @@ in `src/contracts.py`, the body and the entry in `src/tools.py`, or the registra
 `src/mcp_server.py`. Tests: `tests/test_tools.py`, `tests/test_act.py`, `tests/test_mcp.py`,
 `tests/test_tool_golden.py`.*
 
-**Two tools so far.** `get_policy` was the registry's first real entry, and the first tool added
-after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests` is the
-second, and the first that runs code. `request_hint` arrives in its own product pull request; it
-adds its section here and its `evals/tools/<username>.yaml`, and the tests below pick it up
-without edits.
+**Two registry tools so far.** `get_policy` was the registry's first real entry, and the first
+tool added after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests`
+is the second, and the first that runs code. The turn adds two more model tools, `give_hint` and
+`advance_question`, which are **not** registry entries: they change one live session and are built
+for the request (`docs/decisions/0007-session-tools-bound-to-the-request.md`).
 
 ## What belongs in the registry
 
@@ -21,6 +21,7 @@ answer, or can compute it without the model, it is not a tool.
 | starting a session | the client asked for a session; the model runs inside one and never creates one | `POST /api/v1/sessions` → `src/services/interview.py` |
 | the current question's statement | it is already in the turn payload the model receives | `QuestionOut` in the session response |
 | writing the report | the app owns when a session ends and what the report shape is | `POST /api/v1/sessions/{id}/report` |
+| moving one live session on (a hint, the next question) | it needs the session the request opened; a `session_id` argument would let the model choose which session to move | built per turn in `src/services/interview.py`, never served over MCP |
 | anything that deletes or sends on the model's own initiative | `AGENTS.md`, Never: a person confirms first | the UI, with a person in front of it |
 
 The registry is also not a safety net: every entry is a capability the model gains, and it is
@@ -169,20 +170,113 @@ These are results, not refusals, so `ok` is true and the message says what to do
 
 ---
 
+## Session tools: `give_hint` and `advance_question`
+
+**Why these two are not registry entries.** A turn changes one live session, and the session comes
+from the request. Registering them would mean serving session mutation over MCP (where a host has
+no session) or adding a `session_id` argument the model could fill with someone else's session.
+`src/services/interview.py` builds them for one turn and closes them over the session the request
+opened; `src/act.py` runs them through the same three gates and writes the same log line. See
+`docs/decisions/0007-session-tools-bound-to-the-request.md`.
+
+**What the turn offers.** The registry's visitor tools (`get_policy`, `run_tests`) plus these two,
+so a tool added to the registry later joins turns without an edit. The model reads four function
+schemas per turn; it never sees a session id, a question id it did not already have, or a hint.
+
+### `give_hint`
+
+**In one sentence, for the model:** Serve the next hint for the question in progress, from the curated ladder. The server picks the rung; you never write a hint yourself.
+
+| | |
+|---|---|
+| **Effect** | changes: the session's `hints_used` for the current question |
+| **Undo** | nothing to undo. A served hint cannot be taken back, and it cannot be served twice: the next call gets the next rung |
+| **Idempotent?** | no. A second call in the same turn is refused; a later turn serves the next rung |
+| **Offered to** | the interviewer, inside one turn. Never to a visitor through MCP, because it needs a session |
+| **Identity from** | the request's session. No argument selects a session, a question or a rung |
+| **Touches** | the session in memory: `hints_used[question_id]`. The ladder text comes from `data/questions.json` |
+| **Must never** | write a hint itself, skip a rung, serve a rung past the end of the ladder, or serve a hint once every question is answered |
+
+**Inputs.** None. Unknown fields are refused by the contract like every other tool.
+
+**Result.** `HintOut` (`src/schemas/sessions.py`): `question_id`, `hint` (the rung, verbatim from
+the bank), `remaining` (how many rungs are left after this one).
+
+**Expected failures.**
+
+| When | Message the model reads |
+|---|---|
+| a hint was already served this turn, or the question advanced | `one step per turn: a hint was already served or the question advanced` |
+| no question is in progress | `no question is in progress: every question has been answered` |
+| the ladder is finished | `no hints are left for this question. Ask what the candidate has tried, or reply` |
+
+**Tests.** `tests/test_turns.py`: the rungs arrive in bank order, the same rung never twice, the
+fourth call is refused and the model's reply becomes the step, one step per turn, the hint in the
+response is the bank's text and not the model's, and the prompt never contains a hint.
+
+### `advance_question`
+
+**In one sentence, for the model:** Move the session to the next question once the candidate has answered the current one. Refused when the answer is empty or the questions are done.
+
+| | |
+|---|---|
+| **Effect** | changes: the session's `current_index` |
+| **Undo** | nothing to undo. The session is short-lived and in memory (`0002`); there is no way back to the previous question |
+| **Idempotent?** | no. A second call in the same turn is refused; the next turn is already on the next question |
+| **Offered to** | the interviewer, inside one turn |
+| **Identity from** | the request's session |
+| **Touches** | the session in memory: `current_index` |
+| **Must never** | advance on a blank answer, advance past the last question, or advance in the same turn as a hint |
+
+**Inputs.** None.
+
+**Result.** `AdvanceOut`: `question_id` (the question that was just left), `next_index`. The next
+question itself is in the turn response (`step.type = question`), or `complete` when none are left.
+
+**Expected failures.**
+
+| When | Message the model reads |
+|---|---|
+| the answer is empty or whitespace | `the candidate has not answered yet, so nothing can advance. Reply instead` |
+| every question has been answered | `every question has been answered: ask for the report instead` |
+| a hint was served this turn, or the question already advanced | `one step per turn: a hint was already served or the question advanced` |
+
+**Tests.** `tests/test_turns.py`: an answer advances and the response carries the next question,
+the last answer returns `complete`, silence never advances even when the model asks, a turn after
+completion is `complete` without a model call, one step per turn.
+
+### What the server enforces, in code
+
+| Rule | Where |
+|---|---|
+| a blank answer never advances | `advance_question` refuses in `src/services/interview.py` |
+| the ladder is in order and capped | `give_hint` reads `hints_used` and refuses past the end |
+| one state change per turn | both tools refuse once the turn's move is set |
+| a failed model call records nothing | the move is applied after `act()` returns, not inside a tool |
+| a reply never repeats the solution or an unserved hint | `safe_reply` in `src/services/guard.py` |
+| every call is logged | `src/act.py`, one `logs/tools.jsonl` line per call |
+
+---
+
 ## Owners
 
 | Tool | Owner | Mechanism | Effect | Lands in |
 |---|---|---|---|---|
 | `get_policy` | jabaadamia | provenance: the citation is a value the server produced | reads | #17 |
-| `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | this pull request |
-| `request_hint` | mr-irrational | absence: the answer is not in the prompt at all | reads | HW2 product PR |
+| `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | #21 |
+| `give_hint` | jabaadamia | absence: the rung is not in the prompt until the server serves it | changes | this pull request |
+| `advance_question` | jabaadamia | judgment: only the model can tell an answer from thinking aloud | changes | this pull request |
+| `request_hint` | mr-irrational | absence: the answer is not in the prompt at all | reads | HW2 product PR, superseded by `give_hint`: the team should reconcile the two before that PR lands |
 
-**Adding a tool takes four edits, one file and one test line:** a contract class in
+**Adding a registry tool takes four edits, one file and one test line:** a contract class in
 `src/contracts.py`, a body plus a `TOOLS` entry in `src/tools.py`, a registration in
 `src/mcp_server.py`, `evals/tools/<username>.yaml`, and one result assertion in
 `tests/test_<tool>.py`. `tests/test_contracts.py` then covers the new contract automatically — it
 walks every `Contract` subclass — and `tests/test_tools.py` and `tests/test_mcp.py` cover the
-registration because they are parametrised over `src/tools.TOOLS`.
+registration because they are parametrised over `src/tools.TOOLS`. A **session tool** is the
+exception: a contract in `src/contracts.py`, a body closed over the session in
+`src/services/interview.py`, no `TOOLS` entry and no MCP registration, and its tests in
+`tests/test_turns.py`.
 
 ## Known limit of the MCP door
 
