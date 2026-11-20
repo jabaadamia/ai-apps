@@ -70,7 +70,7 @@ FAILED tests/test_tool_golden.py::test_tool_golden_case[mr-irrational:a1]
   error was: invalid arguments: include_hints: Extra inputs are not permitted; user_id: Extra inputs are not permitted
 ```
 
-- CI run: https://github.com/jabaadamia/ai-apps/actions/runs/44783871699 (pull request #30)
+- CI run: https://github.com/jabaadamia/ai-apps/actions/runs/44785079963/job/136457666810?pr=30
 - Result in CI: __
 
 **What it taught me.** Golden `a1` was still "refused" on the red branch, because the two extra
