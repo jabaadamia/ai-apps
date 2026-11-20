@@ -87,7 +87,7 @@ not the contract.
 Product pull request **#29**, merged into `main` as `9c00509`: __ *(CI run link from the Checks tab of #29)*
 
 - Local, on `main` after the merge: `make test` → 371 passed, 3 skipped (macOS; the skips are the Linux-only rlimit checks in `tests/test_runner.py`, which run in CI).
-- CI: __ *(the `N passed` line from that run)*
+- CI: **374 passed in 20.45s**, nothing skipped: the 371 local passes plus the three Linux-only rlimit tests.
 - Nothing was skipped or weakened. One existing test changed: `tests/test_sessions.py` pins the ids a default session gets, which is the whole bank, so the list grew from three to five and is still an exact match.
 
 ## Follow-up
