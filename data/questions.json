@@ -103,5 +103,59 @@
       "Consider a spot-assignment strategy interface so compact/large rules can vary."
     ],
     "reference_solution": "Spot hierarchy (Spot <- CompactSpot/RegularSpot/LargeSpot) with can_fit(vehicle); Floor holds spots and finds a free fitting one; Ticket records plate, spot, entry time; PricingStrategy computes fee from duration; ParkingLot orchestrates park/unpark across floors."
+  },
+  {
+    "id": "rate-limiter",
+    "kind": "oop-design",
+    "title": "Rate Limiter",
+    "difficulty": "medium",
+    "topics": ["oop", "system-design"],
+    "statement": "Design an in-process rate limiter that decides whether a client's request is allowed. Each client gets at most N requests per time window, the limit depends on the client's tier, and the decision must not scan every past request. Explain your classes and how the limiting algorithm can be swapped.",
+    "requirements": [
+      "Allow at most N requests per client within a configurable time window",
+      "Different limits per client tier, for example free and paid",
+      "Decide allow or deny without scanning every past request",
+      "The limiting algorithm can be replaced without changing the callers"
+    ],
+    "deliverables": [
+      "Candidate classes with responsibilities",
+      "The interface a caller uses to ask whether a request is allowed",
+      "How the design reads the current time, so it can be tested without sleeping"
+    ],
+    "hints": [
+      "What does a caller pass in, and what does it get back?",
+      "Which state must be kept for each client, and for how long?",
+      "Compare a fixed window with a sliding one: what goes wrong right at the edge of a window?",
+      "Could tests control time instead of waiting for it to pass?"
+    ],
+    "reference_solution": "RateLimiter interface with allow(client_id) -> bool; TokenBucketLimiter and SlidingWindowLimiter implement it; a per-client Bucket stores remaining tokens and last refill time; TierPolicy maps a tier to capacity and refill rate; a Clock abstraction is injected so tests set the time; buckets are kept in a map keyed by client id."
+  },
+  {
+    "id": "booking-system",
+    "kind": "oop-design",
+    "title": "Cinema Booking System",
+    "difficulty": "hard",
+    "topics": ["oop", "system-design"],
+    "statement": "Design a booking system for a cinema chain. Customers browse showtimes, hold seats while they pay, then confirm or release the hold. Two customers must never end up with the same seat. Explain your classes, the life of a booking, and how two customers racing for one seat are resolved.",
+    "requirements": [
+      "Several cinemas, each with screens, seat maps and showtimes",
+      "Hold chosen seats for a limited time while the customer pays",
+      "Confirm a held booking on payment, or release the seats when the hold expires",
+      "Two customers can never confirm the same seat for the same showtime",
+      "Cancel a confirmed booking under a refund policy that can change"
+    ],
+    "deliverables": [
+      "Candidate classes with responsibilities",
+      "The states a booking moves through and what triggers each change",
+      "Where the no-double-booking rule is enforced, and how",
+      "Key method signatures for hold, confirm, release and cancel"
+    ],
+    "hints": [
+      "Separate what is fixed (a screen and its seats) from what is scheduled (a showtime) and from what a customer owns.",
+      "List the states a booking can be in before you write any class.",
+      "Where exactly can two customers race for one seat? Name the one place that must decide.",
+      "When a hold runs out, who notices, and how do its seats become free again?"
+    ],
+    "reference_solution": "Cinema has Screens; Screen has a SeatMap; Showtime links a Screen, a Movie and a start time and owns a SeatInventory mapping seat to AVAILABLE, HELD or BOOKED. Booking moves HELD -> CONFIRMED -> CANCELLED or HELD -> EXPIRED. BookingService.hold(showtime, seats) flips seats to HELD with an expiry atomically, under a per-showtime lock or a compare-and-set on a seat version; confirm flips HELD to BOOKED after the PaymentGateway succeeds; expired holds are released lazily on read or by a sweeper; a RefundPolicy strategy decides cancellation refunds."
   }
 ]

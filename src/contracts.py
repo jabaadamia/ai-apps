@@ -51,6 +51,18 @@ PolicyTopic = Literal[
 ]
 
 
+# The bank's own vocabulary for find_questions. Each set is exactly the values data/questions.json
+# uses: tests/test_find_questions.py fails when the bank gains a value missing here, or when one
+# here is no longer used, so the model is never offered a filter that cannot match.
+QuestionKind = Literal["coding", "oop-design"]
+Difficulty = Literal["easy", "medium", "hard"]
+QuestionTopic = Literal["arrays", "hash-map", "oop", "stack", "strings", "system-design"]
+
+# How many questions one search returns. Each result carries a full statement, so the bound is
+# what keeps a search from pasting the whole bank into the model's context.
+QuestionLimit = Annotated[int, Field(ge=1, le=5)]
+
+
 class Contract(BaseModel):
     """Base class for every tool's arguments. Unknown fields are refused, not ignored."""
 
@@ -74,6 +86,15 @@ class GiveHint(Contract):
 
 class AdvanceQuestion(Contract):
     """Move the session to the next question once the candidate has answered the current one. Refused when the answer is empty or the questions are done."""
+
+
+class FindQuestions(Contract):
+    """Search the question bank by kind, difficulty and topic, for example to pick a question that fits the time left. Returns matching questions as the candidate would see them, in bank order, and how many matched. Reads only; it does not add anything to the session."""
+
+    kind: QuestionKind | None = Field(default=None, description="coding or oop-design; leave out for both.")
+    difficulty: Difficulty | None = Field(default=None, description="easy, medium or hard; leave out for any.")
+    topic: QuestionTopic | None = Field(default=None, description="One topic the question must cover; leave out for any.")
+    limit: QuestionLimit = Field(default=3, description="How many questions to return, 1 to 5.")
 
 
 class RunTests(Contract):

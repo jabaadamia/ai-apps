@@ -80,3 +80,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** pending review; a teammate merges
 - **AGENTS.md change:** none needed — "identity comes from the request, never the model" already covers why the session tools take no session id
 - **Cost:** one session; three live runs, 24 model calls, 24k tokens in and 6k out, $0.041 in total. The first two runs were prompt debugging, not the feature: the final run is $0.0028 per turn, and the tests spend nothing
+
+### Entry 8 · find_questions tool for HW2
+- **Task:** `find_questions`, a read-only registry tool that searches the bank by kind, difficulty and topic, the read half of adaptive re-planning; plus two OOP-design questions so a search has something to choose between (HW2 product slice, mr-irrational)
+- **Delegated to:** Claude Code (Opus 5.5), with AGENTS.md, `docs/tool-contracts.md`, decisions `0002` and `0007`, the two merged HW2 tools as the worked examples, and a brief fixing the shape (enums from the bank, bounded limit, `QuestionOut` as the result, READS on both doors, no session field)
+- **Plan check:** the first proposal was `request_hint`, already superseded by `give_hint` (#25, `0007`); a second, `list_questions` with a five-field summary, was replaced by this brief, which reuses `QuestionOut` instead of a new projection and adds the bank data that makes the tool worth having. The write half (append the chosen question and advance) was kept out of this slice on purpose
+- **Came back wrong:** three things, all caught before review. (1) Adding two questions changed what a session with no `question_ids` returns, because `start_session` takes the whole bank; `tests/test_sessions.py` pinned three ids and went red. The list was extended to five, still an exact match, and the time-budget consequence is written in `0008` instead of changed in another member's code. (2) The doc line "the model never sees a question id it did not already have" became false with this tool, and was corrected. (3) A first script to append the questions refused to write because the file is not in `json.dumps` format; the entries were added by hand so no existing line changed
+- **Caught by:** tests written before the body (126 in `tests/test_find_questions.py`, including a leak check over all 84 filter combinations), then two deliberate mutations of the body (return the raw bank entry: 38 red; count after the limit: 2 red), then `make test`
+- **Decision:** to go up as the HW2 product pull request for a teammate to review and merge; the agent opens it and does not merge. The red run is left to the human, with the one-line weakening and a written prediction
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no model calls, no wasted branches

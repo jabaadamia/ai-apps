@@ -20,10 +20,12 @@ from typing import Callable
 from pydantic import BaseModel
 
 from src import runner
-from src.contracts import Contract, GetPolicy, RunTests
+from src.contracts import Contract, FindQuestions, GetPolicy, RunTests
 from src.ingest.bank import load_bank
 from src.schemas.policy import PolicyOut
+from src.schemas.questions import FindQuestionsOut
 from src.schemas.run import RunOut
+from src.schemas.sessions import QuestionOut
 
 # Who a request comes from. The harness has no accounts yet, so anything that carries a
 # caller id is treated as a signed-in user.
@@ -112,10 +114,33 @@ def run_tests(args: RunTests) -> RunOut:
     return runner.run(args.question_id, question["entry"], question["tests"], args.code)
 
 
+def find_questions(args: FindQuestions) -> FindQuestionsOut:
+    """Filter the bank in bank order; count every match, then cut to `limit`.
+
+    The filters are fixed sets compared with the bank's values, never used as paths or keys. Each
+    match is projected through QuestionOut, so the fields a candidate may not see are dropped here.
+    An empty match is a result: the model widens a filter or keeps going.
+    """
+    matches = [
+        question
+        for question in load_bank()
+        if (args.kind is None or question["kind"] == args.kind)
+        and (args.difficulty is None or question["difficulty"] == args.difficulty)
+        and (args.topic is None or args.topic in question.get("topics", []))
+    ]
+    return FindQuestionsOut(
+        total=len(matches),
+        questions=[QuestionOut(**question) for question in matches[: args.limit]],
+    )
+
+
 TOOLS: dict[str, Tool] = {
     tool.name: tool
     for tool in [
         Tool("get_policy", GetPolicy, get_policy, effect=READS),
+        # reads: the bank, through the candidate's projection. It changes no session: picking a
+        # question and moving to it is the write half, a session tool (docs/decisions/0008).
+        Tool("find_questions", FindQuestions, find_questions, effect=READS, offered_to=EVERYONE),
         # reads: no product state changes. It does run work on the host, which is why the MCP door
         # annotates it ACTS, not READS (docs/tool-contracts.md, run_tests). Offered to everyone,
         # like get_policy: it needs no identity, and the wall clock caps what one call can spend.
