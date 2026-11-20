@@ -93,7 +93,7 @@ class FindQuestions(Contract):
 
     kind: QuestionKind | None = Field(default=None, description="coding or oop-design; leave out for both.")
     difficulty: Difficulty | None = Field(default=None, description="easy, medium or hard; leave out for any.")
-    topic: QuestionTopic | None = Field(default=None, description="One topic the question must cover; leave out for any.")
+    topic: str | None = Field(default=None, description="One topic the question must cover; leave out for any.")
     limit: QuestionLimit = Field(default=3, description="How many questions to return, 1 to 5.")
 
 
