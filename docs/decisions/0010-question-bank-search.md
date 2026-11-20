@@ -1,4 +1,4 @@
-# 0008 · The interviewer searches the bank with a read-only registry tool
+# 0010 · The interviewer searches the bank with a read-only registry tool
 
 **Date:** 2026-11-20 · **Decided by:** mr-irrational, in the `find_questions` slice; for team review in its pull request
 

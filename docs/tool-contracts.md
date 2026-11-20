@@ -8,7 +8,7 @@ in `src/contracts.py`, the body and the entry in `src/tools.py`, or the registra
 **Three registry tools so far.** `get_policy` was the registry's first real entry, and the first
 tool added after session start was taken out (see `docs/delegation-log.md`, Entry 4). `run_tests`
 is the second, and the first that runs code. `find_questions` is the third: the read half of
-adaptive re-planning (`docs/decisions/0008-question-bank-search.md`). The turn adds two more model tools, `give_hint` and
+adaptive re-planning (`docs/decisions/0010-question-bank-search.md`). The turn adds two more model tools, `give_hint` and
 `advance_question`, which are **not** registry entries: they change one live session and are built
 for the request (`docs/decisions/0007-session-tools-bound-to-the-request.md`).
 
@@ -232,7 +232,7 @@ reaches the prompt. A session's `question_ids` are fixed when it starts, so they
 "something harder for the last 15 minutes"; only the interviewer knows, mid-session, that the
 candidate finished early. Pasting the whole bank into every turn would cost tokens on every call
 and put every statement in the context to find one. The tool sends a filtered, bounded slice, only
-when the model asks. Alternatives are in `docs/decisions/0008-question-bank-search.md`.
+when the model asks. Alternatives are in `docs/decisions/0010-question-bank-search.md`.
 
 **Log line.** `logs/tools.jsonl` gets one line per call: `ts`, `tool`, `ok`, `latency_ms`, and
 `error_kind` on a refusal. No caller, no filter values and no question ids: what a candidate
@@ -338,7 +338,7 @@ completion is `complete` without a model call, one step per turn.
 | `run_tests` | PhkhakadzeJumber | verification: a fact only execution produces | reads | #21 |
 | `give_hint` | jabaadamia | absence: the rung is not in the prompt until the server serves it | changes | this pull request |
 | `advance_question` | jabaadamia | judgment: only the model can tell an answer from thinking aloud | changes | this pull request |
-| `find_questions` | mr-irrational | discovery: the bank is server-held, and only the model knows mid-session that it needs another question | reads | this pull request. Replaces the planned `request_hint`, which `give_hint` already covers (`0007`, `0008`) |
+| `find_questions` | mr-irrational | discovery: the bank is server-held, and only the model knows mid-session that it needs another question | reads | #29. Replaces the planned `request_hint`, which `give_hint` already covers (`0007`, `0010`) |
 
 **Adding a registry tool takes four edits, one file and one test line:** a contract class in
 `src/contracts.py`, a body plus a `TOOLS` entry in `src/tools.py`, a registration in
