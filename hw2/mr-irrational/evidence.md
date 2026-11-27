@@ -80,11 +80,15 @@ error. The three body-never-runs tests show the other side: with `str`, injected
 contract and reaches the bank filter, and the only thing that stopped a leak was the projection,
 not the contract.
 
-**Honest limit.** __
+**Honest limit.** Both teammates recorded (#18, #22) that this repository's ruleset saves but does
+not enforce required status checks, because GitHub Free does not enforce branch protection on
+private repositories. So the red check marks #30 as failing, but it is not a merge button that
+greyed out: #30 stays out of `main` because it was not merged, by decision. The red run is real;
+the "block" is a rule we follow, not one GitHub enforces here.
 
 ## The green run
 
-Product pull request **#29**, merged into `main` as `9c00509`: __ *(CI run link from the Checks tab of #29)*
+Product pull request **#29**, merged into `main` as `9c00509`: https://github.com/jabaadamia/ai-apps/pull/29/checks
 
 - Local, on `main` after the merge: `make test` → 371 passed, 3 skipped (macOS; the skips are the Linux-only rlimit checks in `tests/test_runner.py`, which run in CI).
 - CI: **374 passed in 20.45s**, nothing skipped: the 371 local passes plus the three Linux-only rlimit tests.
