@@ -1,0 +1,86 @@
+-- MockMate PostgreSQL schema (Neon / standard PostgreSQL).
+-- Idempotent: safe to run on every startup.
+-- Privacy invariant (docs/state-contract.md): reference_solution, hint ladders, hidden tests,
+-- raw user ids, and audio bytes are NEVER stored in any table.
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id                  TEXT PRIMARY KEY,
+    user_hash           TEXT,
+    status              TEXT NOT NULL,
+    question_ids        JSONB NOT NULL,
+    current_index       INTEGER NOT NULL DEFAULT 0,
+    hints_used          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    time_budget_minutes INTEGER NOT NULL DEFAULT 30,
+    created_at          TIMESTAMPTZ NOT NULL,
+    updated_at          TIMESTAMPTZ NOT NULL,
+    expires_at          TIMESTAMPTZ NOT NULL,
+    ended_at            TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_hash ON sessions (user_hash) WHERE user_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS turns (
+    id                  BIGSERIAL PRIMARY KEY,
+    session_id          TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    turn_index          INTEGER NOT NULL,
+    turn_id             TEXT,
+    question_id         TEXT,
+    mode                TEXT NOT NULL DEFAULT 'text',
+    answer              TEXT NOT NULL DEFAULT '',
+    code_snapshot       TEXT,
+    step_type           TEXT NOT NULL DEFAULT 'reply',
+    interviewer_text    TEXT NOT NULL DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL,
+    UNIQUE (session_id, turn_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_turns_session_id ON turns (session_id);
+
+CREATE TABLE IF NOT EXISTS reports (
+    session_id          TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    report_json         JSONB NOT NULL,
+    overall_score       DOUBLE PRECISION NOT NULL,
+    generated_at        TIMESTAMPTZ NOT NULL
+);
+
+-- Durable non-PII telemetry tables (survive container scale-to-zero).
+-- Never store prompts, answers, code snapshots, arguments, keys, or user/session ids.
+
+CREATE TABLE IF NOT EXISTS usage_logs (
+    id                  BIGSERIAL PRIMARY KEY,
+    ts                  TIMESTAMPTZ NOT NULL,
+    kind                TEXT NOT NULL,
+    model               TEXT NOT NULL,
+    tokens_in           INTEGER NOT NULL DEFAULT 0,
+    tokens_out          INTEGER NOT NULL DEFAULT 0,
+    audio_tokens_out    INTEGER,
+    cost_usd            DOUBLE PRECISION,
+    cost_source         TEXT NOT NULL,
+    latency_ms          INTEGER NOT NULL DEFAULT 0,
+    ttft_ms             INTEGER,
+    fallback_used       BOOLEAN
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_logs_ts ON usage_logs (ts);
+
+CREATE TABLE IF NOT EXISTS tool_logs (
+    id                  BIGSERIAL PRIMARY KEY,
+    ts                  TIMESTAMPTZ NOT NULL,
+    tool                TEXT NOT NULL,
+    ok                  BOOLEAN NOT NULL,
+    latency_ms          INTEGER NOT NULL DEFAULT 0,
+    error_kind          TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_tool_logs_ts ON tool_logs (ts);
+
+CREATE TABLE IF NOT EXISTS help_logs (
+    id                  BIGSERIAL PRIMARY KEY,
+    ts                  TIMESTAMPTZ NOT NULL,
+    status              TEXT NOT NULL,
+    citations_json      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    reason              TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_help_logs_ts ON help_logs (ts);
