@@ -8,7 +8,7 @@
 - The web UI lives in `web/`: **Next.js** (App Router, TypeScript) and **Tailwind CSS v4**, scaffolded with `create-next-app`. Next.js serves it on its own port; FastAPI is unchanged.
 - **Design tokens come from Figma.** The variable collection "MockMate v2 · Quiet" is the Tailwind theme in `web/src/app/globals.css`, one-to-one, with the Figma name next to each token. Fonts load through `next/font`: Geist, Geist Mono, and Instrument Serif for hero moments only.
 - **Components match the Figma components:** `Logo` (Logo v2), `Button` (Button v2), `Tag` (Tag v2), `TopBar` (TopBar v2). `/design` renders them as a living style guide.
-- **UI only for now: no API calls.** The screens arrive with sample data in a second pull request. Wiring them to `/api/v1/sessions` and the streamed turn is a later slice, which also needs CORS on FastAPI (`CORS_ORIGINS` is already in `.env.example`).
+- **UI only for now: no API calls.** The screens arrive with sample data in a second pull request. Wiring them to `/api/v1/sessions` and the streamed turn is a later slice; FastAPI already allows the web origin (`CORS_ORIGINS`, CORS middleware from #42).
 - **The code editor is CodeMirror 6** (second pull request), themed with the same tokens.
 - **Tests run on Jest through `next/jest`,** Next.js's built-in Jest configuration, with Testing Library. No Vite, Vitest or Babel config.
 

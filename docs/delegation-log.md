@@ -133,7 +133,17 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **AGENTS.md change:** none needed (adds `psycopg[binary]` and `psycopg_pool` under ask-first approval; `reference_solution`, hint ladders, and hidden tests never enter Postgres)
 - **Cost:** one session; live Neon + Azure `gpt-6-luna` streamed turn (`$0.000293`, `usage_logs: 2`, `tool_logs: 1`, survived pool restart and hard-deleted cleanly); `make test` green (`422 passed, 3 skipped`, keyless)
 
-### Entry 13 · Web UI foundation: Next.js + Tailwind
+### Entry 13 · Non-root Docker image, CORS middleware, and Docker Make targets
+- **Task:** add production `Dockerfile` (`python:3.11-slim`, non-root `mockmate` user, `/health` healthcheck, `MOCKMATE_LOG_STDOUT=true`), `.dockerignore`, Docker recipes in `Makefile`, and configurable `CORS_ORIGINS` middleware (`create_app()`) in `src/app.py` to unblock frontend development
+- **Delegated to:** Antigravity (Gemini-4 neon), with `AGENTS.md`, `src/app.py`, `src/runner.py`, `Makefile`, `tests/conftest.py`, and `.env.example` as context
+- **Plan check:** I chose a single `mockmate-api` container (no local Postgres or Redis containers since we use Neon), asked to add `docker-build`/`docker-run`/`docker-test` to `Makefile`, and checked how `run_tests` subprocess isolation behaves inside Docker and on Azure Container Apps
+- **Came back wrong:** running the container live with `--env-file .env` failed startup on `_validate_url()` because Docker's `--env-file` passes quotes around `.env` values literally (unlike `python-dotenv`, which strips them). Keeping `_validate_url()` fail-loud caught it immediately rather than hiding broken quoted env vars
+- **Caught by:** live container smoke test (`docker run --env-file .env`), keyless container smoke test (`/health`, `/health/ready`, CORS `OPTIONS`), running `pytest` inside the Linux non-root container (`427 passed, 0 skipped`, proving all three POSIX `RLIMIT` checks pass on Linux), and `make test` on macOS (`424 passed, 3 skipped`)
+- **Decision:** committed in three atomic commits on `slice-docker-setup`; opening a slice issue and PR for review and squash-merge
+- **AGENTS.md change:** none needed (no new dependencies; `.dockerignore` blocks `.env` from ever entering an image)
+- **Cost:** one session; zero model calls; Docker build + Linux container verification (`427 passed, 0 skipped`) and macOS `make test` (`424 passed, 3 skipped`)
+
+### Entry 14 · Web UI foundation: Next.js + Tailwind
 - **Task:** the first of two web pull requests: scaffold `web/` (Next.js, Tailwind v4), turn the Figma "MockMate v2 · Quiet" variables into the Tailwind theme, load Geist, Geist Mono and Instrument Serif, and build the Figma components `Logo`, `Button`, `Tag` and `TopBar`, plus a `/design` style guide. UI only, no API calls (ADR 0014)
 - **Delegated to:** Claude Code (Opus 5.5), with the Figma redesign, `AGENTS.md`, ADR 0002 and the documentation bundled with Next.js 16 as context
 - **Plan check:** the plan was approved before any code. The human chose: no API calls for now, CodeMirror 6 for the editor (next pull request), and two pull requests (foundation, then screens)
