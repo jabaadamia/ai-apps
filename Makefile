@@ -1,4 +1,4 @@
-.PHONY: install run test
+.PHONY: install run test docker-build docker-run docker-test
 
 # Windows sets OS=Windows_NT; its venv puts executables in Scripts/, not bin/.
 ifeq ($(OS),Windows_NT)
@@ -10,6 +10,7 @@ else
 endif
 
 PY := $(VENV_BIN)/python
+IMAGE := mockmate-api
 
 install:
 	$(PY_BOOT) -m venv .venv
@@ -20,3 +21,16 @@ run:
 
 test:
 	$(PY) -m pytest -q tests
+
+docker-build:
+	docker build -t $(IMAGE) .
+
+docker-run:
+	docker run --rm -p 8000:8000 --env-file .env $(IMAGE)
+
+docker-test:
+	docker run --rm \
+		-v "$(CURDIR)/tests:/app/tests:ro" \
+		-v "$(CURDIR)/evals:/app/evals:ro" \
+		-v "$(CURDIR)/pytest.ini:/app/pytest.ini:ro" \
+		$(IMAGE) python -m pytest -q tests
