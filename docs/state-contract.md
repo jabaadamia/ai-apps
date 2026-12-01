@@ -4,7 +4,7 @@ One row per thing MockMate remembers across turns. If it is not in this table, M
 
 | What we remember | Why the product needs it | Scope: who can read it | Lifetime | Written when | Deleted by | Where it lives |
 |---|---|---|---|---|---|---|
-| **The session**: its questions, position, hints used, and every turn (the answer, the code snapshot, the question it was for, the time) | so the interviewer knows what was asked, what was answered and which hint rung is next, and so the report (AC3) can grade the whole session | this session only, keyed by the session id the server created (`POST /api/v1/sessions`, a random UUID). The model never chooses a session | until the server process restarts; there is no wall-clock expiry | every turn, automatically, by the server (never by the model), once the turn has finished | a restart. There is no per-person delete path, because nothing about a person outlives the session | `InMemorySessionStore` in `src/services/interview.py`, in the server process. Nothing is written to disk |
+| **The session**: its ordered `question_ids`, position, hints used, and every turn (the answer, the code snapshot, the question it was for, the time) | so the interviewer knows what was asked, what was answered and which hint rung is next, and so the report (AC3) can grade the whole session | this session only, keyed by the session id the server created (`POST /api/v1/sessions`, a random UUID). The model never chooses a session | 24 hours after the last turn (`MOCKMATE_SESSION_TTL_HOURS`) when `DATABASE_URL` is set; until process restart when in-memory | every turn, automatically, by the server (never by the model), once the turn has finished | TTL expiry (`expire()` at startup + `expires_at > now` filter on every read) or `store.delete(session_id)` hard-delete (`ON DELETE CASCADE`) | `PostgresSessionStore` (Neon PostgreSQL, `src/db/postgres.py`) when `DATABASE_URL` is set; `InMemorySessionStore` in keyless dev/CI (`docs/decisions/0013-neon-postgres-store-and-telemetry.md`) |
 
 ## What we never store
 
@@ -14,7 +14,7 @@ One row per thing MockMate remembers across turns. If it is not in this table, M
 - **Anything the model inferred about the person.** No extraction runs after a turn.
 - **Another session's turns in anyone's prompt.** A prompt is built from this session only (`tests/test_stream_turn.py::test_another_sessions_turns_never_reach_the_prompt`).
 - **The reference solution, the hint ladder or the hidden tests in the session.** They stay in `data/questions.json` on the server. A turn stores the candidate's words and code, never ours.
-- **Message text in the logs.** `logs/usage.jsonl` carries model, tokens, cost, latency and, for a stream, `ttft_ms`. `logs/tools.jsonl` carries the tool name, ok, latency and error kind. Neither carries an answer, a snapshot, an argument or an id.
+- **Message text in the logs.** `logs/usage.jsonl` / `usage_logs` carries model, tokens, cost, latency and, for a stream, `ttft_ms`. `logs/tools.jsonl` / `tool_logs` carries the tool name, ok, latency and error kind. Neither carries an answer, a snapshot, an argument or an id.
 
 ## Streaming adds no state
 
