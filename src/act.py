@@ -25,6 +25,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from src import telemetry
 from src.llm import complete_tools, ms_since, now
 from src.tools import Tool, ToolFailure, tools_for
 
@@ -63,9 +64,7 @@ def _log(name: str, ok: bool, latency_ms: int, kind: str | None) -> None:
     line = {"ts": now(), "tool": name[:64], "ok": ok, "latency_ms": latency_ms}
     if kind is not None:
         line["error_kind"] = kind
-    TOOL_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with TOOL_LOG.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(line) + "\n")
+    telemetry.emit("tool", line, TOOL_LOG)
 
 
 def _outcome(t0: float, name: str, *, ok: bool, result: dict | None = None,
