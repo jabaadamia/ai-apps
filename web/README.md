@@ -18,11 +18,27 @@ npm run dev        # http://localhost:3000
 | `npm run lint` | ESLint (Next.js rules) |
 | `npm run typecheck` | TypeScript, no emit |
 
+## Pages
+
+Built from the Figma page "MockMate — Redesign (Quiet)". All data is sample data from `src/lib/sample.ts`.
+
+| Route | Screen |
+|---|---|
+| `/` | 01 Session start |
+| `/session/demo` | 02 Interview room (CodeMirror 6 editor) |
+| `/session/demo/report` | 03 Session report |
+| `/sign-in` | 04 Sign in |
+| `/sign-up` | 05 Create account |
+| `/design` | the living style guide |
+
+Buttons that need a backend (Run tests, sending an answer, voice, hints, Sign in, GitHub and Google) are UI only and do nothing yet.
+
 ## Where things are
 
 - `src/app/globals.css`: the design tokens, one-to-one with the Figma variables "MockMate v2 · Quiet".
-- `src/components/`: `Logo`, `Button`, `Tag`, `TopBar`, matching the Figma components.
-- `/design`: the living style guide.
+- `src/components/`: `Logo`, `Button`, `Tag`, `TopBar`, `Label`, `CodeEditor`, and the screen parts in `interview/` and `auth/`.
+- `src/lib/sample.ts`: sample data, typed like the backend's responses so the API can replace it later.
+- Don't use Tailwind's `text-base`: it clashes with the `base` colour token and paints text near-black. A test guards this.
 
 ## Rules
 
