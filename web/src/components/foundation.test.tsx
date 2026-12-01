@@ -1,0 +1,77 @@
+import { render, screen } from "@testing-library/react";
+import { Button } from "@/components/button";
+import { Logo } from "@/components/logo";
+import { Tag } from "@/components/tag";
+import { TopBar } from "@/components/top-bar";
+
+describe("Logo", () => {
+  it("is one accessible image named MockMate, with a two-tone wordmark", () => {
+    render(<Logo />);
+    const logo = screen.getByRole("img", { name: "MockMate" });
+    expect(logo).toHaveTextContent("›mockmate");
+    expect(logo.querySelector(".text-fg-muted")).toHaveTextContent("mate");
+  });
+
+  it("has no dot after the wordmark: the only ember element is the cursor inside the mark", () => {
+    render(<Logo />);
+    const ember = screen.getByRole("img", { name: "MockMate" }).querySelectorAll(".bg-ember");
+    expect(ember).toHaveLength(1);
+    expect(ember[0].parentElement).toHaveClass("bg-fg");
+  });
+});
+
+describe("Button", () => {
+  it("renders a real button by default, never a submit by accident", () => {
+    render(<Button>Run tests</Button>);
+    expect(screen.getByRole("button", { name: "Run tests" })).toHaveAttribute("type", "button");
+  });
+
+  it("renders a link when given href", () => {
+    render(
+      <Button href="/design" variant="primary">
+        Open
+      </Button>,
+    );
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/design");
+  });
+
+  it("gives each variant its own look", () => {
+    render(
+      <>
+        <Button variant="primary">P</Button>
+        <Button variant="secondary">S</Button>
+        <Button variant="ghost">G</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "P" })).toHaveClass("bg-fg");
+    expect(screen.getByRole("button", { name: "S" })).toHaveClass("border-line-strong");
+    expect(screen.getByRole("button", { name: "G" })).toHaveClass("text-fg-muted");
+  });
+});
+
+describe("Tag", () => {
+  it("colours the label and the dot by tone", () => {
+    render(<Tag tone="pass">Solved</Tag>);
+    const tag = screen.getByText("Solved");
+    expect(tag).toHaveClass("text-pass");
+    expect(tag.querySelector(".bg-current")).toBeInTheDocument();
+  });
+});
+
+describe("TopBar", () => {
+  it("marks the active section and never links to a page that does not exist", () => {
+    render(<TopBar active="practice" />);
+    expect(screen.getByText("Practice")).toHaveAttribute("aria-current", "page");
+    for (const label of ["Reports", "Question bank"]) {
+      const item = screen.getByText(label);
+      expect(item.tagName).toBe("SPAN");
+      expect(item).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  it("states practice only, and offers no memory section", () => {
+    render(<TopBar />);
+    expect(screen.getByText("Practice only · never a hiring signal")).toBeInTheDocument();
+    expect(screen.queryByText(/memory/i)).not.toBeInTheDocument();
+  });
+});

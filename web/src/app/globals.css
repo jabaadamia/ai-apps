@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * MockMate design tokens · "Quiet room" (dark only).
+ * Source of truth: the Figma variable collection "MockMate v2 · Quiet".
+ * Tailwind name      Figma variable
+ * base               bg/base        page background
+ * raised             bg/raised      panels, the setup card
+ * sunken             bg/sunken      code editor, inputs
+ * hover              bg/hover       hover fill
+ * line               line/subtle    hairlines
+ * line-strong        line/strong    outlines, tracks
+ * fg                 text/primary   ivory text, the primary button fill
+ * fg-muted           text/secondary
+ * fg-subtle          text/tertiary
+ * fg-inverse         text/inverse   text on the primary button
+ * ember              accent/ember   live things only: timer, streaming, focus, selection
+ * pass / fail        signal/pass, signal/fail
+ * code-*             code/keyword, code/string, code/function
+ */
+@theme {
+  --color-base: #0e0e0c;
+  --color-raised: #151513;
+  --color-sunken: #0a0a09;
+  --color-hover: #1c1b18;
+  --color-line: #24231f;
+  --color-line-strong: #3a3831;
+  --color-fg: #ece6da;
+  --color-fg-muted: #a39d90;
+  --color-fg-subtle: #6e695f;
+  --color-fg-inverse: #0e0e0c;
+  --color-ember: #e2a45c;
+  --color-pass: #8db596;
+  --color-fail: #d77a61;
+  --color-code-keyword: #c9a27c;
+  --color-code-string: #9dba9a;
+  --color-code-function: #e9ddc7;
+
+  /* Geist for the interface, Geist Mono for code and labels, Instrument Serif for hero moments only. */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-base);
+    color: var(--color-fg);
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-ember) 35%, transparent);
+  }
+}

@@ -31,3 +31,6 @@ AGENTS.md
 CONTEXT.md
 TEAM-CONTRACT.md
 pytest.ini
+
+# The web UI (docs/decisions/0014) is not part of the API image; skip its node_modules in the build context
+web

@@ -142,3 +142,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** committed in three atomic commits on `slice-docker-setup`; opening a slice issue and PR for review and squash-merge
 - **AGENTS.md change:** none needed (no new dependencies; `.dockerignore` blocks `.env` from ever entering an image)
 - **Cost:** one session; zero model calls; Docker build + Linux container verification (`427 passed, 0 skipped`) and macOS `make test` (`424 passed, 3 skipped`)
+
+### Entry 14 · Web UI foundation: Next.js + Tailwind
+- **Task:** the first of two web pull requests: scaffold `web/` (Next.js, Tailwind v4), turn the Figma "MockMate v2 · Quiet" variables into the Tailwind theme, load Geist, Geist Mono and Instrument Serif, and build the Figma components `Logo`, `Button`, `Tag` and `TopBar`, plus a `/design` style guide. UI only, no API calls (ADR 0014)
+- **Delegated to:** Claude Code (Opus 5.5), with the Figma redesign, `AGENTS.md`, ADR 0002 and the documentation bundled with Next.js 16 as context
+- **Plan check:** the plan was approved before any code. The human chose: no API calls for now, CodeMirror 6 for the editor (next pull request), and two pull requests (foundation, then screens)
+- **Came back wrong:** `create-next-app` installed Next.js 16.4, not the 15 the plan named, so the agent read the bundled Next 16 docs (`cacheComponents`, dynamic `params`, testing) instead of relying on memory. The first test setup used Vitest; the human asked for no Vite, so it was removed completely and replaced with Jest through `next/jest`, Next.js's own configuration. Installing the test tools first failed on an `@types/node` 20 versus Node 22 peer conflict; fixed by matching the types to the installed Node 22, not by forcing. Lint flagged unused variables in `Button` and `require()` in the Jest files; both were rewritten rather than silenced. A headless-browser screenshot showed the logo sitting 4 px high in the top bar; fixed
+- **Caught by:** `npm test` (8 passed), `npm run lint`, `npm run typecheck`, `npm run build`, and headless Edge screenshots of `/` and `/design` compared with the Figma frames
+- **Decision:** its own pull request for a teammate to review; the screens follow in a second pull request
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no model calls

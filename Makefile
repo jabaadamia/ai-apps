@@ -1,4 +1,4 @@
-.PHONY: install run test docker-build docker-run docker-test
+.PHONY: install run test docker-build docker-run docker-test web-install web-dev web-test
 
 # Windows sets OS=Windows_NT; its venv puts executables in Scripts/, not bin/.
 ifeq ($(OS),Windows_NT)
@@ -34,3 +34,13 @@ docker-test:
 		-v "$(CURDIR)/evals:/app/evals:ro" \
 		-v "$(CURDIR)/pytest.ini:/app/pytest.ini:ro" \
 		$(IMAGE) python -m pytest -q tests
+
+# Web UI (Next.js + Tailwind, docs/decisions/0014). Needs Node 22+.
+web-install:
+	cd web && npm install
+
+web-dev:
+	cd web && npm run dev
+
+web-test:
+	cd web && npm test && npm run lint && npm run typecheck
