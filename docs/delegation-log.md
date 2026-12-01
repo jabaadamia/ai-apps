@@ -110,3 +110,14 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** committed in atomic commits on `slice-llm-provider`; opening a slice issue and PR for a teammate to review and squash-merge
 - **AGENTS.md change:** none needed (models remain env-driven; provider config is documented in ADR `0011` and `.env.example`)
 - **Cost:** one session; 8 live Azure `gpt-6-luna` calls (<$0.001 total, 1.0–2.0 s latency, full interview turn `$0.00029`); `make test` green (`380 passed, 3 skipped`, keyless)
+
+### Entry 11 · Week 6 streaming only (AC9)
+- **Task:** AC9, stream a typed turn as Server-Sent Events, sending only sentences that passed the anti-leak guard (`docs/decisions/0008`), on top of the provider gateway from #36
+- **Delegated to:** Claude Code (Opus 5.5), with closed PR #32, `main` after #36, and ADR 0008 and 0011 as context
+- **Plan check:** PR #32 mixed streaming (AC9) with memory (AC10: SQLite store, `remember_preference`, `GET`/`DELETE /me/memory`). The human closed it and asked for streaming only. The agent split #32 file by file, took only the streaming parts onto a fresh branch from `main`, and left the memory half out entirely: no SQLite, no `X-User-Id`, no new endpoint besides `/turn/stream`
+- **What changed from #32:** `Stream` now resolves its model with `resolve_model()` and sends `_active_provider().completion_params(...)`, so a stream on Azure `gpt-6-luna` uses `max_completion_tokens` and `reasoning_effort="none"` with tools, like `complete_tools`. The stream's `done` cost and its log line share one cost helper, so Azure reports its estimate in both. `complete_tools` returns `finish_reason` again, which the cut-off fix needs
+- **Came back wrong:** two #32 tests relied on `llm.REASONING_EFFORT` and its old default `"low"`, which #36 replaced with the `MOCKMATE_REASONING_EFFORT` provider setting (default `"none"`); they now set the variable and check the same behaviour. A scripted edit of `sessions.py` turned the SSE line's `\n` into real line breaks; caught by the first test run and fixed by hand
+- **Caught by:** `pytest` (the streamed-turn, guard, loop and gateway suites, then `make test`), and a grep that no memory code remained
+- **Decision:** to go up as its own pull request for a teammate to review; the agent did not push or merge
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no live model calls, every stream in the tests is scripted

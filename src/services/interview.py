@@ -10,20 +10,24 @@ what policy does not allow (a blank answer cannot advance, a hint ladder cannot 
 per turn). The service applies the recorded move only after the loop returns, so a failed model
 call leaves the session exactly as it was. Replies are filtered in code before they leave
 (src/services/guard.py).
+
+submit_turn_stream() runs the same turn streamed (AC9, docs/decisions/0008): only sentences that
+passed the guard leave the server, and the turn is recorded once, after the stream ends.
 """
 from __future__ import annotations
 
 import uuid
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
-from src.act import act
+from src.act import act, act_events
 from src.contracts import AdvanceQuestion, GiveHint
 from src.ingest.bank import load_bank
-from src.llm import complete_tools, now
+from src.llm import complete_tools, now, stream
 from src.schemas.sessions import AdvanceOut, HintOut, NextStep, QuestionOut, SessionOut, TurnOut
-from src.services.guard import safe_reply
+from src.services.guard import SentenceGate, safe_reply, trim_unfinished
 from src.tools import CHANGES, Tool, ToolFailure, tools_for
 
 # How much of the conversation the model sees. The spec budgets ~3k tokens in per turn; the
@@ -247,12 +251,59 @@ class TurnResult:
     session: Session
     turn: Turn
     step: dict[str, Any]
+    reply_text: str | None = None       # the guarded reply, when the step is a reply
 
 
-def _record(store: SessionStore, session: Session, turn: Turn, step: dict[str, Any]) -> TurnResult:
+def _record(store: SessionStore, session: Session, turn: Turn, step: dict[str, Any],
+            reply_text: str | None = None) -> TurnResult:
     session.turns.append(turn)
     store.save(session)
-    return TurnResult(session=session, turn=turn, step=step)
+    return TurnResult(session=session, turn=turn, step=step, reply_text=reply_text)
+
+
+def _begin(store: SessionStore, session_id: str, answer: str,
+           code_snapshot: str | None) -> tuple[Session, dict | None, Turn]:
+    session = store.get(session_id)
+    if session is None:
+        raise UnknownSessionError(session_id)
+    question = current_question(session)
+    turn = Turn(
+        index=len(session.turns),
+        question_id=question["id"] if question else None,
+        answer=answer,
+        code_snapshot=code_snapshot,
+        created_at=now(),
+    )
+    return session, question, turn
+
+
+def _forbidden(session: Session, question: dict) -> list[str]:
+    """What a reply may never repeat: the reference solution and every rung not served yet."""
+    used = session.hints_used.get(question["id"], 0)
+    return [question.get("reference_solution") or "", *question.get("hints", [])[used:]]
+
+
+def _finish(store: SessionStore, session: Session, question: dict, turn: Turn, move: _Move,
+            reply) -> TurnResult:
+    """Apply the recorded move, pick the step, record the turn. Shared by both endpoints."""
+    forbidden = _forbidden(session, question)
+    if move.advanced:
+        session.current_index += 1
+    if move.hint_index is not None:
+        session.hints_used[question["id"]] = move.hint_index + 1
+
+    reply_text = None
+    if move.advanced:
+        step: dict[str, Any] = _next_question_step(session)
+    elif move.hint_index is not None:
+        step = {"type": "hint", "hint": move.hint}
+    else:
+        text = reply.text if reply.status == "answered" else STOPPED_REPLY
+        if getattr(reply, "truncated", False):
+            text = trim_unfinished(text)        # never show half a sentence cut off at the cap
+        reply_text = safe_reply(text, forbidden=forbidden)
+        step = {"type": "reply", "message": reply_text}
+    return _record(store, session, turn, step, reply_text=reply_text)
 
 
 def submit_turn(
@@ -268,18 +319,8 @@ def submit_turn(
     change), a hint (the next rung of the ladder), an advance (the next question) or, once the
     questions run out, complete. Silence never advances because advance_question refuses it.
     """
-    session = store.get(session_id)
-    if session is None:
-        raise UnknownSessionError(session_id)
     answer = answer or ""
-    question = current_question(session)
-    turn = Turn(
-        index=len(session.turns),
-        question_id=question["id"] if question else None,
-        answer=answer,
-        code_snapshot=code_snapshot,
-        created_at=now(),
-    )
+    session, question, turn = _begin(store, session_id, answer, code_snapshot)
     if question is None:
         return _record(store, session, turn, _next_question_step(session))
 
@@ -294,22 +335,93 @@ def submit_turn(
         )
     except Exception as exc:
         raise InterviewerUnavailable() from exc
+    return _finish(store, session, question, turn, move, reply)
 
-    if move.advanced:
-        session.current_index += 1
-    if move.hint_index is not None:
-        session.hints_used[question["id"]] = move.hint_index + 1
 
-    if move.advanced:
-        step: dict[str, Any] = _next_question_step(session)
-    elif move.hint_index is not None:
-        step = {"type": "hint", "hint": move.hint}
-    else:
-        used = session.hints_used.get(question["id"], 0)
-        forbidden = [question.get("reference_solution") or "", *question.get("hints", [])[used:]]
-        text = reply.text if reply.status == "answered" else STOPPED_REPLY
-        step = {"type": "reply", "message": safe_reply(text, forbidden=forbidden)}
-    return _record(store, session, turn, step)
+UNAVAILABLE = {"error": "the interviewer is unavailable right now. Try the same turn again",
+               "field": "model"}
+
+
+def submit_turn_stream(
+    store: SessionStore,
+    session_id: str,
+    answer: str = "",
+    code_snapshot: str | None = None,
+    llm: Callable | None = None,
+) -> Generator[tuple[str, dict], None, None]:
+    """submit_turn(), streamed (docs/decisions/0008-stream-sentences-after-the-guard.md).
+
+    Yields ("sentence", {"text"}) for each sentence that passed the guard, ("tool", {"tool",
+    "ok"}) after each tool call, then ("step", TurnOut as JSON) and ("done", {"ttft_ms",
+    "tokens_in", "tokens_out", "cost_usd"}). A model failure yields ("error", {"error",
+    "field"}) and records nothing. The forbidden passages are fixed at the start of the turn,
+    the stricter choice.
+
+    This function is not a generator itself: it loads the session first, so an unknown session
+    raises UnknownSessionError here and the endpoint can still answer 404 before streaming.
+    """
+    answer = answer or ""
+    session, question, turn = _begin(store, session_id, answer, code_snapshot)
+    return _stream_turn(store, session, question, turn, answer, code_snapshot, llm)
+
+
+def _stream_turn(store: SessionStore, session: Session, question: dict | None, turn: Turn,
+                 answer: str, code_snapshot: str | None,
+                 llm: Callable | None) -> Generator[tuple[str, dict], None, None]:
+    rounds: list[dict] = []
+
+    def done() -> dict:
+        costs = [r["cost_usd"] for r in rounds if r["cost_usd"] is not None]
+        return {
+            "ttft_ms": next((r["ttft_ms"] for r in rounds if r["ttft_ms"] is not None), None),
+            "tokens_in": sum(r["tokens_in"] for r in rounds),
+            "tokens_out": sum(r["tokens_out"] for r in rounds),
+            "cost_usd": round(sum(costs), 6) if costs else None,
+        }
+
+    if question is None:
+        result = _record(store, session, turn, _next_question_step(session))
+        yield "step", to_turn_out(result).model_dump(mode="json")
+        yield "done", done()
+        return
+
+    move = _Move()
+    offered = {**tools_for(None), **_turn_tools(session, move, answer)}
+    gate = SentenceGate(_forbidden(session, question))
+    events = act_events(
+        _brief(session, question, answer, code_snapshot),
+        tools=offered,
+        system=INTERVIEWER,
+        llm=llm or stream,
+    )
+    try:
+        while True:
+            try:
+                kind, data = next(events)
+            except StopIteration as stop:
+                reply = stop.value
+                break
+            if kind == "text":
+                if move.advanced or move.hint_index is not None:
+                    continue            # the state moved: the step event speaks for this turn
+                for sentence in gate.feed(data["text"]):
+                    yield "sentence", {"text": sentence}
+            elif kind == "tool":
+                yield "tool", data
+            elif kind == "round":
+                rounds.append(data)
+    except Exception:
+        yield "error", dict(UNAVAILABLE)
+        return
+
+    if not (move.advanced or move.hint_index is not None):
+        for sentence in gate.close(fallback=False, unfinished=reply.truncated):
+            yield "sentence", {"text": sentence}
+    result = _finish(store, session, question, turn, move, reply)
+    if result.reply_text is not None and gate.kept == 0:
+        yield "sentence", {"text": result.reply_text}    # FALLBACK or STOPPED_REPLY: our text
+    yield "step", to_turn_out(result).model_dump(mode="json")
+    yield "done", done()
 
 
 def to_turn_out(result: TurnResult) -> TurnOut:

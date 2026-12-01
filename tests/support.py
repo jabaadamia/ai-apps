@@ -39,3 +39,49 @@ def echo(args: ProbeArgs) -> ProbeOut:
 def probe(body: Callable[..., BaseModel] | None = None) -> Tool:
     """The probe tool, with the default body or one the test supplies."""
     return Tool("probe", ProbeArgs, body or echo)
+
+
+# ---------------------------------------------------------------- a streamed model, offline
+
+class FakeStream:
+    """Stands in for src.llm.Stream: iterate it for text pieces, then read what it collected.
+
+    `fail_after` raises after that many pieces, the way a provider can drop mid-stream.
+    """
+
+    def __init__(self, pieces=(), tool_calls=None, reasoning=None, usage=None,
+                 ttft_ms=7, fail_after=None):
+        self.pieces = list(pieces)
+        self.text = ""
+        self.tool_calls = list(tool_calls or [])
+        self.reasoning_details = reasoning
+        self.usage = usage
+        self.ttft_ms = ttft_ms if self.pieces else None
+        self.fail_after = fail_after
+
+    def __iter__(self):
+        for i, piece in enumerate(self.pieces):
+            if self.fail_after is not None and i >= self.fail_after:
+                raise RuntimeError("provider dropped the stream")
+            self.text += piece
+            yield piece
+
+
+def words(text: str) -> list[str]:
+    """Split a reply into small pieces, the way tokens arrive."""
+    return [text[i:i + 4] for i in range(0, len(text), 4)]
+
+
+def stream_llm(*rounds):
+    """A scripted streamed model: each call returns the next FakeStream (or raises it)."""
+    queue = list(rounds)
+
+    def _llm(messages, schemas):
+        _llm.seen.append({"messages": [dict(m) for m in messages], "schemas": schemas})
+        nxt = queue.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
+
+    _llm.seen = []
+    return _llm

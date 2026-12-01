@@ -229,6 +229,121 @@ def test_the_client_is_built_once(monkeypatch):
     monkeypatch.setattr(llm, "_client", None)
 
 
+# ---------------------------------------------------------------- Week 6: the streamed call
+
+
+def chunk(content=None, tool_calls=None, usage=None, model="google/gemini-3.8-flash", reasoning=None):
+    delta = SimpleNamespace(content=content, tool_calls=tool_calls,
+                            model_extra={"reasoning_details": reasoning} if reasoning else {})
+    return SimpleNamespace(model=model, usage=usage, choices=[SimpleNamespace(delta=delta)])
+
+
+def usage_chunk(tokens=(300, 25), cost=0.00042):
+    usage = SimpleNamespace(prompt_tokens=tokens[0], completion_tokens=tokens[1], cost=cost)
+    return SimpleNamespace(model="google/gemini-3.8-flash", usage=usage, choices=[])
+
+
+def fragment(index, id=None, name=None, arguments=None):
+    return SimpleNamespace(index=index, id=id,
+                           function=SimpleNamespace(name=name, arguments=arguments))
+
+
+def test_stream_yields_pieces_and_logs_time_to_first_token(wire, log_at):
+    """Template test 1 (Lab-6/templates/test_state.py): the pieces join into the answer and
+    exactly one usage line is written, after the last chunk, with ttft_ms."""
+    client = wire([chunk("What is "), chunk("the complexity"), chunk("?"), usage_chunk()])
+    s = llm.stream([{"role": "user", "content": "two-sum"}])
+    pieces = list(s)
+    assert len(pieces) > 1 and "".join(pieces) == s.text == "What is the complexity?"
+    [line] = lines(log_at)
+    assert line["kind"] == "stream" and isinstance(line["ttft_ms"], int)
+    assert (line["tokens_in"], line["tokens_out"], line["cost_usd"]) == (300, 25, 0.00042)
+    sent = client.chat.completions.calls[0]
+    assert sent["stream"] is True and sent["stream_options"] == {"include_usage": True}
+    assert sent["max_tokens"] == llm.MAX_TOKENS
+
+
+def test_stream_stitches_tool_call_fragments_and_still_logs_once(wire, log_at):
+    wire([
+        chunk(tool_calls=[fragment(0, id="call_1", name="run_tests", arguments='{"question_')]),
+        chunk(tool_calls=[fragment(0, arguments='id":"two-sum",')]),
+        chunk(tool_calls=[fragment(0, arguments='"code":"x"}')]),
+        usage_chunk(),
+    ])
+    s = llm.stream([{"role": "user", "content": "run it"}], tools=[{"type": "function"}])
+    assert list(s) == []
+    assert s.tool_calls == [{"id": "call_1", "name": "run_tests",
+                             "arguments": '{"question_id":"two-sum","code":"x"}'}]
+    [line] = lines(log_at)
+    assert line["kind"] == "stream" and line["ttft_ms"] is None   # written even with no text
+
+
+def test_stream_keeps_gemini_reasoning_for_the_next_round(wire, log_at):
+    wire([chunk("Hi", reasoning=[{"type": "reasoning.text", "text": "a"}]),
+          chunk(".", reasoning=[{"type": "reasoning.text", "text": "b"}]), usage_chunk()])
+    s = llm.stream([{"role": "user", "content": "hi"}])
+    list(s)
+    assert [d["text"] for d in s.reasoning_details] == ["a", "b"]
+
+
+def test_a_stream_that_fails_midway_still_writes_its_line(wire, log_at, monkeypatch):
+    def broken():
+        yield chunk("Half a ")
+        raise RuntimeError("connection reset")
+
+    wire([])
+    s = llm.stream([{"role": "user", "content": "hi"}])
+    monkeypatch.setattr(s, "_chunks", broken)
+    with pytest.raises(RuntimeError):
+        list(s)
+    assert len(lines(log_at)) == 1
+
+
+# ---------------------------------------------------------------- Week 6: live-run fixes
+
+
+def test_an_empty_setting_falls_back_to_the_default(monkeypatch):
+    """`MODEL_ID=` in .env once sent no model at all ("No models provided")."""
+    monkeypatch.setenv("MODEL_ID", "")
+    assert llm.env("MODEL_ID", "google/gemini-3.8-flash") == "google/gemini-3.8-flash"
+    monkeypatch.setenv("MODEL_ID", "some/model")
+    assert llm.env("MODEL_ID", "google/gemini-3.8-flash") == "some/model"
+
+
+def test_interviewer_calls_cap_the_thinking_effort(wire, monkeypatch):
+    """A stream sends the same thinking cap as complete_tools (the cap is now a provider
+    parameter, MOCKMATE_REASONING_EFFORT; its default is "none" since ADR 0011)."""
+    monkeypatch.setenv("MOCKMATE_REASONING_EFFORT", "low")
+    client = wire(response(content="hello"))
+    llm.complete_tools([{"role": "user", "content": "q"}], [])
+    assert client.completions.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
+    client = wire([chunk("Hi."), usage_chunk()])
+    list(llm.stream([{"role": "user", "content": "q"}]))
+    assert client.completions.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
+
+
+def test_the_effort_cap_can_be_turned_off(wire, monkeypatch):
+    monkeypatch.setenv("MOCKMATE_REASONING_EFFORT", "none")
+    client = wire(response(content="hello"))
+    llm.complete_tools([{"role": "user", "content": "q"}], [])
+    assert "extra_body" not in client.completions.calls[0]
+    client = wire([chunk("Hi."), usage_chunk()])
+    list(llm.stream([{"role": "user", "content": "q"}]))
+    assert "extra_body" not in client.completions.calls[0]
+
+
+def test_a_cut_off_reply_is_reported_by_both_calls(wire):
+    cut = response(content="Feel free to share any thoughts you")
+    cut.choices[0].finish_reason = "length"
+    wire(cut)
+    assert llm.complete_tools([{"role": "user", "content": "q"}], [])["finish_reason"] == "length"
+    last = chunk("you")
+    last.choices[0].finish_reason = "length"
+    wire([chunk("Feel free to share "), last, usage_chunk()])
+    s = llm.stream([{"role": "user", "content": "q"}])
+    list(s)
+    assert s.finish_reason == "length"
+
 # ---------------------------------------------------------------- multi-provider & Azure AI Foundry
 
 
@@ -383,3 +498,31 @@ def test_transcribe_supports_logprobs_whisper_and_honest_missing_duration(monkey
     logged = lines(log_at)
     assert logged[0]["kind"] == "stt" and logged[0]["cost_source"] == "estimated"
     assert logged[1]["kind"] == "stt" and logged[1]["cost_usd"] is None and logged[1]["cost_source"] == "unknown"
+
+
+def test_a_stream_on_azure_uses_the_provider_parameters_and_estimates_cost(wire, log_at, monkeypatch):
+    """gpt-6-luna takes max_completion_tokens, and reasoning_effort="none" when tools are offered;
+    Azure reports no usage.cost, so the stream's line and its done-event numbers are estimates."""
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    usage = SimpleNamespace(prompt_tokens=3000, completion_tokens=250, cost=None)
+    client = wire([chunk("Hi.", model="gpt-6-luna-2026-09-22"),
+                   SimpleNamespace(model="gpt-6-luna-2026-09-22", usage=usage, choices=[])])
+    s = llm.stream([{"role": "user", "content": "q"}], tools=[{"type": "function"}],
+                   model="gpt-6-luna")
+    assert "".join(s) == "Hi."
+    sent = client.chat.completions.calls[0]
+    assert sent["stream"] is True and sent["max_completion_tokens"] == llm.MAX_TOKENS
+    assert sent["reasoning_effort"] == "none" and "max_tokens" not in sent
+    assert "temperature" not in sent and "extra_body" not in sent
+    [line] = lines(log_at)
+    assert line["kind"] == "stream" and isinstance(line["ttft_ms"], int)
+    assert (line["cost_source"], line["cost_usd"]) == ("estimated", 0.000425)
+    assert s.usage_numbers() == (3000, 250, 0.000425)
+
+
+def test_a_stream_resolves_its_model_from_the_provider(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    assert llm.stream([]).model == "gpt-6-luna"
+    monkeypatch.setenv("MODEL_ID", "my-deployment")
+    assert llm.stream([]).model == "my-deployment"
+    assert llm.stream([], model="explicit").model == "explicit"

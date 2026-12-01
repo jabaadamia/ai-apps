@@ -12,6 +12,9 @@ Cost priority:
   2. Explicit `MOCKMATE_COST_RATES_JSON` or provider default rate table -> `cost_source: "estimated"`.
   3. Otherwise `cost_usd: null`, `cost_source: "unknown"`.
 
+Streaming (`stream()`, docs/decisions/0008) goes through the same provider parameters and the same
+cost resolution, and logs one line per stream with `ttft_ms`.
+
 Clients are built lazily: importing this module needs no key.
 """
 from __future__ import annotations
@@ -25,6 +28,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, ClassVar, Protocol
 from zoneinfo import ZoneInfo
 
@@ -298,6 +302,17 @@ def _estimated_cost(model_name: str, usage, duration_s: float | None = None) -> 
     return round(usd, 6)
 
 
+def _resolve_cost(model_name: str, usage, duration_s: float | None = None
+                  ) -> tuple[float | None, str]:
+    """(cost_usd, cost_source) by the priority in the module docstring. Shared by the usage log
+    and a stream's `done` event, so the two can never report different costs."""
+    cost = _provider_cost(usage)
+    if cost is not None:
+        return cost, "provider"
+    est = _estimated_cost(model_name, usage, duration_s=duration_s)
+    return (est, "estimated") if est is not None else (None, "unknown")
+
+
 def log_usage(
     resp,
     latency_ms: int = 0,
@@ -306,15 +321,14 @@ def log_usage(
     duration_s: float | None = None,
     **extra,
 ) -> dict:
-    """One line per model call. No prompt text, no key, no personal data."""
+    """One line per model call. No prompt text, no key, no personal data.
+
+    `extra` carries numbers only, e.g. `ttft_ms` for a stream; a None value is kept, so a
+    tool-only stream logs `ttft_ms: null` (docs/decisions/0008).
+    """
     usage = getattr(resp, "usage", None)
     model_name = getattr(resp, "model", None) or resolve_model("model")
-    cost = _provider_cost(usage)
-    if cost is not None:
-        cost_source = "provider"
-    else:
-        est = _estimated_cost(model_name, usage, duration_s=duration_s)
-        cost, cost_source = (est, "estimated") if est is not None else (None, "unknown")
+    cost, cost_source = _resolve_cost(model_name, usage, duration_s=duration_s)
 
     line: dict[str, Any] = {
         "ts": now(),
@@ -340,7 +354,8 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
                    model: str | None = None) -> dict:
     """One model turn that may ask for tools. The model only ASKS; src/act.py decides.
 
-    Returns {"content", "tool_calls": [{"id", "name", "arguments"}], "reasoning_details"}.
+    Returns {"content", "tool_calls": [{"id", "name", "arguments"}], "reasoning_details",
+    "finish_reason"}. finish_reason "length" means the reply was cut off at MAX_TOKENS.
     """
     chosen = resolve_model("model", model)
     kwargs: dict[str, Any] = {
@@ -354,7 +369,8 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
     t0 = time.perf_counter()
     resp = get_client().chat.completions.create(**kwargs)
     log_usage(resp, latency_ms=ms_since(t0))
-    message = resp.choices[0].message
+    choice = resp.choices[0]
+    message = choice.message
     calls = [
         {"id": c.id, "name": c.function.name, "arguments": c.function.arguments or "{}"}
         for c in (message.tool_calls or [])
@@ -365,6 +381,7 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
         "tool_calls": calls,
         # Gemini 3 rejects the next turn unless its reasoning is echoed back (see act.as_assistant)
         "reasoning_details": extra.get("reasoning_details"),
+        "finish_reason": getattr(choice, "finish_reason", None),
     }
 
 
@@ -488,3 +505,109 @@ def transcribe(
         "language": _extract_stt_language(resp),
         "duration_s": duration_s,
     }
+
+
+# ---------------------------------------------------------------- Week 6: streaming
+
+
+def usage_numbers(usage, model: str | None = None) -> tuple[int, int, float | None]:
+    """tokens in, tokens out and cost from a usage object (or None), for a stream's `done` event.
+
+    Cost follows the same priority as the usage log line (`_resolve_cost`): the provider's
+    `usage.cost`, else an estimate from the rate table (Azure), else None.
+    """
+    if usage is None:
+        return 0, 0, None
+    cost, _ = _resolve_cost(model or resolve_model("model"), usage)
+    return (getattr(usage, "prompt_tokens", 0) or 0,
+            getattr(usage, "completion_tokens", 0) or 0,
+            cost)
+
+
+class Stream:
+    """One model round, streamed (docs/decisions/0008-stream-sentences-after-the-guard.md).
+
+    Iterate it for text pieces as they arrive. Afterwards read .text, .tool_calls,
+    .reasoning_details, .ttft_ms, .usage, .finish_reason and .response_model. The model may ask
+    for tools mid-stream: the fragments arrive keyed by index and are stitched here; src/act.py
+    decides whether anything runs, through the same gates as a non-streamed call.
+
+    Usage is logged once per stream, after the last chunk, with time to first token. The log
+    line is written even when the model asked for a tool and wrote no text (ttft_ms is then null).
+
+    Nothing here is safe to show a candidate: a turn's text goes through
+    src/services/guard.SentenceGate before it leaves the server.
+    """
+
+    def __init__(self, messages: list[dict], tools: list[dict] | None = None,
+                 model: str | None = None):
+        self.messages, self.tools = messages, tools or []
+        self.model = resolve_model("model", model)
+        self.response_model = self.model           # the provider may answer with a dated snapshot
+        self.text = ""
+        self.tool_calls: list[dict] = []
+        self.reasoning_details: list | None = None
+        self.ttft_ms: int | None = None
+        self.usage = None
+        self.finish_reason: str | None = None     # "length": cut off at MAX_TOKENS
+
+    def __iter__(self):
+        t0 = time.perf_counter()
+        parts: dict[int, dict] = {}
+        try:
+            for chunk in self._chunks():
+                self.response_model = getattr(chunk, "model", None) or self.response_model
+                if getattr(chunk, "usage", None) is not None:      # the last chunk carries usage
+                    self.usage = chunk.usage
+                choices = getattr(chunk, "choices", None) or []
+                delta = choices[0].delta if choices else None
+                if choices and getattr(choices[0], "finish_reason", None):
+                    self.finish_reason = choices[0].finish_reason
+                if delta is None:
+                    continue
+                details = (getattr(delta, "model_extra", None) or {}).get("reasoning_details")
+                if details:                                         # Gemini 3 sends it in pieces
+                    self.reasoning_details = (self.reasoning_details or []) + list(details)
+                for tc in getattr(delta, "tool_calls", None) or []:
+                    p = parts.setdefault(tc.index, {"id": "", "name": "", "arguments": ""})
+                    p["id"] = tc.id or p["id"]
+                    if tc.function is not None:
+                        p["name"] = tc.function.name or p["name"]
+                        p["arguments"] += tc.function.arguments or ""
+                if delta.content:
+                    if self.ttft_ms is None:
+                        self.ttft_ms = ms_since(t0)                 # the number the user feels
+                    self.text += delta.content
+                    yield delta.content
+        finally:
+            self.tool_calls = [
+                {"id": p["id"], "name": p["name"], "arguments": p["arguments"] or "{}"}
+                for _, p in sorted(parts.items())
+            ]
+            log_usage(SimpleNamespace(model=self.response_model, usage=self.usage),
+                      latency_ms=ms_since(t0), kind="stream", ttft_ms=self.ttft_ms)
+
+    def _chunks(self):
+        # Same per-provider parameters as complete_tools: on Azure a reasoning model gets
+        # max_completion_tokens, and reasoning_effort="none" whenever tools are offered.
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": self.messages,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            **_active_provider().completion_params(self.model, has_tools=bool(self.tools)),
+        }
+        if self.tools:
+            kwargs["tools"] = self.tools
+            kwargs["tool_choice"] = "auto"
+        yield from get_client().chat.completions.create(**kwargs)
+
+    def usage_numbers(self) -> tuple[int, int, float | None]:
+        """tokens in, tokens out and cost for this stream, priced by the model that answered."""
+        return usage_numbers(self.usage, self.response_model)
+
+
+def stream(messages: list[dict], tools: list[dict] | None = None,
+           model: str | None = None) -> Stream:
+    """One streamed model round. Nothing is sent to the provider until it is iterated."""
+    return Stream(messages, tools, model)

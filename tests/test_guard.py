@@ -42,3 +42,73 @@ def test_an_empty_reply_becomes_the_fallback():
 
 def test_a_reply_that_loses_every_sentence_becomes_the_fallback():
     assert safe_reply(f"{SOLUTION}. {HINT}", forbidden=[SOLUTION, HINT]) == FALLBACK
+
+
+# ---------------------------------------------------------------- Week 6: the gate for a stream
+
+from src.services.guard import SentenceGate  # noqa: E402
+
+REPLIES = [
+    "Good start. What is the lookup cost? Think about it!",
+    "For each number, the complement (target minus the number) is what you are looking for. Try it.",
+    "e.g. 3.5 is a float.  Next question?",
+    "```python\nseen = {}\n``` Explain that.",
+    "One sentence without an end mark",
+    "",
+    "   ",
+]
+
+
+def fed(gate: SentenceGate, text: str, size: int) -> list[str]:
+    out = []
+    for i in range(0, len(text), size):
+        out += gate.feed(text[i:i + size])
+    return out + gate.close()
+
+
+def test_the_gate_returns_exactly_what_safe_reply_returns():
+    """Decision 0008: streamed or not, a candidate sees the same checked text."""
+    for reply in REPLIES:
+        for size in (1, 3, 7, 1000):
+            assert " ".join(fed(SentenceGate([SOLUTION, HINT]), reply, size)) == \
+                safe_reply(reply, [SOLUTION, HINT])
+
+
+def test_nothing_is_released_before_its_sentence_is_complete():
+    gate = SentenceGate([HINT])
+    assert gate.feed("For each number, the complement") == []
+    assert gate.feed(" (target minus the number) is what you are looking for. ") == []
+    assert gate.feed("Try it") == []
+    assert gate.close() == ["Try it"]
+
+
+def test_a_reply_that_loses_every_sentence_closes_with_the_fallback():
+    gate = SentenceGate([HINT])
+    assert gate.feed(HINT + " ") == []
+    assert gate.close() == [FALLBACK]
+
+
+def test_close_without_fallback_leaves_the_choice_to_the_caller():
+    gate = SentenceGate([HINT])
+    gate.feed(HINT + " ")
+    assert gate.close(fallback=False) == []
+
+
+from src.services.guard import trim_unfinished  # noqa: E402
+
+
+def test_a_cut_off_reply_keeps_only_its_finished_sentences():
+    assert trim_unfinished("I cannot share that. Feel free to share any thoughts you") == "I cannot share that."
+    assert trim_unfinished("All done.") == "All done."
+    assert trim_unfinished('He said "stop." ') == 'He said "stop."'
+    assert trim_unfinished("no end mark at all") == ""
+
+
+def test_the_gate_drops_the_unfinished_rest_the_same_way():
+    for text in ["I cannot share that. Feel free to share any thoughts you", "Fine. 3.5 is ok. And then"]:
+        gate = SentenceGate([])
+        out = []
+        for i in range(0, len(text), 3):
+            out += gate.feed(text[i:i + 3])
+        out += gate.close(fallback=False, unfinished=True)
+        assert " ".join(out) == safe_reply(trim_unfinished(text))
