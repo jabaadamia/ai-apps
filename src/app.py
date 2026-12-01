@@ -1,8 +1,10 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src import telemetry
@@ -10,6 +12,18 @@ from src.api.v1.sessions import router as sessions_router
 from src.db.postgres import PostgresSessionStore, create_store
 from src.schemas.errors import error_body, validation_error_handler
 from src.services.interview import STORE
+
+DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:8000")
+
+
+def _cors_origins() -> list[str]:
+    """Allowed browser origins from CORS_ORIGINS (comma-separated). 'none' disables CORS."""
+    raw = os.environ.get("CORS_ORIGINS")
+    if raw is None or not raw.strip():
+        return list(DEFAULT_CORS_ORIGINS)
+    if raw.strip().lower() == "none":
+        return []
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
 
 
 @asynccontextmanager
@@ -27,29 +41,44 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             application.state.store = previous
 
 
-app = FastAPI(title="MockMate", lifespan=lifespan)
-app.state.store = STORE
-app.add_exception_handler(RequestValidationError, validation_error_handler)
-app.include_router(sessions_router, prefix="/api/v1")
+def create_app() -> FastAPI:
+    application = FastAPI(title="MockMate", lifespan=lifespan)
+    application.state.store = STORE
+
+    origins = _cors_origins()
+    if origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials="*" not in origins,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Content-Type", "Authorization", "X-User-Id", "X-Session-Id"],
+        )
+
+    application.add_exception_handler(RequestValidationError, validation_error_handler)
+    application.include_router(sessions_router, prefix="/api/v1")
+
+    @application.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @application.get("/health/ready")
+    def health_ready(request: Request):
+        store = request.app.state.store
+        if isinstance(store, PostgresSessionStore):
+            try:
+                ok = store.ping()
+            except Exception:
+                ok = False
+            if not ok:
+                return JSONResponse(
+                    status_code=503,
+                    content=error_body("database is unavailable", field="database"),
+                )
+            return {"status": "ready", "store": "postgres"}
+        return {"status": "ready", "store": "memory"}
+
+    return application
 
 
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.get("/health/ready")
-def health_ready(request: Request):
-    store = request.app.state.store
-    if isinstance(store, PostgresSessionStore):
-        try:
-            ok = store.ping()
-        except Exception:
-            ok = False
-        if not ok:
-            return JSONResponse(
-                status_code=503,
-                content=error_body("database is unavailable", field="database"),
-            )
-        return {"status": "ready", "store": "postgres"}
-    return {"status": "ready", "store": "memory"}
+app = create_app()
