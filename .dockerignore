@@ -1,0 +1,36 @@
+# Secrets and local environment (never bake into an image)
+.env
+.env.*
+
+# VCS and local tooling
+.git
+.gitignore
+.github
+opencode.json
+.DS_Store
+
+# Python caches and local virtualenvs
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+
+# Local run logs and non-runtime repo folders
+logs
+docs
+hw1
+hw2
+evals
+tests
+Makefile
+README.md
+AGENTS.md
+CONTEXT.md
+TEAM-CONTRACT.md
+pytest.ini
+
+# The web UI (docs/decisions/0014) is not part of the API image; skip its node_modules in the build context
+web
