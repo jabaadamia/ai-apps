@@ -2,6 +2,8 @@
 
 **Date:** Week 9 · **Decided by:** proposed in the Week 6 docs pull request; the team approves on review
 
+**Status:** superseded by `0012-no-memory-across-sessions.md`. Not built: MockMate keeps no memory across sessions. Kept as the design to start from if the product ever needs to remember a person.
+
 **Context.** The session lives in a Python dict (`InMemorySessionStore`): it disappears on every restart, it never expires, and nobody can delete it. Lab 6 asks for one thing the product remembers across turns, with its scope, lifetime and deletion written down (`docs/state-contract.md`), enforced in code and proven by tests. MockMate needs two kinds of state. The session is the conversation itself: the interviewer cannot run a turn or write a report without it. A practice preference is about the person: what they want to practise next time. The second kind is where products go wrong, by learning silently from every turn.
 
 **Decision.**

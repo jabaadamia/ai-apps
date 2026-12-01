@@ -24,7 +24,6 @@ answer, or can compute it without the model, it is not a tool.
 | writing the report | the app owns when a session ends and what the report shape is | `POST /api/v1/sessions/{id}/report` |
 | moving one live session on (a hint, the next question) | it needs the session the request opened; a `session_id` argument would let the model choose which session to move | built per turn in `src/services/interview.py`, never served over MCP |
 | anything that deletes or sends on the model's own initiative | `AGENTS.md`, Never: a person confirms first | the UI, with a person in front of it |
-| forgetting what MockMate remembers | deletion must work when the model is down, over budget or misreads the request | `DELETE /me/memory`, a button in the page (`docs/decisions/0009-what-mockmate-remembers.md`) |
 
 The registry is also not a safety net: every entry is a capability the model gains, and it is
 offered to a caller only if `Tool.offered_to` allows it (`src/tools.tools_for`). A visitor is
