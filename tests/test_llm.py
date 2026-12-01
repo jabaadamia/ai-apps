@@ -222,7 +222,164 @@ def test_a_missing_key_says_what_to_do(monkeypatch):
 
 def test_the_client_is_built_once(monkeypatch):
     monkeypatch.setattr(llm, "_client", None)
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-not-a-real-key")
     first = llm.get_client()
     assert llm.get_client() is first
     monkeypatch.setattr(llm, "_client", None)
+
+
+# ---------------------------------------------------------------- multi-provider & Azure AI Foundry
+
+
+def test_model_resolution_precedence_and_azure_defaults(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    monkeypatch.setenv("MODEL_ID", "")  # empty counts as unset
+    assert llm.resolve_model("model") == "gpt-6-luna"
+    assert llm.resolve_model("voice") == "gpt-audio-mini"
+    assert llm.resolve_model("stt") == "gpt-4o-mini-transcribe"
+
+    monkeypatch.setenv("MODEL_ID", "my-custom-deployment")
+    assert llm.resolve_model("model") == "my-custom-deployment"
+    assert llm.resolve_model("model", explicit="override-deployment") == "override-deployment"
+
+
+def test_unsupported_provider_and_missing_azure_creds_fail_loudly(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "mystery-cloud")
+    with pytest.raises(RuntimeError, match="Unsupported LLM_PROVIDER"):
+        llm.get_provider()
+
+    llm.reset_clients()
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
+    monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="AZURE_OPENAI_ENDPOINT"):
+        llm.get_client()
+
+
+def test_azure_client_uses_openai_v1_base_url(monkeypatch):
+    llm.reset_clients()
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://demo.openai.azure.com")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-fake-key")
+    client = llm.get_client()
+    assert str(client.base_url).rstrip("/") == "https://demo.openai.azure.com/openai/v1"
+    llm.reset_clients()
+
+
+def test_azure_cost_estimates_dated_snapshot_and_rejects_bad_rate_json(wire, log_at, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    wire(response(content="hello", cost=None, model="gpt-6-luna-2026-09-22", tokens=(3000, 250)))
+    llm.complete([{"role": "user", "content": "hi"}], model="gpt-6-luna")
+    line = lines(log_at)[0]
+    assert line["cost_source"] == "estimated"
+    # 3000 * 0.10/1M + 250 * 0.50/1M = 0.0003 + 0.000125 = 0.000425
+    assert line["cost_usd"] == 0.000425
+
+    monkeypatch.setenv("MOCKMATE_COST_RATES_JSON", "{not valid json")
+    with pytest.raises(ValueError, match="MOCKMATE_COST_RATES_JSON"):
+        llm.complete([{"role": "user", "content": "hi"}], model="gpt-6-luna")
+
+
+def test_completion_params_adapt_per_provider_and_tool_mode(wire, monkeypatch):
+    monkeypatch.setenv("MOCKMATE_REASONING_EFFORT", "low")
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    c_or = wire(response(content="hi"))
+    llm.complete_tools([{"role": "user", "content": "q"}], model="google/gemini-3.8-flash")
+    assert c_or.completions.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
+
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    c_az = wire(response(content="hi", cost=None, model="gpt-6-luna"))
+    llm.complete_tools([{"role": "user", "content": "q"}], model="gpt-6-luna")
+    sent_az = c_az.completions.calls[0]
+    assert sent_az["reasoning_effort"] == "low"
+    assert sent_az["max_completion_tokens"] == llm.MAX_TOKENS
+    assert "max_tokens" not in sent_az and "extra_body" not in sent_az
+
+    # Azure GPT-6/reasoning models require reasoning_effort="none" with function tools
+    c_az_tools = wire(response(content="hi", cost=None, model="gpt-6-luna"))
+    llm.complete_tools([{"role": "user", "content": "q"}], tools=[{"type": "function"}], model="gpt-6-luna")
+    assert c_az_tools.completions.calls[0]["reasoning_effort"] == "none"
+    assert c_az_tools.completions.calls[0]["max_completion_tokens"] == llm.MAX_TOKENS
+
+    # Non-reasoning Azure model uses standard max_tokens without reasoning_effort
+    c_nr = wire(response(content="hi", cost=None, model="gpt-4.1-mini"))
+    llm.complete_tools([{"role": "user", "content": "q"}], model="gpt-4.1-mini")
+    assert "reasoning_effort" not in c_nr.completions.calls[0]
+    assert c_nr.completions.calls[0]["max_tokens"] == llm.MAX_TOKENS
+
+
+def test_complete_voice_returns_audio_and_fails_loudly_when_audio_missing(monkeypatch, log_at):
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    audio_obj = SimpleNamespace(data="UklGRg==", transcript="Sounds good, keep going.")
+    usage_obj = SimpleNamespace(
+        prompt_tokens=200,
+        completion_tokens=300,
+        completion_tokens_details=SimpleNamespace(audio_tokens=250),
+    )
+    msg = SimpleNamespace(content=None, audio=audio_obj)
+    resp = SimpleNamespace(model="gpt-audio-mini", usage=usage_obj,
+                           choices=[SimpleNamespace(message=msg)])
+    monkeypatch.setattr(llm, "_client", fake_client(resp))
+
+    out = llm.complete_voice([{"role": "user", "content": "Speak this"}], model="gpt-audio-mini")
+    assert out == {"content": "Sounds good, keep going.", "audio_b64": "UklGRg==", "audio_format": "wav"}
+    line = lines(log_at)[0]
+    assert line["kind"] == "voice"
+    assert line["audio_tokens_out"] == 250
+    assert line["cost_source"] == "estimated" and line["cost_usd"] > 0
+
+    # Missing audio payload must fail loudly instead of returning empty bytes
+    empty_resp = SimpleNamespace(
+        model="gpt-audio-mini",
+        usage=usage_obj,
+        choices=[SimpleNamespace(message=SimpleNamespace(content="text only", audio=None))],
+    )
+    monkeypatch.setattr(llm, "_client", fake_client(empty_resp))
+    with pytest.raises(RuntimeError, match="no audio payload"):
+        llm.complete_voice([{"role": "user", "content": "Speak this"}], model="gpt-audio-mini")
+
+
+def test_transcribe_supports_logprobs_whisper_and_honest_missing_duration(monkeypatch, log_at):
+    monkeypatch.setenv("LLM_PROVIDER", "azure")
+    calls = []
+
+    class FakeTranscriptions:
+        def __init__(self, responses):
+            self._responses = list(responses)
+
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return self._responses.pop(0)
+
+    fake = FakeTranscriptions([
+        SimpleNamespace(
+            text="I would use a hash map",
+            logprobs=[{"logprob": -0.05}, {"logprob": -0.1}],
+            languages=[{"language": "en"}],
+            duration=12.0,
+        ),
+        SimpleNamespace(
+            text="Use a stack",
+            language="english",
+            segments=[{"avg_logprob": -0.2}],
+            duration=None,  # provider omitted duration -> must stay None / unknown cost
+        ),
+    ])
+    monkeypatch.setattr(llm, "_audio_client", SimpleNamespace(audio=SimpleNamespace(transcriptions=fake)))
+
+    out1 = llm.transcribe(b"RIFFfakewavbytes", filename="clip.wav", model="gpt-4o-mini-transcribe")
+    assert out1["text"] == "I would use a hash map"
+    assert out1["language"] == "en"
+    assert out1["confidence"] is not None and 0.85 < out1["confidence"] <= 1.0
+    assert calls[0]["include"] == ["logprobs"]
+
+    out2 = llm.transcribe(b"RIFFfake", filename="clip.wav", model="whisper-1")
+    assert out2["text"] == "Use a stack"
+    assert out2["language"] == "english"
+    assert out2["duration_s"] is None
+    assert calls[1]["response_format"] == "verbose_json"
+
+    logged = lines(log_at)
+    assert logged[0]["kind"] == "stt" and logged[0]["cost_source"] == "estimated"
+    assert logged[1]["kind"] == "stt" and logged[1]["cost_usd"] is None and logged[1]["cost_source"] == "unknown"

@@ -23,7 +23,23 @@ def logs_in_a_temp_dir(tmp_path_factory):
     patch = pytest.MonkeyPatch()
     patch.setattr(act, "TOOL_LOG", logs / "tools.jsonl")
     patch.setattr(llm, "USAGE_LOG", logs / "usage.jsonl")
+    # Isolate keyless tests from whatever provider/credentials a developer has in local .env.
+    patch.setenv("LLM_PROVIDER", "openrouter")
+    for var in (
+        "OPENROUTER_API_KEY",
+        "AZURE_OPENAI_ENDPOINT",
+        "AZURE_OPENAI_API_KEY",
+        "MODEL_ID",
+        "VOICE_MODEL",
+        "STT_MODEL",
+        "MOCKMATE_REASONING_EFFORT",
+        "MOCKMATE_COST_RATES_JSON",
+        "MOCKMATE_LOG_STDOUT",
+    ):
+        patch.delenv(var, raising=False)
+    llm.reset_clients()
     yield logs
+    llm.reset_clients()
     patch.undo()
     assert not (logs / "usage.jsonl").exists(), "a test called the real model: no test may spend a key"
 

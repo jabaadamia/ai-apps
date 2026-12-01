@@ -1,44 +1,207 @@
 """The only file that talks to a model.
 
-Every call goes through here so that every call writes one line to logs/usage.jsonl:
-model, tokens in and out, cost_usd, latency_ms (AGENTS.md, AC5).
+Every call goes through here so that every call writes one line to logs/usage.jsonl (and optional
+durable sinks via src/telemetry.py): model, tokens in and out, cost_usd, latency_ms (AGENTS.md, AC5).
 
-Cost is read from the response (`usage.cost`, the amount the provider charged) and logged
-unchanged; a response that carries no cost logs null. Every call is capped by MAX_TOKENS.
+Provider behavior is encapsulated behind `_Provider` strategies selected by `LLM_PROVIDER`:
+  - `openrouter` (default): OpenRouter (`OPENROUTER_API_KEY`).
+  - `azure`: Azure AI Foundry / Azure OpenAI (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`).
 
-The client is built lazily: importing this module needs no key.
+Cost priority:
+  1. Provider-reported `usage.cost` (OpenRouter) -> `cost_source: "provider"`.
+  2. Explicit `MOCKMATE_COST_RATES_JSON` or provider default rate table -> `cost_source: "estimated"`.
+  3. Otherwise `cost_usd: null`, `cost_source: "unknown"`.
+
+Clients are built lazily: importing this module needs no key.
 """
 from __future__ import annotations
 
+import io
 import json
+import math
 import os
+import re
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any, ClassVar, Protocol
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import AzureOpenAI, OpenAI
+
+from src import telemetry
 
 load_dotenv()
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_AZURE_API_VERSION = "2025-03-01-preview"
 
-# Models come from the environment (AGENTS.md); these defaults match docs/spec.md.
-MODEL_ID = os.environ.get("MODEL_ID", "google/gemini-3.8-flash")
-VOICE_MODEL = os.environ.get("VOICE_MODEL", "openai/gpt-audio-mini")
-STT_MODEL = os.environ.get("STT_MODEL", "deepgram/nova-3")
+# Built-in Global Standard USD rates for Azure AI Foundry models (per 1M tokens, or per minute
+# for STT). Used only when the active provider enables default estimates (Azure) or overridden
+# via `MOCKMATE_COST_RATES_JSON`.
+DEFAULT_COST_RATES: dict[str, dict[str, float]] = {
+    "gpt-6-luna": {"in": 0.10, "out": 0.50},
+    "gpt-5-mini": {"in": 0.25, "out": 2.00},
+    "gpt-4.1-mini": {"in": 0.40, "out": 1.60},
+    "gpt-audio-mini": {"in": 0.60, "out": 2.40, "audio_in": 10.00, "audio_out": 20.00},
+    "gpt-4o-mini-transcribe": {"per_minute": 0.0045},
+    "gpt-4o-transcribe": {"per_minute": 0.006},
+    "whisper": {"per_minute": 0.006},
+    "whisper-1": {"per_minute": 0.006},
+}
 
-USAGE_LOG = Path(os.environ.get("MOCKMATE_USAGE_LOG", "logs/usage.jsonl"))
+_MODEL_ENV_KEYS = {"model": "MODEL_ID", "voice": "VOICE_MODEL", "stt": "STT_MODEL"}
+_REASONING_PREFIXES = ("gpt-6", "gpt-5", "o1", "o3", "o4")
+_DATE_SUFFIX = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 
-# A turn answers in ~250 output tokens (docs/spec.md); the cap stops one reply from
-# spending the budget.
-MAX_TOKENS = int(os.environ.get("MOCKMATE_MAX_TOKENS", "1024"))
-
-# Every timestamp carries the product timezone offset (AGENTS.md).
+USAGE_LOG = Path((os.environ.get("MOCKMATE_USAGE_LOG") or "").strip() or "logs/usage.jsonl")
+MAX_TOKENS = int((os.environ.get("MOCKMATE_MAX_TOKENS") or "").strip() or "1024")
 TBILISI = ZoneInfo("Asia/Tbilisi")
 
+
+def env(name: str, default: str = "") -> str:
+    """Read an environment variable; an empty string (`MODEL_ID=` in .env) counts as unset."""
+    return (os.environ.get(name) or "").strip() or default
+
+
+def _reasoning_effort() -> str | None:
+    effort = env("MOCKMATE_REASONING_EFFORT", "none").lower()
+    return None if effort in {"none", "off", ""} else effort
+
+
+# ---------------------------------------------------------------- provider strategies
+
+
+class _Provider(Protocol):
+    name: str
+    defaults: ClassVar[dict[str, str]]
+    uses_default_cost_rates: bool
+
+    def build_client(self) -> OpenAI: ...
+    def build_audio_client(self) -> Any: ...
+    def completion_params(self, model: str, *, has_tools: bool = False) -> dict[str, Any]: ...
+
+
+@dataclass(frozen=True)
+class OpenRouterProvider:
+    name: str = "openrouter"
+    uses_default_cost_rates: bool = False
+    defaults: ClassVar[dict[str, str]] = {
+        "model": "google/gemini-3.8-flash",
+        "voice": "openai/gpt-audio-mini",
+        "stt": "deepgram/nova-3",
+    }
+
+    def build_client(self) -> OpenAI:
+        key = os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            raise RuntimeError(
+                "OPENROUTER_API_KEY is not set: export it, or put it in .env (see .env.example)"
+            )
+        return OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
+
+    def build_audio_client(self) -> OpenAI:
+        return get_client()
+
+    def completion_params(self, model: str, *, has_tools: bool = False) -> dict[str, Any]:
+        params: dict[str, Any] = {"temperature": 0, "max_tokens": MAX_TOKENS}
+        effort = _reasoning_effort()
+        if effort is not None:
+            params["extra_body"] = {"reasoning": {"effort": effort}}
+        return params
+
+
+@dataclass(frozen=True)
+class AzureFoundryProvider:
+    name: str = "azure"
+    uses_default_cost_rates: bool = True
+    defaults: ClassVar[dict[str, str]] = {
+        "model": "gpt-6-luna",
+        "voice": "gpt-audio-mini",
+        "stt": "gpt-4o-mini-transcribe",
+    }
+
+    @staticmethod
+    def _credentials() -> tuple[str, str]:
+        endpoint = env("AZURE_OPENAI_ENDPOINT")
+        key = os.environ.get("AZURE_OPENAI_API_KEY")
+        if not endpoint or not key:
+            raise RuntimeError(
+                "AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY must be set when "
+                "LLM_PROVIDER=azure (see .env.example)"
+            )
+        return endpoint.rstrip("/"), key
+
+    @staticmethod
+    def _is_reasoning_model(model: str) -> bool:
+        return model.lower().split("/")[-1].startswith(_REASONING_PREFIXES)
+
+    def build_client(self) -> OpenAI:
+        endpoint, key = self._credentials()
+        base_url = f"{endpoint}/" if endpoint.endswith("/openai/v1") else f"{endpoint}/openai/v1/"
+        return OpenAI(base_url=base_url, api_key=key)
+
+    def build_audio_client(self) -> AzureOpenAI:
+        endpoint, key = self._credentials()
+        return AzureOpenAI(
+            azure_endpoint=endpoint,
+            api_key=key,
+            api_version=env("AZURE_OPENAI_API_VERSION", DEFAULT_AZURE_API_VERSION),
+        )
+
+    def completion_params(self, model: str, *, has_tools: bool = False) -> dict[str, Any]:
+        if self._is_reasoning_model(model):
+            params: dict[str, Any] = {"max_completion_tokens": MAX_TOKENS}
+            if has_tools:
+                # Azure `/openai/v1/chat/completions` rejects tools on GPT-6/reasoning models
+                # unless reasoning_effort is explicitly set to "none".
+                params["reasoning_effort"] = "none"
+            elif (effort := _reasoning_effort()) is not None:
+                params["reasoning_effort"] = effort
+            return params
+        return {"temperature": 0, "max_tokens": MAX_TOKENS}
+
+
+_PROVIDERS: dict[str, _Provider] = {
+    "openrouter": OpenRouterProvider(),
+    "azure": AzureFoundryProvider(),
+}
+
 _client: OpenAI | None = None
+_audio_client: Any = None
+
+
+def _active_provider() -> _Provider:
+    name = env("LLM_PROVIDER", "openrouter").lower()
+    provider = _PROVIDERS.get(name)
+    if provider is None:
+        raise RuntimeError(
+            f"Unsupported LLM_PROVIDER={name!r}: expected one of {sorted(_PROVIDERS)}"
+        )
+    return provider
+
+
+def get_provider() -> str:
+    """Active LLM provider name (`openrouter` or `azure`)."""
+    return _active_provider().name
+
+
+def resolve_model(role: str, explicit: str | None = None) -> str:
+    """Resolve model/deployment name from explicit override -> env var -> provider default."""
+    if role not in _MODEL_ENV_KEYS:
+        raise ValueError(f"Unknown model role {role!r}: expected one of {sorted(_MODEL_ENV_KEYS)}")
+    if explicit:
+        return explicit
+    return env(_MODEL_ENV_KEYS[role]) or _active_provider().defaults[role]
+
+
+def reset_clients() -> None:
+    """Reset cached SDK clients (used in tests or when switching provider env vars)."""
+    global _client, _audio_client
+    _client = None
+    _audio_client = None
 
 
 def now() -> str:
@@ -54,13 +217,19 @@ def get_client() -> OpenAI:
     """Built on first use, so importing this module needs no key."""
     global _client
     if _client is None:
-        key = os.environ.get("OPENROUTER_API_KEY")
-        if not key:
-            raise RuntimeError(
-                "OPENROUTER_API_KEY is not set: export it, or put it in .env (see .env.example)"
-            )
-        _client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
+        _client = _active_provider().build_client()
     return _client
+
+
+def get_audio_client():
+    """Audio transcription client (deployment-scoped AzureOpenAI on Azure)."""
+    global _audio_client
+    if _audio_client is None:
+        _audio_client = _active_provider().build_audio_client()
+    return _audio_client
+
+
+# ---------------------------------------------------------------- cost & usage logging
 
 
 def _provider_cost(usage) -> float | None:
@@ -76,24 +245,95 @@ def _provider_cost(usage) -> float | None:
         return None
 
 
-def log_usage(resp, latency_ms: int = 0, kind: str = "chat") -> dict:
+def _custom_rates() -> dict[str, dict[str, float]]:
+    raw = env("MOCKMATE_COST_RATES_JSON")
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"MOCKMATE_COST_RATES_JSON is not valid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("MOCKMATE_COST_RATES_JSON must be a JSON object mapping model names to rates")
+    return parsed
+
+
+def _lookup_rate(model_name: str, *, allow_defaults: bool) -> dict[str, float] | None:
+    short = model_name.split("/")[-1]
+    candidates = (model_name, short, _DATE_SUFFIX.sub("", short))
+    tables = (_custom_rates(), DEFAULT_COST_RATES) if allow_defaults else (_custom_rates(),)
+    for table in tables:
+        for key in candidates:
+            if key in table:
+                return table[key]
+    return None
+
+
+def _audio_tokens_out(usage) -> int | None:
+    details = getattr(usage, "completion_tokens_details", None) if usage is not None else None
+    val = getattr(details, "audio_tokens", None) if details is not None else None
+    return int(val) if isinstance(val, (int, float)) and val > 0 else None
+
+
+def _estimated_cost(model_name: str, usage, duration_s: float | None = None) -> float | None:
+    """Estimate USD cost when provider omits usage.cost (Azure or explicit rate config)."""
+    rate = _lookup_rate(model_name, allow_defaults=_active_provider().uses_default_cost_rates)
+    if rate is None:
+        return None
+    if "per_minute" in rate:
+        if duration_s is None or duration_s < 0:
+            return None
+        return round((duration_s / 60.0) * rate["per_minute"], 6)
+    if usage is None:
+        return None
+    tokens_in = getattr(usage, "prompt_tokens", 0) or 0
+    tokens_out = getattr(usage, "completion_tokens", 0) or 0
+    audio_out = _audio_tokens_out(usage) or 0
+    text_out = max(tokens_out - audio_out, 0)
+    usd = (
+        (tokens_in / 1_000_000.0) * rate.get("in", 0.0)
+        + (text_out / 1_000_000.0) * rate.get("out", 0.0)
+        + (audio_out / 1_000_000.0) * rate.get("audio_out", rate.get("out", 0.0))
+    )
+    return round(usd, 6)
+
+
+def log_usage(
+    resp,
+    latency_ms: int = 0,
+    kind: str = "chat",
+    *,
+    duration_s: float | None = None,
+    **extra,
+) -> dict:
     """One line per model call. No prompt text, no key, no personal data."""
     usage = getattr(resp, "usage", None)
+    model_name = getattr(resp, "model", None) or resolve_model("model")
     cost = _provider_cost(usage)
-    line = {
+    if cost is not None:
+        cost_source = "provider"
+    else:
+        est = _estimated_cost(model_name, usage, duration_s=duration_s)
+        cost, cost_source = (est, "estimated") if est is not None else (None, "unknown")
+
+    line: dict[str, Any] = {
         "ts": now(),
         "kind": kind,
-        "model": getattr(resp, "model", None) or MODEL_ID,
+        "model": model_name,
         "tokens_in": getattr(usage, "prompt_tokens", 0) or 0,
         "tokens_out": getattr(usage, "completion_tokens", 0) or 0,
-        "cost_usd": cost,                                   # `usage.cost`: credits, USD 1:1
-        "cost_source": "provider" if cost is not None else "unknown",
+        "cost_usd": cost,
+        "cost_source": cost_source,
         "latency_ms": latency_ms,
     }
-    USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with USAGE_LOG.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(line) + "\n")
-    return line
+    audio_out = _audio_tokens_out(usage)
+    if audio_out is not None:
+        line["audio_tokens_out"] = audio_out
+    line.update(extra)
+    return telemetry.emit("usage", line, USAGE_LOG)
+
+
+# ---------------------------------------------------------------- model calls
 
 
 def complete_tools(messages: list[dict], tools: list[dict] | None = None,
@@ -102,8 +342,12 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
 
     Returns {"content", "tool_calls": [{"id", "name", "arguments"}], "reasoning_details"}.
     """
-    kwargs: dict = {"model": model or MODEL_ID, "messages": messages,
-                   "temperature": 0, "max_tokens": MAX_TOKENS}
+    chosen = resolve_model("model", model)
+    kwargs: dict[str, Any] = {
+        "model": chosen,
+        "messages": messages,
+        **_active_provider().completion_params(chosen, has_tools=bool(tools)),
+    }
     if tools:
         kwargs["tools"] = tools
         kwargs["tool_choice"] = "auto"
@@ -127,8 +371,12 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
 def complete(messages: list[dict], model: str | None = None,
              schema: dict | None = None) -> dict:
     """One typed turn: text, or parsed JSON when a schema is given. Returns {"content", "data"}."""
-    kwargs: dict = {"model": model or MODEL_ID, "messages": messages,
-                   "temperature": 0, "max_tokens": MAX_TOKENS}
+    chosen = resolve_model("model", model)
+    kwargs: dict[str, Any] = {
+        "model": chosen,
+        "messages": messages,
+        **_active_provider().completion_params(chosen),
+    }
     if schema is not None:
         kwargs["response_format"] = {
             "type": "json_schema",
@@ -139,3 +387,104 @@ def complete(messages: list[dict], model: str | None = None,
     log_usage(resp, latency_ms=ms_since(t0))
     content = resp.choices[0].message.content or ""
     return {"content": content, "data": json.loads(content) if schema is not None else None}
+
+
+def complete_voice(
+    messages: list[dict],
+    model: str | None = None,
+    voice: str = "alloy",
+    audio_format: str = "wav",
+) -> dict:
+    """One spoken reply via VOICE_MODEL (gpt-audio-mini). Returns text + base64 audio."""
+    chosen = resolve_model("voice", model)
+    kwargs: dict[str, Any] = {
+        "model": chosen,
+        "messages": messages,
+        "modalities": ["text", "audio"],
+        "audio": {"voice": voice, "format": audio_format},
+        "max_tokens": MAX_TOKENS,
+    }
+    t0 = time.perf_counter()
+    resp = get_client().chat.completions.create(**kwargs)
+    log_usage(resp, latency_ms=ms_since(t0), kind="voice")
+    message = resp.choices[0].message
+    audio = getattr(message, "audio", None)
+    audio_b64 = getattr(audio, "data", None) if audio is not None else None
+    if not audio_b64:
+        raise RuntimeError(f"voice model {chosen!r} returned no audio payload")
+    transcript = getattr(audio, "transcript", None)
+    content = (transcript or message.content or "").strip()
+    return {"content": content, "audio_b64": audio_b64, "audio_format": audio_format}
+
+
+def _extract_stt_confidence(resp) -> float | None:
+    """Extract normalized [0, 1] confidence from token logprobs, Whisper segments, or direct score."""
+    for attr, key in (("logprobs", "logprob"), ("segments", "avg_logprob")):
+        items = getattr(resp, attr, None)
+        if isinstance(items, list) and items:
+            vals = [
+                math.exp(lp)
+                for item in items
+                if isinstance(
+                    lp := (item.get(key) if isinstance(item, dict) else getattr(item, key, None)),
+                    (int, float),
+                )
+            ]
+            if vals:
+                return round(min(max(sum(vals) / len(vals), 0.0), 1.0), 4)
+
+    conf = getattr(resp, "confidence", None)
+    if isinstance(conf, (int, float)):
+        return round(min(max(float(conf), 0.0), 1.0), 4)
+    return None
+
+
+def _extract_stt_language(resp) -> str | None:
+    lang = getattr(resp, "language", None)
+    if isinstance(lang, str) and lang.strip():
+        return lang.strip().lower()
+    langs = getattr(resp, "languages", None)
+    if isinstance(langs, list) and langs:
+        first = langs[0]
+        code = (
+            first if isinstance(first, str)
+            else first.get("language") if isinstance(first, dict)
+            else getattr(first, "language", None)
+        )
+        if isinstance(code, str) and code.strip():
+            return code.strip().lower()
+    return None
+
+
+def transcribe(
+    audio_bytes: bytes,
+    filename: str = "answer.wav",
+    model: str | None = None,
+) -> dict:
+    """Transcribe push-to-talk audio strictly in memory (never written to disk)."""
+    chosen = resolve_model("stt", model)
+    buf = io.BytesIO(audio_bytes)
+    buf.name = filename
+    kwargs: dict[str, Any] = {"model": chosen, "file": buf}
+    if "whisper" in chosen.lower():
+        kwargs["response_format"] = "verbose_json"
+    else:
+        kwargs["response_format"] = "json"
+        kwargs["include"] = ["logprobs"]
+
+    t0 = time.perf_counter()
+    resp = get_audio_client().audio.transcriptions.create(**kwargs)
+    raw_duration = getattr(resp, "duration", None)
+    duration_s = float(raw_duration) if isinstance(raw_duration, (int, float)) else None
+    log_usage(
+        type("_STTResp", (), {"model": chosen, "usage": getattr(resp, "usage", None)})(),
+        latency_ms=ms_since(t0),
+        kind="stt",
+        duration_s=duration_s,
+    )
+    return {
+        "text": (getattr(resp, "text", None) or "").strip(),
+        "confidence": _extract_stt_confidence(resp),
+        "language": _extract_stt_language(resp),
+        "duration_s": duration_s,
+    }
