@@ -1,4 +1,4 @@
-.PHONY: install run test
+.PHONY: install run test web-install web-dev web-test
 
 # Windows sets OS=Windows_NT; its venv puts executables in Scripts/, not bin/.
 ifeq ($(OS),Windows_NT)
@@ -20,3 +20,13 @@ run:
 
 test:
 	$(PY) -m pytest -q tests
+
+# Web UI (Next.js + Tailwind, docs/decisions/0014). Needs Node 22+.
+web-install:
+	cd web && npm install
+
+web-dev:
+	cd web && npm run dev
+
+web-test:
+	cd web && npm test && npm run lint && npm run typecheck

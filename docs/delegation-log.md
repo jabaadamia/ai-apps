@@ -132,3 +132,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** committed in three atomic commits on `slice-postgres-store` after verifying both keyless `make test` and live durability + telemetry against my Neon Frankfurt database and Azure `gpt-6-luna`
 - **AGENTS.md change:** none needed (adds `psycopg[binary]` and `psycopg_pool` under ask-first approval; `reference_solution`, hint ladders, and hidden tests never enter Postgres)
 - **Cost:** one session; live Neon + Azure `gpt-6-luna` streamed turn (`$0.000293`, `usage_logs: 2`, `tool_logs: 1`, survived pool restart and hard-deleted cleanly); `make test` green (`422 passed, 3 skipped`, keyless)
+
+### Entry 13 · Web UI foundation: Next.js + Tailwind
+- **Task:** the first of two web pull requests: scaffold `web/` (Next.js, Tailwind v4), turn the Figma "MockMate v2 · Quiet" variables into the Tailwind theme, load Geist, Geist Mono and Instrument Serif, and build the Figma components `Logo`, `Button`, `Tag` and `TopBar`, plus a `/design` style guide. UI only, no API calls (ADR 0014)
+- **Delegated to:** Claude Code (Opus 5.5), with the Figma redesign, `AGENTS.md`, ADR 0002 and the documentation bundled with Next.js 16 as context
+- **Plan check:** the plan was approved before any code. The human chose: no API calls for now, CodeMirror 6 for the editor (next pull request), and two pull requests (foundation, then screens)
+- **Came back wrong:** `create-next-app` installed Next.js 16.4, not the 15 the plan named, so the agent read the bundled Next 16 docs (`cacheComponents`, dynamic `params`, testing) instead of relying on memory. The first test setup used Vitest; the human asked for no Vite, so it was removed completely and replaced with Jest through `next/jest`, Next.js's own configuration. Installing the test tools first failed on an `@types/node` 20 versus Node 22 peer conflict; fixed by matching the types to the installed Node 22, not by forcing. Lint flagged unused variables in `Button` and `require()` in the Jest files; both were rewritten rather than silenced. A headless-browser screenshot showed the logo sitting 4 px high in the top bar; fixed
+- **Caught by:** `npm test` (8 passed), `npm run lint`, `npm run typecheck`, `npm run build`, and headless Edge screenshots of `/` and `/design` compared with the Figma frames
+- **Decision:** its own pull request for a teammate to review; the screens follow in a second pull request
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no model calls
