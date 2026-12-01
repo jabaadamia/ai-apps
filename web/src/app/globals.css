@@ -17,8 +17,11 @@
  * ember              accent/ember   live things only: timer, streaming, focus, selection
  * pass / fail        signal/pass, signal/fail
  * code-*             code/keyword, code/string, code/function
+ *
+ * "static" emits every token as a CSS variable even when no class uses it: the CodeMirror
+ * theme (src/components/code-editor.tsx) reads them with var(--color-...).
  */
-@theme {
+@theme static {
   --color-base: #0e0e0c;
   --color-raised: #151513;
   --color-sunken: #0a0a09;
