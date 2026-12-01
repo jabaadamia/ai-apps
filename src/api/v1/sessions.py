@@ -1,13 +1,12 @@
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from src.llm import complete_tools, stream
 from src.schemas.errors import error_body
 from src.schemas.sessions import SessionCreate, SessionOut, TurnCreate, TurnOut
 from src.services.interview import (
-    STORE,
     InterviewerUnavailable,
     SessionStore,
     UnknownQuestionError,
@@ -22,8 +21,8 @@ from src.services.interview import (
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
-def get_store() -> SessionStore:
-    return STORE
+def get_store(request: Request) -> SessionStore:
+    return request.app.state.store
 
 
 def get_llm():

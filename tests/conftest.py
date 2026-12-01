@@ -13,7 +13,7 @@ line here. Tests that exercise the gateway patch the path themselves (tests/test
 import pytest
 from fastapi.testclient import TestClient
 
-from src import act, llm
+from src import act, llm, telemetry
 from src.app import app
 
 
@@ -23,7 +23,7 @@ def logs_in_a_temp_dir(tmp_path_factory):
     patch = pytest.MonkeyPatch()
     patch.setattr(act, "TOOL_LOG", logs / "tools.jsonl")
     patch.setattr(llm, "USAGE_LOG", logs / "usage.jsonl")
-    # Isolate keyless tests from whatever provider/credentials a developer has in local .env.
+    # Isolate keyless tests from whatever provider/database credentials a developer has in local .env.
     patch.setenv("LLM_PROVIDER", "openrouter")
     for var in (
         "OPENROUTER_API_KEY",
@@ -35,10 +35,14 @@ def logs_in_a_temp_dir(tmp_path_factory):
         "MOCKMATE_REASONING_EFFORT",
         "MOCKMATE_COST_RATES_JSON",
         "MOCKMATE_LOG_STDOUT",
+        "DATABASE_URL",
+        "MOCKMATE_SESSION_TTL_HOURS",
     ):
         patch.delenv(var, raising=False)
     llm.reset_clients()
+    telemetry.set_db_sink(None)
     yield logs
+    telemetry.set_db_sink(None)
     llm.reset_clients()
     patch.undo()
     assert not (logs / "usage.jsonl").exists(), "a test called the real model: no test may spend a key"
