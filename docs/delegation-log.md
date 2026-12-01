@@ -152,3 +152,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** its own pull request for a teammate to review; the screens follow in a second pull request
 - **AGENTS.md change:** none needed
 - **Cost:** one session; no model calls
+
+### Entry 15 · Web UI screens with CodeMirror 6
+- **Task:** the second web pull request: the five screens of the Figma redesign ("MockMate — Redesign (Quiet)": Session start, Interview room, Session report, Sign in, Create account) in `web/`, with sample data and a CodeMirror 6 Python editor. UI only, no API calls (ADR 0014)
+- **Delegated to:** Claude Code (Opus 5.5), with the Figma screens, PR #44's foundation and the documentation bundled with Next.js 16 as context
+- **Plan check:** the human asked for UI only, CodeMirror 6, and not to over-build: anything that needs a backend (sign-in, GitHub and Google, Run tests, sending an answer, voice) is shown but does nothing. The only behaviour is local: the setup selections, typing in the editor, and the practice-only checkbox that enables Create account
+- **Came back wrong:** a headless-browser screenshot showed the interviewer's transcript lines invisible. Tailwind's `text-base` (a font size) also matched the `base` colour token and painted the text near-black; it was replaced everywhere and a test now fails if it returns. The streaming label rendered grey instead of ember because two colour classes competed; `Label` now takes a `tone`. Two first-run test failures were the tests' own precision ("Transcribed in memory" is about audio, not the dropped memory feature; the slider needed its own `aria-label`)
+- **Caught by:** `npm test` (29 passed), `npm run lint`, `npm run typecheck`, `npm run build`, and headless Edge screenshots of all five pages compared with the Figma frames
+- **Decision:** its own pull request, stacked on PR #44, for a teammate to review
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no model calls
