@@ -162,3 +162,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** its own pull request, stacked on PR #44, for a teammate to review
 - **AGENTS.md change:** none needed
 - **Cost:** one session; no model calls
+
+### Entry 16 · Deterministic session planner and full transcript read APIs
+- **Task:** add a deterministic 30-minute session planner (`src/services/planner.py`) supporting `round`, `difficulty`, `topics`, and `time_budget_minutes` on `POST /api/v1/sessions` (keeping `{}` backward-compatible and `SessionOut`/`TurnOut` unchanged), persist `time_budget_minutes`, `ended_at`, `mode`, `step_type`, and guarded `interviewer_text` in Neon PostgreSQL, fix `Session.created_at` to `Asia/Tbilisi` (`+04:00`), and add `GET /api/v1/sessions/{id}` and `GET /api/v1/sessions/{id}/transcript` (`AC1`, `AC2`)
+- **Delegated to:** Antigravity (Gemini-4 neon), with `AGENTS.md`, `docs/spec.md`, `docs/state-contract.md`, `web/src/lib/sample.ts`, `web/src/components/setup-form.tsx`, `src/services/interview.py`, `src/db/postgres.py`, and `src/db/schema.sql` as context
+- **Plan check:** I approved implementing the session planner and full transcript APIs right after the Web UI screens merged on `main`, so the Session Start and Interview Room screens have matching backend inputs (`round`, `difficulty`, `topics`, `time_budget_minutes`) and durable transcript reads without changing existing `SessionOut` or `TurnOut` response shapes
+- **Came back wrong:** two minor catches before committing: (1) a first-run transcript test asserted `"11, 15"` was absent from session detail, forgetting that `[2, 7, 11, 15]` is in `two-sum`'s public example rather than a hidden-only test — switched it to check the genuinely hidden case `"-3, 4, 3, 90"` and absence of the `tests` key; (2) time-budget bounds validation was duplicated between `planner.py` and `interview.py` and was consolidated into `validate_time_budget()`
+- **Caught by:** `make test` (`433 passed, 3 skipped`, keyless), a live Neon PostgreSQL round-trip script across a fresh `PostgresSessionStore` instance (verified planned session, persisted turn, detail/transcript reads, and clean hard-delete), and a pre-commit diff audit
+- **Decision:** committed in three atomic commits on `slice-session-planner-transcript` for teammate review; no merge
+- **AGENTS.md change:** none needed (no new dependencies, no public response shape changes to existing endpoints)
+- **Cost:** one session; zero live model calls (scripted LLM in tests and Neon round-trip check); `make test` green (`433 passed, 3 skipped`)

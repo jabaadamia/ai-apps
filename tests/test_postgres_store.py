@@ -104,9 +104,11 @@ def test_save_persists_only_question_ids_never_solutions_hints_or_tests():
         questions=[two_sum],
         current_index=0,
         turns=[Turn(index=0, question_id="two-sum", answer="use a hash map",
-                    code_snapshot="def two_sum(n, t): pass", created_at=fixed_now.isoformat())],
+                    code_snapshot="def two_sum(n, t): pass", created_at=fixed_now.isoformat(),
+                    mode="typed", step_type="reply", interviewer_text="What is the lookup cost?")],
         hints_used={"two-sum": 1},
         created_at=fixed_now.isoformat(),
+        time_budget_minutes=25,
     )
     store.save(session)
 
@@ -115,23 +117,26 @@ def test_save_persists_only_question_ids_never_solutions_hints_or_tests():
     all_params = " ".join(_serialize_params(p) for _, p in pool.cursor.executed)
     assert '"two-sum"' in all_params
     assert "use a hash map" in all_params
+    assert "What is the lookup cost?" in all_params
     # Privacy invariant (docs/state-contract.md): bank secrets never enter Postgres
     assert two_sum["reference_solution"] not in all_params
     for hint in two_sum["hints"]:
         assert hint not in all_params
     assert "11, 15" not in all_params  # hidden test input
 
-    # expires_at is exactly fixed_now + 24h
+    # time_budget_minutes and expires_at (fixed_now + 24h)
     session_params = pool.cursor.executed[0][1]
-    assert session_params[7] == fixed_now + timedelta(hours=24)
+    assert session_params[5] == 25
+    assert session_params[8] == fixed_now + timedelta(hours=24)
 
 
 def test_get_filters_by_expiry_and_hydrates_questions_from_bank():
     bank = load_bank()
     fixed_now = datetime(2026, 12, 1, 15, 0, 0, tzinfo=TBILISI)
     pool = FakePool([
-        ("sess_abc", "in_progress", ["two-sum"], 0, {"two-sum": 1}, fixed_now),
-        [(0, "two-sum", "hash map", "def two_sum(): pass", fixed_now)],
+        ("sess_abc", "in_progress", ["two-sum"], 0, {"two-sum": 1}, 25, fixed_now, None),
+        [(0, "two-sum", "typed", "hash map", "def two_sum(): pass", "reply",
+          "Good start. What is the complexity?", fixed_now)],
     ])
     store = PostgresSessionStore(pool, bank_loader=lambda: bank, clock=lambda: fixed_now)
 
@@ -141,7 +146,13 @@ def test_get_filters_by_expiry_and_hydrates_questions_from_bank():
     assert [q["id"] for q in loaded.questions] == ["two-sum"]
     assert loaded.questions[0]["reference_solution"]  # hydrated from local bank, not DB
     assert loaded.hints_used == {"two-sum": 1}
-    assert len(loaded.turns) == 1 and loaded.turns[0].answer == "hash map"
+    assert loaded.time_budget_minutes == 25
+    assert loaded.ended_at is None
+    assert len(loaded.turns) == 1
+    assert loaded.turns[0].answer == "hash map"
+    assert loaded.turns[0].mode == "typed"
+    assert loaded.turns[0].step_type == "reply"
+    assert loaded.turns[0].interviewer_text == "Good start. What is the complexity?"
     assert "expires_at > %s" in pool.cursor.executed[0][0]
     assert pool.cursor.executed[0][1] == ("sess_abc", fixed_now)
 
@@ -152,7 +163,7 @@ def test_get_returns_none_for_expired_or_missing_session_and_fails_loudly_on_unk
     assert PostgresSessionStore(empty_pool, clock=lambda: fixed_now).get("expired") is None
 
     stale_pool = FakePool([
-        ("sess_old", "in_progress", ["removed-question"], 0, {}, fixed_now),
+        ("sess_old", "in_progress", ["removed-question"], 0, {}, 30, fixed_now, None),
         [],
     ])
     store = PostgresSessionStore(stale_pool, bank_loader=load_bank, clock=lambda: fixed_now)
