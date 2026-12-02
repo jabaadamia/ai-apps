@@ -19,15 +19,33 @@ from __future__ import annotations
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Literal, Protocol
 
 from src.act import act, act_events
 from src.contracts import AdvanceQuestion, GiveHint
 from src.ingest.bank import load_bank
 from src.llm import complete_tools, now, stream
-from src.schemas.sessions import AdvanceOut, HintOut, NextStep, QuestionOut, SessionOut, TurnOut
+from src.schemas.sessions import (
+    AdvanceOut,
+    HintOut,
+    NextStep,
+    QuestionOut,
+    ServedHintOut,
+    SessionDetailOut,
+    SessionOut,
+    TranscriptOut,
+    TranscriptTurnOut,
+    TurnOut,
+)
 from src.services.guard import SentenceGate, safe_reply, trim_unfinished
+from src.services.planner import (
+    DEFAULT_TIME_BUDGET_MINUTES,
+    RoundKind,
+    SessionInputError,
+    plan_questions,
+    total_estimated_minutes,
+    validate_time_budget,
+)
 from src.tools import CHANGES, Tool, ToolFailure, tools_for
 
 # How much of the conversation the model sees. The spec budgets ~3k tokens in per turn; the
@@ -57,12 +75,20 @@ Rules you never break:
 - Read the code snapshot; never rewrite the candidate's code for them."""
 
 
-class UnknownQuestionError(ValueError):
+class UnknownQuestionError(SessionInputError):
     field = "question_ids"
 
     def __init__(self, unknown: list[str]) -> None:
         super().__init__(f"unknown question ids: {', '.join(unknown)}")
         self.unknown = unknown
+
+
+class ConflictingSessionOptionsError(SessionInputError):
+    field = "question_ids"
+
+
+class EmptyQuestionsError(SessionInputError):
+    field = "question_ids"
 
 
 class UnknownSessionError(LookupError):
@@ -84,6 +110,9 @@ class Turn:
     answer: str
     code_snapshot: str | None
     created_at: str
+    mode: Literal["typed", "voice"] = "typed"
+    step_type: str = "reply"
+    interviewer_text: str = ""
 
 
 @dataclass
@@ -95,6 +124,8 @@ class Session:
     turns: list[Turn] = field(default_factory=list)
     hints_used: dict[str, int] = field(default_factory=dict)
     created_at: str = ""
+    time_budget_minutes: int = DEFAULT_TIME_BUDGET_MINUTES
+    ended_at: str | None = None
 
 
 class SessionStore(Protocol):
@@ -117,23 +148,57 @@ def start_session(
     store: SessionStore,
     question_ids: list[str] | None = None,
     bank: list[dict] | None = None,
+    *,
+    round_kind: RoundKind | None = None,
+    difficulty: str | None = None,
+    topics: list[str] | None = None,
+    time_budget_minutes: int | None = None,
 ) -> Session:
     questions = bank if bank is not None else load_bank()
     by_id = {question["id"]: question for question in questions}
-    if question_ids is None:
-        picked = list(questions)
-    else:
+    has_filters = round_kind is not None or difficulty is not None or topics is not None
+    budget = validate_time_budget(
+        time_budget_minutes if time_budget_minutes is not None else DEFAULT_TIME_BUDGET_MINUTES
+    )
+
+    if question_ids is not None:
+        if has_filters:
+            raise ConflictingSessionOptionsError(
+                "pass either question_ids or planner filters (round, difficulty, topics), not both"
+            )
+        if not question_ids:
+            raise EmptyQuestionsError("question_ids must contain at least one question id")
         unknown = [qid for qid in question_ids if qid not in by_id]
         if unknown:
             raise UnknownQuestionError(unknown)
         picked = [by_id[qid] for qid in question_ids]
+    elif has_filters or time_budget_minutes is not None:
+        picked = plan_questions(
+            questions,
+            time_budget_minutes=budget,
+            round_kind=round_kind,
+            difficulty=difficulty,
+            topics=topics,
+        )
+    else:
+        picked = list(questions)
+
     session = Session(
         id=uuid.uuid4().hex,
         status="in_progress",
         questions=picked,
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=now(),
+        time_budget_minutes=budget,
     )
     store.save(session)
+    return session
+
+
+def get_session(store: SessionStore, session_id: str) -> Session:
+    """Load an existing session or raise UnknownSessionError."""
+    session = store.get(session_id)
+    if session is None:
+        raise UnknownSessionError(session_id)
     return session
 
 
@@ -144,6 +209,53 @@ def to_out(session: Session) -> SessionOut:
         status=session.status,
         current_index=session.current_index,
         questions=[QuestionOut(**question) for question in session.questions],
+    )
+
+
+def to_detail_out(session: Session) -> SessionDetailOut:
+    """Read view of a session: metadata, progress, and ONLY hints already served."""
+    served: list[ServedHintOut] = []
+    for question in session.questions:
+        used = session.hints_used.get(question["id"], 0)
+        ladder = question.get("hints") or []
+        for idx, hint_text in enumerate(ladder[:used], start=1):
+            served.append(ServedHintOut(question_id=question["id"], rung=idx, hint=hint_text))
+    return SessionDetailOut(
+        session_id=session.id,
+        status=session.status,
+        current_index=session.current_index,
+        questions=[QuestionOut(**question) for question in session.questions],
+        created_at=session.created_at,
+        ended_at=session.ended_at,
+        time_budget_minutes=session.time_budget_minutes,
+        estimated_minutes=total_estimated_minutes(session.questions),
+        turn_count=len(session.turns),
+        hints_used=dict(session.hints_used),
+        served_hints=served,
+    )
+
+
+def to_transcript_out(session: Session) -> TranscriptOut:
+    """Full ordered interview transcript: candidate turns and safe interviewer responses."""
+    return TranscriptOut(
+        session_id=session.id,
+        status=session.status,
+        created_at=session.created_at,
+        ended_at=session.ended_at,
+        time_budget_minutes=session.time_budget_minutes,
+        turns=[
+            TranscriptTurnOut(
+                turn_index=turn.index,
+                question_id=turn.question_id,
+                mode=turn.mode,
+                answer=turn.answer,
+                code_snapshot=turn.code_snapshot,
+                step_type=turn.step_type,
+                interviewer_text=turn.interviewer_text,
+                created_at=turn.created_at,
+            )
+            for turn in session.turns
+        ],
     )
 
 
@@ -254,8 +366,22 @@ class TurnResult:
     reply_text: str | None = None       # the guarded reply, when the step is a reply
 
 
+def _step_text(step: dict[str, Any]) -> str:
+    """Safe interviewer text recorded in the transcript for a finalized turn step."""
+    kind = step["type"]
+    if kind == "reply":
+        return step.get("message") or ""
+    if kind == "hint":
+        return step.get("hint") or ""
+    if kind == "question":
+        return f"Next question: {step['question']['title']}"
+    return step.get("message") or ""
+
+
 def _record(store: SessionStore, session: Session, turn: Turn, step: dict[str, Any],
             reply_text: str | None = None) -> TurnResult:
+    turn.step_type = step["type"]
+    turn.interviewer_text = _step_text(step)
     session.turns.append(turn)
     store.save(session)
     return TurnResult(session=session, turn=turn, step=step, reply_text=reply_text)

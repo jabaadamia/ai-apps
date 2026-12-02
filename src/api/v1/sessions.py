@@ -5,18 +5,28 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from src.llm import complete_tools, stream
 from src.schemas.errors import error_body
-from src.schemas.sessions import SessionCreate, SessionOut, TurnCreate, TurnOut
+from src.schemas.sessions import (
+    SessionCreate,
+    SessionDetailOut,
+    SessionOut,
+    TranscriptOut,
+    TurnCreate,
+    TurnOut,
+)
 from src.services.interview import (
     InterviewerUnavailable,
     SessionStore,
-    UnknownQuestionError,
     UnknownSessionError,
+    get_session,
     start_session,
     submit_turn,
     submit_turn_stream,
+    to_detail_out,
     to_out,
+    to_transcript_out,
     to_turn_out,
 )
+from src.services.planner import SessionInputError
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -38,10 +48,35 @@ def get_stream_llm():
 @router.post("", response_model=SessionOut, status_code=201)
 def create_session(payload: SessionCreate, store: SessionStore = Depends(get_store)):
     try:
-        session = start_session(store, question_ids=payload.question_ids)
-    except UnknownQuestionError as exc:
+        session = start_session(
+            store,
+            question_ids=payload.question_ids,
+            round_kind=payload.round,
+            difficulty=payload.difficulty,
+            topics=payload.topics,
+            time_budget_minutes=payload.time_budget_minutes,
+        )
+    except SessionInputError as exc:
         return JSONResponse(status_code=422, content=error_body(str(exc), field=exc.field))
     return to_out(session)
+
+
+@router.get("/{session_id}", response_model=SessionDetailOut)
+def read_session(session_id: str, store: SessionStore = Depends(get_store)):
+    try:
+        session = get_session(store, session_id)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    return to_detail_out(session)
+
+
+@router.get("/{session_id}/transcript", response_model=TranscriptOut)
+def read_transcript(session_id: str, store: SessionStore = Depends(get_store)):
+    try:
+        session = get_session(store, session_id)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    return to_transcript_out(session)
 
 
 @router.post("/{session_id}/turn", response_model=TurnOut)
