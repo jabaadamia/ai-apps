@@ -132,16 +132,18 @@ class PostgresSessionStore:
                         """
                         INSERT INTO sessions (
                             id, status, question_ids, current_index, hints_used,
-                            created_at, updated_at, expires_at
+                            time_budget_minutes, created_at, updated_at, expires_at, ended_at
                         )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (id) DO UPDATE SET
                             status = EXCLUDED.status,
                             question_ids = EXCLUDED.question_ids,
                             current_index = EXCLUDED.current_index,
                             hints_used = EXCLUDED.hints_used,
+                            time_budget_minutes = EXCLUDED.time_budget_minutes,
                             updated_at = EXCLUDED.updated_at,
-                            expires_at = EXCLUDED.expires_at
+                            expires_at = EXCLUDED.expires_at,
+                            ended_at = EXCLUDED.ended_at
                         """,
                         (
                             session.id,
@@ -149,30 +151,38 @@ class PostgresSessionStore:
                             Jsonb(question_ids),
                             session.current_index,
                             Jsonb(session.hints_used),
+                            session.time_budget_minutes,
                             created_at,
                             now_dt,
                             expires_at,
+                            session.ended_at,
                         ),
                     )
                     if session.turns:
                         cur.executemany(
                             """
                             INSERT INTO turns (
-                                session_id, turn_index, question_id, answer,
-                                code_snapshot, created_at
+                                session_id, turn_index, question_id, mode, answer,
+                                code_snapshot, step_type, interviewer_text, created_at
                             )
-                            VALUES (%s, %s, %s, %s, %s, %s)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                             ON CONFLICT (session_id, turn_index) DO UPDATE SET
+                                mode = EXCLUDED.mode,
                                 answer = EXCLUDED.answer,
-                                code_snapshot = EXCLUDED.code_snapshot
+                                code_snapshot = EXCLUDED.code_snapshot,
+                                step_type = EXCLUDED.step_type,
+                                interviewer_text = EXCLUDED.interviewer_text
                             """,
                             [
                                 (
                                     session.id,
                                     turn.index,
                                     turn.question_id,
+                                    turn.mode,
                                     turn.answer,
                                     turn.code_snapshot,
+                                    turn.step_type,
+                                    turn.interviewer_text,
                                     turn.created_at,
                                 )
                                 for turn in session.turns
@@ -186,7 +196,8 @@ class PostgresSessionStore:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT id, status, question_ids, current_index, hints_used, created_at
+                    SELECT id, status, question_ids, current_index, hints_used,
+                           time_budget_minutes, created_at, ended_at
                     FROM sessions
                     WHERE id = %s AND expires_at > %s
                     """,
@@ -195,11 +206,21 @@ class PostgresSessionStore:
                 row = cur.fetchone()
                 if row is None:
                     return None
-                sid, status, question_ids, current_index, hints_used, created_at = row
+                (
+                    sid,
+                    status,
+                    question_ids,
+                    current_index,
+                    hints_used,
+                    time_budget_minutes,
+                    created_at,
+                    ended_at,
+                ) = row
 
                 cur.execute(
                     """
-                    SELECT turn_index, question_id, answer, code_snapshot, created_at
+                    SELECT turn_index, question_id, mode, answer, code_snapshot,
+                           step_type, interviewer_text, created_at
                     FROM turns
                     WHERE session_id = %s
                     ORDER BY turn_index ASC
@@ -224,9 +245,12 @@ class PostgresSessionStore:
             Turn(
                 index=t[0],
                 question_id=t[1],
-                answer=t[2],
-                code_snapshot=t[3],
-                created_at=_format_ts(t[4]),
+                mode=t[2],
+                answer=t[3],
+                code_snapshot=t[4],
+                step_type=t[5],
+                interviewer_text=t[6],
+                created_at=_format_ts(t[7]),
             )
             for t in turn_rows
         ]
@@ -238,6 +262,8 @@ class PostgresSessionStore:
             turns=turns,
             hints_used=dict(hints_used or {}),
             created_at=_format_ts(created_at),
+            time_budget_minutes=time_budget_minutes,
+            ended_at=_format_ts(ended_at) if ended_at is not None else None,
         )
 
     def expire(self) -> int:

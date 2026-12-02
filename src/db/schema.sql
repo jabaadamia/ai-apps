@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS turns (
     turn_index          INTEGER NOT NULL,
     turn_id             TEXT,
     question_id         TEXT,
-    mode                TEXT NOT NULL DEFAULT 'text',
+    mode                TEXT NOT NULL DEFAULT 'typed',
     answer              TEXT NOT NULL DEFAULT '',
     code_snapshot       TEXT,
     step_type           TEXT NOT NULL DEFAULT 'reply',
