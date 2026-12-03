@@ -4,7 +4,7 @@
 People preparing for SWE interviews get almost no realistic practice. Peers are busy, and existing tools either give away solutions or grade nothing.
 
 ## Users
-Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds, done through a code editor plus chat (or voice). No whiteboard rounds.
+Anyone preparing for SWE interviews: leetcode-style coding and OOP design rounds, done through a code editor plus chat (or voice). No whiteboard rounds. An account (email and password) is optional: practice works as a guest.
 
 ## Success criteria
 1. A session starts from the bank and bad input fails loudly: `POST /api/v1/sessions` returns the ordered questions the interviewer selected (optionally restricted to ids the candidate picked); a malformed payload returns 422 `{"error": ..., "field": ...}` (AC1, AC4).
@@ -38,6 +38,7 @@ Three smaller features sit beside the core flow:
 - AC8: a turn whose answer arrived by voice returns audio with its reply; a typed turn returns text only, and never audio.
 - AC9: `POST /api/v1/sessions/{id}/turn/stream` streams a typed turn as Server-Sent Events (`sentence`, `tool`, `step`, `done`, `error`); every `sentence` has passed the anti-leak check, the final `step` equals what `/turn` returns, and the stream writes one usage line with `ttft_ms`.
 - AC10: what MockMate stores follows `docs/state-contract.md`: one session's turns never reach another session's prompt, and nothing about a person is kept across sessions (no preferences, no `/me/memory`: dropped in `docs/decisions/0012-no-memory-across-sessions.md`).
+- AC11: a person can create an account with a name, email and password and sign in and out (`/api/v1/auth`: `register`, `login`, `logout`, `me`). The password is stored only as a salted scrypt hash, the sign-in session lives in an httpOnly cookie whose token the server keeps only as a hash, signing out ends the session on the server, a wrong email and a wrong password get the same 401, and errors use the `{"error", "field"}` shape (`docs/decisions/0015-email-password-auth.md`).
 
 ## Napkin math
 A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design question, more for easy ones). Each model call carries the current question + hint ladder + turns (~3k tokens in, ~250 out); the whole corpus (~850 tokens) is added only on grounded-help turns. Typed turns use `MODEL_ID` at ≈ $0.0032; voice turns use `VOICE_MODEL` at ≈ $0.0030 for text in, text out and ~10 s of audio out, so the reply costs about the same either way. At 200 sessions/day × 12 turns × 30 days that is ≈ **$226/month** for interviewer turns, ≈ **$335/month** including grading, voice and grounded help (worked in `docs/DESIGN-REVIEW.md` §5), revisitable at the Week 10 budget pass. Exact $ follows the model price at the time; re-check before wiring the real model.
@@ -50,7 +51,7 @@ A session is planned at ~12 turns (range 10 to 15: fewer for a hard or design qu
 - Practice only: output must never be presented or used as a hiring decision.
 
 ## Out of scope (for now)
-Code execution in any language but Python, or inside a container or VM; real sign-in, memory across sessions (practice preferences, history), persisting sessions to a database (Neon Postgres is planned behind the same `SessionStore` interface), retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
+Code execution in any language but Python, or inside a container or VM; sign-in beyond email and password (GitHub, Google), email sending, password reset, email verification and account deletion; memory across sessions (practice preferences, history), persisting sessions to a database (Neon Postgres is planned behind the same `SessionStore` interface), retrieval index over the corpus, anything beyond a plain static page. Company-run automated interviews: later, if ever.
 
 ## First slice
 Criteria: AC1, AC4-on-stub (session start + 422 on bad input).

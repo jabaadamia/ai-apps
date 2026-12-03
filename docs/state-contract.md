@@ -1,15 +1,18 @@
 # MockMate · State Contract
 
-One row per thing MockMate remembers across turns. If it is not in this table, MockMate does not store it. MockMate keeps **no memory across sessions**: the plan for a store, practice preferences and "Forget me" (`docs/decisions/0009-what-mockmate-remembers.md`) was dropped in `docs/decisions/0012-no-memory-across-sessions.md`.
+One row per thing MockMate remembers. If it is not in this table, MockMate does not store it. An optional account (AC11) holds only what sign-in needs; MockMate keeps **no memory across sessions** of what a person practised: the plan for a store, practice preferences and "Forget me" (`docs/decisions/0009-what-mockmate-remembers.md`) was dropped in `docs/decisions/0012-no-memory-across-sessions.md`.
 
 | What we remember | Why the product needs it | Scope: who can read it | Lifetime | Written when | Deleted by | Where it lives |
 |---|---|---|---|---|---|---|
 | **The session**: its ordered `question_ids`, position, `time_budget_minutes`, `ended_at`, hints used, and every turn (mode, candidate answer, code snapshot, question id, step type, guarded interviewer reply or served hint, timestamp) | so the interviewer knows what was asked, what was answered and which hint rung is next, so the candidate can review the transcript (`GET /api/v1/sessions/{id}/transcript`), and so the report (AC3) can grade the whole session | this session only, keyed by the session id the server created (`POST /api/v1/sessions`, a random UUID). The model never chooses a session | 24 hours after the last turn (`MOCKMATE_SESSION_TTL_HOURS`) when `DATABASE_URL` is set; until process restart when in-memory | every turn, automatically, by the server (never by the model), once the turn has finished | TTL expiry (`expire()` at startup + `expires_at > now` filter on every read) or `store.delete(session_id)` hard-delete (`ON DELETE CASCADE`) | `PostgresSessionStore` (Neon PostgreSQL, `src/db/postgres.py`) when `DATABASE_URL` is set; `InMemorySessionStore` in keyless dev/CI (`docs/decisions/0013-neon-postgres-store-and-telemetry.md`) |
+| **An account** (AC11): name, email (lowercased) and the password's salted scrypt hash, never the password | so a person can sign in again; nothing about their practice is attached to it | the signed-in person only, through `GET /api/v1/auth/me`; no endpoint lists or reads other accounts | until deleted; **there is no account deletion yet** (an open gap, `docs/decisions/0015-email-password-auth.md`) | when the person registers (`POST /api/v1/auth/register`) | not yet: no delete path exists | `users` table (Postgres) when `DATABASE_URL` is set; `InMemoryUserStore` in keyless dev/CI |
+| **A sign-in session** (AC11): the SHA-256 of the cookie token, the account it belongs to, and its expiry | so the person stays signed in between requests | only the browser holding the httpOnly cookie | 7 days (`MOCKMATE_AUTH_SESSION_DAYS`); expired rows are refused on every read and deleted at startup | at each sign-in (registering does not sign in) | signing out (`POST /api/v1/auth/logout`) deletes the row; expiry; deleting the account cascades | `auth_sessions` table (Postgres) when `DATABASE_URL` is set; in memory otherwise |
 
 ## What we never store
 
 - **Anything about a person beyond their session.** No preferences, no history, no profile, and no tool that writes one.
-- **The raw user id.** There is no sign-in, and no row or log line carries an id.
+- **A password or a sign-in token in the clear.** Only the scrypt hash of the password and the SHA-256 of the token are stored.
+- **User ids, emails or passwords in the logs.** No log line or telemetry row carries them, and no session is tied to an account yet.
 - **Audio.** A voice clip is transcribed in memory inside the request and discarded; only the accepted transcript becomes a turn's answer.
 - **Anything the model inferred about the person.** No extraction runs after a turn.
 - **Another session's turns in anyone's prompt.** A prompt is built from this session only (`tests/test_stream_turn.py::test_another_sessions_turns_never_reach_the_prompt`).
