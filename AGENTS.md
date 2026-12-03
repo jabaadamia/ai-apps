@@ -31,7 +31,7 @@ test:     make test
 - Push to main directly or merge your own PR
 - Put a caller, user or account id in a tool's arguments: identity comes from the request, never the model
 - Add a tool that deletes or sends anything without a person confirming it first
-- Store a raw user id, a recording, or anything the person did not state (`docs/state-contract.md`)
+- Log a user id, email or password; store a password or sign-in token in the clear, a recording, or anything the person did not state (`docs/state-contract.md`)
 - Add a memory write the user did not ask for, or stream text the anti-leak guard has not checked
 
 <!-- Keep it under about 40 lines. It is loaded into every agent session: every line costs budget every time. -->

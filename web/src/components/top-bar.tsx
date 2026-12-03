@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 
@@ -14,7 +15,7 @@ const SECTIONS: Array<{ key: Section; label: string; href: string | null }> = [
   { key: "bank", label: "Question bank", href: null },
 ];
 
-export function TopBar({ active, initials = "JP" }: { active?: Section; initials?: string }) {
+export function TopBar({ active }: { active?: Section }) {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-base px-10">
       <Link href="/" className="flex items-center rounded-[4px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ember">
@@ -47,12 +48,7 @@ export function TopBar({ active, initials = "JP" }: { active?: Section; initials
       </nav>
       <div className="flex items-center gap-5">
         <span className="font-mono text-[11px] text-fg-subtle">Practice only · never a hiring signal</span>
-        <span
-          aria-label="Your account"
-          className="grid size-8 place-items-center rounded-full border border-line-strong font-mono text-[11px] font-medium text-fg-muted"
-        >
-          {initials}
-        </span>
+        <AccountMenu />
       </div>
     </header>
   );

@@ -1,7 +1,8 @@
 -- MockMate PostgreSQL schema (Neon / standard PostgreSQL).
 -- Idempotent: safe to run on every startup.
 -- Privacy invariant (docs/state-contract.md): reference_solution, hint ladders, hidden tests,
--- raw user ids, and audio bytes are NEVER stored in any table.
+-- and audio bytes are NEVER stored in any table. Accounts live only in `users` and
+-- `auth_sessions` (AC11): no password and no sign-in token is ever stored in the clear.
 
 CREATE TABLE IF NOT EXISTS sessions (
     id                  TEXT PRIMARY KEY,
@@ -84,3 +85,22 @@ CREATE TABLE IF NOT EXISTS help_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_help_logs_ts ON help_logs (ts);
+
+-- Accounts (AC11, docs/decisions/0015-email-password-auth.md). The email is stored lowercased,
+-- the password only as an scrypt hash, and a sign-in session only as the SHA-256 of its cookie token.
+CREATE TABLE IF NOT EXISTS users (
+    id                  TEXT PRIMARY KEY,
+    email               TEXT NOT NULL UNIQUE,
+    name                TEXT NOT NULL,
+    password_hash       TEXT NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash          TEXT PRIMARY KEY,
+    user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at          TIMESTAMPTZ NOT NULL,
+    expires_at          TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions (expires_at);

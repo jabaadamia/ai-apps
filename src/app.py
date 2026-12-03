@@ -8,9 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src import telemetry
+from src.api.v1.auth import router as auth_router
 from src.api.v1.sessions import router as sessions_router
 from src.db.postgres import PostgresSessionStore, create_store
+from src.db.users import PostgresUserStore
 from src.schemas.errors import error_body, validation_error_handler
+from src.services.auth import USER_STORE
 from src.services.interview import STORE
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:8000")
@@ -29,9 +32,14 @@ def _cors_origins() -> list[str]:
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     previous = application.state.store
+    previous_users = application.state.user_store
     store = create_store()
     if isinstance(store, PostgresSessionStore):
         application.state.store = store
+        # Accounts share the session store's pool (src/db/users.py, AC11).
+        users = PostgresUserStore(store.pool)
+        users.expire()
+        application.state.user_store = users
     try:
         yield
     finally:
@@ -39,11 +47,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             telemetry.set_db_sink(None)
             store.close()
             application.state.store = previous
+            application.state.user_store = previous_users
 
 
 def create_app() -> FastAPI:
     application = FastAPI(title="MockMate", lifespan=lifespan)
     application.state.store = STORE
+    application.state.user_store = USER_STORE
 
     origins = _cors_origins()
     if origins:
@@ -57,6 +67,7 @@ def create_app() -> FastAPI:
 
     application.add_exception_handler(RequestValidationError, validation_error_handler)
     application.include_router(sessions_router, prefix="/api/v1")
+    application.include_router(auth_router, prefix="/api/v1")
 
     @application.get("/health")
     def health() -> dict[str, str]:
