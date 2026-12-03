@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthHeading, AuthShell, Field, OAuthOptions, TranscriptExcerpt } from "@/components/auth/auth-shell";
-import { Button } from "@/components/button";
+import { AuthHeading, AuthShell, TranscriptExcerpt } from "@/components/auth/auth-shell";
+import { SignInForm } from "@/components/auth/sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in · MockMate" };
 
-/** 04 · Sign in (Figma). UI only: real sign-in is out of scope (docs/spec.md); the guest path works. */
+/** 04 · Sign in (Figma). Email and password (AC11); the guest path needs no account. */
 export default function SignIn() {
   return (
     <AuthShell
@@ -17,20 +17,7 @@ export default function SignIn() {
       excerpt={<TranscriptExcerpt />}
     >
       <AuthHeading title="Welcome back" subtitle="Sign in to continue practising." />
-      <OAuthOptions />
-      <form className="flex flex-col gap-[22px]">
-        <Field id="email" label="Email" type="email" autoComplete="email" placeholder="you@university.edu" />
-        <Field
-          id="password"
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          aside={<span className="text-[13px] text-fg-subtle">Forgot password?</span>}
-        />
-        <Button type="button" variant="primary" className="w-full">
-          Sign in
-        </Button>
-      </form>
+      <SignInForm />
       <Link
         href="/"
         className="flex items-center justify-between rounded-md border border-line p-4 transition-colors hover:bg-hover"

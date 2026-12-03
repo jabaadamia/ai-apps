@@ -35,27 +35,13 @@ export function AuthHeading({ title, subtitle }: { title: string; subtitle: stri
   );
 }
 
-const oauth =
-  "inline-flex flex-1 items-center justify-center rounded-[4px] border border-line-strong px-4 py-[11px] text-sm font-medium transition-colors hover:bg-hover";
-
-/** Provider buttons and the "or with email" divider. Nothing is wired yet (UI only). */
-export function OAuthOptions() {
+/** The message under a field (or under the form) when the server refuses something. */
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
   return (
-    <>
-      <div className="flex gap-2">
-        <button type="button" className={oauth}>
-          Continue with GitHub
-        </button>
-        <button type="button" className={oauth}>
-          Continue with Google
-        </button>
-      </div>
-      <div className="flex items-center gap-3" aria-hidden>
-        <span className="h-px flex-1 bg-line" />
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">or with email</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-    </>
+    <p id={id} role="alert" className="text-[13px] text-fail">
+      {message}
+    </p>
   );
 }
 
@@ -65,7 +51,8 @@ export function Field({
   type = "text",
   placeholder,
   autoComplete,
-  aside,
+  defaultValue,
+  error,
   children,
 }: {
   id: string;
@@ -73,25 +60,28 @@ export function Field({
   type?: string;
   placeholder?: string;
   autoComplete?: string;
-  aside?: ReactNode;
+  defaultValue?: string;
+  error?: string;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-[13px] text-fg-muted">
-          {label}
-        </label>
-        {aside}
-      </div>
+      <label htmlFor={id} className="text-[13px] text-fg-muted">
+        {label}
+      </label>
       <input
         id={id}
         name={id}
         type={type}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        className="rounded-[4px] border border-line-strong bg-sunken px-3.5 py-3 text-sm text-fg placeholder:text-fg-subtle focus:border-ember/85 focus:outline-none"
+        defaultValue={defaultValue}
+        required
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="rounded-[4px] border border-line-strong bg-sunken px-3.5 py-3 text-sm text-fg placeholder:text-fg-subtle focus:border-ember/85 focus:outline-none aria-invalid:border-fail/80"
       />
+      <FieldError id={`${id}-error`} message={error} />
       {children}
     </div>
   );

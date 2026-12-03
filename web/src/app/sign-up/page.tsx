@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthHeading, AuthShell, OAuthOptions, ReportExcerpt } from "@/components/auth/auth-shell";
+import { AuthHeading, AuthShell, ReportExcerpt } from "@/components/auth/auth-shell";
 import { CreateAccountForm } from "@/components/auth/create-account-form";
 
 export const metadata: Metadata = { title: "Create account · MockMate" };
 
-/** 05 · Create account (Figma). UI only: nothing is submitted. */
+/** 05 · Create account (Figma). Registers and signs in (AC11). */
 export default function CreateAccount() {
   return (
     <AuthShell
@@ -17,7 +17,6 @@ export default function CreateAccount() {
       excerpt={<ReportExcerpt />}
     >
       <AuthHeading title="Create your account" subtitle="Practice rounds with an interviewer that never gives the answer away." />
-      <OAuthOptions />
       <CreateAccountForm />
       <p className="text-[13px] text-fg-subtle">
         Already have an account?{" "}
