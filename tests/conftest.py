@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from src import act, llm, telemetry
 from src.app import app
+from src.services import help as help_service
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -23,6 +24,7 @@ def logs_in_a_temp_dir(tmp_path_factory):
     patch = pytest.MonkeyPatch()
     patch.setattr(act, "TOOL_LOG", logs / "tools.jsonl")
     patch.setattr(llm, "USAGE_LOG", logs / "usage.jsonl")
+    patch.setattr(help_service, "HELP_LOG", logs / "help.jsonl")
     # Isolate keyless tests from whatever provider/database credentials a developer has in local .env.
     patch.setenv("LLM_PROVIDER", "openrouter")
     for var in (
@@ -32,6 +34,7 @@ def logs_in_a_temp_dir(tmp_path_factory):
         "MODEL_ID",
         "VOICE_MODEL",
         "STT_MODEL",
+        "JUDGE_MODEL",
         "MOCKMATE_REASONING_EFFORT",
         "MOCKMATE_COST_RATES_JSON",
         "MOCKMATE_LOG_STDOUT",

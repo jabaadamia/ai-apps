@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from src import telemetry
 from src.api.v1.auth import router as auth_router
+from src.api.v1.help import router as help_router
 from src.api.v1.sessions import router as sessions_router
 from src.db.postgres import PostgresSessionStore, create_store
 from src.db.users import PostgresUserStore
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     application.add_exception_handler(RequestValidationError, validation_error_handler)
     application.include_router(sessions_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(help_router, prefix="/api/v1")
 
     @application.get("/health")
     def health() -> dict[str, str]:
