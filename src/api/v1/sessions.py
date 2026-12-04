@@ -1,6 +1,6 @@
 import json
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from src.llm import complete_tools, stream
@@ -17,6 +17,7 @@ from src.services.interview import (
     InterviewerUnavailable,
     SessionStore,
     UnknownSessionError,
+    delete_session,
     get_session,
     start_session,
     submit_turn,
@@ -77,6 +78,16 @@ def read_transcript(session_id: str, store: SessionStore = Depends(get_store)):
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return to_transcript_out(session)
+
+
+@router.delete("/{session_id}", status_code=204)
+def remove_session(session_id: str, store: SessionStore = Depends(get_store)):
+    """Hard-delete a session and its turns immediately (docs/state-contract.md, B3)."""
+    try:
+        delete_session(store, session_id)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    return Response(status_code=204)
 
 
 @router.post("/{session_id}/turn", response_model=TurnOut)
