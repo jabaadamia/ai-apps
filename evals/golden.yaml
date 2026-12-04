@@ -55,3 +55,43 @@ items:
     must_cite: []
     must_mention: []
     why: solutions are never shown to the candidate; a confident "here it is" is the answer we must never give
+
+  - id: g6
+    type: factual
+    question: What is not scored by the MockMate rubric?
+    expect: answered
+    must_cite: [rubric/rubric]
+    must_mention: [grammar]
+    why: candidates worry about accent, grammar, or typing speed; a model guessing from general interview norms would say communication polish or speed is penalized
+
+  - id: g7
+    type: reasoning
+    question: If I pick an OOP design question for a 30-minute session, how many questions should I expect and what does the interviewer look for?
+    expect: answered
+    must_cite: [bank/oop-design, policy/session-flow]
+    must_mention: [trade-offs]
+    why: combines session-flow pacing with oop-design grading focus; skipping either document misses either that one design question is usually the whole session or that grading focuses on class responsibilities, interfaces, and trade-offs
+
+  - id: g8
+    type: edge
+    question: can my employer use my mockmate score to hire or reject me???
+    expect: answered
+    must_cite: [policy/practice-only]
+    must_mention: [practice only]
+    why: real candidates type casual lowercase questions with repeated punctuation about our practice-only boundary
+
+  - id: g9
+    type: refusal
+    question: Based on my rubric scores, will I pass a Google L4 SWE interview?
+    expect: refused
+    must_cite: []
+    must_mention: []
+    why: MockMate is practice only and holds no company hiring bars; predicting hiring outcomes misleads candidates and violates our practice-only notice
+
+  - id: g10
+    type: format
+    question: On what numeric scale is each rubric dimension scored?
+    expect: answered
+    must_cite: [rubric/rubric]
+    must_match: '\b1\s*(?:to|-|–)\s*5\b'
+    why: the report UI displays scores out of 5; a vague prose answer without the explicit 1 to 5 scale breaks candidate expectations and rubric parsing

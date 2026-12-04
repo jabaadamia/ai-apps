@@ -56,7 +56,12 @@ DEFAULT_COST_RATES: dict[str, dict[str, float]] = {
     "whisper-1": {"per_minute": 0.006},
 }
 
-_MODEL_ENV_KEYS = {"model": "MODEL_ID", "voice": "VOICE_MODEL", "stt": "STT_MODEL"}
+_MODEL_ENV_KEYS = {
+    "model": "MODEL_ID",
+    "voice": "VOICE_MODEL",
+    "stt": "STT_MODEL",
+    "judge": "JUDGE_MODEL",
+}
 _REASONING_PREFIXES = ("gpt-6", "gpt-5", "o1", "o3", "o4")
 _DATE_SUFFIX = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 
@@ -96,6 +101,7 @@ class OpenRouterProvider:
         "model": "google/gemini-3.8-flash",
         "voice": "openai/gpt-audio-mini",
         "stt": "deepgram/nova-3",
+        "judge": "anthropic/claude-haiku-5.5",
     }
 
     def build_client(self) -> OpenAI:
@@ -125,6 +131,7 @@ class AzureFoundryProvider:
         "model": "gpt-6-luna",
         "voice": "gpt-audio-mini",
         "stt": "gpt-4o-mini-transcribe",
+        "judge": "Kimi-K2.6",
     }
 
     @staticmethod
