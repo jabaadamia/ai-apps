@@ -13,13 +13,21 @@ from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.schemas.auth import DeleteAccountIn, LoginIn, RegisterIn, UserOut
-from src.schemas.errors import error_response
+from src.schemas.errors import error_body, error_response
 from src.services import auth
 from src.services.auth import AuthInputError, EmailTaken, InvalidCredentials, NotSignedIn, User, UserStore
+from src.services.rate_limit import (
+    RateLimitDecision,
+    RateLimiter,
+    account_bucket_key,
+    auth_rate_limits,
+    client_ip,
+)
 
 
 log = logging.getLogger("mockmate.auth")
@@ -54,6 +62,24 @@ SAMESITE_VALUES = ("lax", "strict", "none")
 
 def get_user_store(request: Request) -> UserStore:
     return request.app.state.user_store
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return request.app.state.auth_rate_limiter
+
+
+def _rate_limited(request: Request, bucket: str, decision: RateLimitDecision) -> JSONResponse:
+    """Standard 429 in MockMate's error shape; logs path and bucket kind only, never IP or email."""
+    log.warning("auth rate limit hit: %s (bucket=%s)", request.url.path, bucket)
+    return JSONResponse(
+        status_code=429,
+        content=error_body("Too many attempts. Wait a moment and try again.", field="rate_limit"),
+        headers={
+            "Retry-After": str(decision.retry_after),
+            "X-RateLimit-Limit": str(decision.limit),
+            "X-RateLimit-Remaining": "0",
+        },
+    )
 
 
 def _secure() -> bool:
@@ -96,8 +122,19 @@ def _out(user: User) -> UserOut:
 
 
 @router.post("/register", response_model=UserOut, status_code=201)
-def register(payload: RegisterIn, store: UserStore = Depends(get_user_store)):
+def register(
+    payload: RegisterIn,
+    request: Request,
+    store: UserStore = Depends(get_user_store),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+):
     """Create the account. No session and no cookie: the person signs in next (POST /login)."""
+    limits = auth_rate_limits()
+    ip_decision = limiter.hit(
+        f"ip:{client_ip(request)}", limit=limits.ip_limit, window_seconds=limits.window_seconds
+    )
+    if not ip_decision.allowed:
+        return _rate_limited(request, "ip", ip_decision)
     try:
         user = auth.register(store, name=payload.name, email=payload.email, password=payload.password)
     except AuthInputError as exc:
@@ -108,11 +145,35 @@ def register(payload: RegisterIn, store: UserStore = Depends(get_user_store)):
 
 
 @router.post("/login", response_model=UserOut)
-def login(payload: LoginIn, response: Response, store: UserStore = Depends(get_user_store)):
+def login(
+    payload: LoginIn,
+    request: Request,
+    response: Response,
+    store: UserStore = Depends(get_user_store),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+):
+    limits = auth_rate_limits()
+    # Enforce IP and hashed-account limits BEFORE scrypt runs (prevents CPU/RAM DoS and brute force).
+    ip_decision = limiter.hit(
+        f"ip:{client_ip(request)}", limit=limits.ip_limit, window_seconds=limits.window_seconds
+    )
+    if not ip_decision.allowed:
+        return _rate_limited(request, "ip", ip_decision)
+
+    acct_key = account_bucket_key(payload.email)
+    acct_decision = limiter.check(
+        acct_key, limit=limits.account_limit, window_seconds=limits.window_seconds
+    )
+    if not acct_decision.allowed:
+        return _rate_limited(request, "account", acct_decision)
+
     try:
         user, token = auth.login(store, email=payload.email, password=payload.password)
     except InvalidCredentials:
+        limiter.record(acct_key, window_seconds=limits.window_seconds)
         return error_response(401, "Email or password is incorrect.", field="password")
+
+    limiter.reset(acct_key)
     _set_session_cookie(response, token)
     return _out(user)
 
@@ -140,11 +201,19 @@ def me(
 @router.delete("/me", status_code=204)
 def delete_me(
     payload: DeleteAccountIn,
+    request: Request,
     store: UserStore = Depends(get_user_store),
+    limiter: RateLimiter = Depends(get_rate_limiter),
     session: str | None = Cookie(default=None, alias=COOKIE),
 ):
     """Delete the signed-in account, confirmed with the password (AGENTS.md: nothing is deleted
     without a person confirming it). The user row goes, and every sign-in session of it."""
+    limits = auth_rate_limits()
+    ip_decision = limiter.hit(
+        f"ip:{client_ip(request)}", limit=limits.ip_limit, window_seconds=limits.window_seconds
+    )
+    if not ip_decision.allowed:
+        return _rate_limited(request, "ip", ip_decision)
     try:
         auth.delete_account(store, session, payload.password)
     except NotSignedIn:
