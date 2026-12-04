@@ -16,6 +16,7 @@ from src.db.users import PostgresUserStore
 from src.schemas.errors import error_body, validation_error_handler
 from src.services.auth import USER_STORE
 from src.services.interview import STORE
+from src.services.rate_limit import SlidingWindowRateLimiter
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:8000")
 
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     application = FastAPI(title="MockMate", lifespan=lifespan)
     application.state.store = STORE
     application.state.user_store = USER_STORE
+    application.state.auth_rate_limiter = SlidingWindowRateLimiter()
 
     origins = _cors_origins()
     if origins:

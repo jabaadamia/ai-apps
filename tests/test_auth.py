@@ -13,6 +13,7 @@ from src.app import app
 from src.db.users import PostgresUserStore
 from src.services import auth
 from src.services.auth import EmailTaken, InMemoryUserStore, hash_password, token_hash, verify_password
+from src.services.rate_limit import SlidingWindowRateLimiter
 from test_postgres_store import FakePool
 
 PASSWORD = "correct horse battery"
@@ -23,6 +24,7 @@ ALICE = {"name": "Alice Example", "email": "Alice@Example.com", "password": PASS
 def store(monkeypatch) -> InMemoryUserStore:
     fresh = InMemoryUserStore()
     monkeypatch.setattr(app.state, "user_store", fresh)
+    monkeypatch.setattr(app.state, "auth_rate_limiter", SlidingWindowRateLimiter())
     return fresh
 
 
