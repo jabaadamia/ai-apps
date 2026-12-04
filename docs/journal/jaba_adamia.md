@@ -30,3 +30,7 @@ Used it writing three golden questions with actuals pasted verbatim from
 runs instead of summarized from memory; the rewrite caught a step shape
 described loosely. Next time I would write down what I expect before
 running, so the run can prove me wrong instead of confirming me.
+
+## Week 9 · Golden Set Gate
+
+Applied it to MockMate's grounded help endpoint (`POST /api/v1/help`, AC7) with a 10-question `3·2·2·2·1` golden set and a cross-family judge (`Kimi-K2.6` judging `gpt-6-luna`) running as a required PR check in CI. I am proudest of `g7` (combining `bank/oop-design` and `policy/session-flow`), because it actually exposed sampling variance on multi-document reasoning (`8/10` on CI vs `10/10` locally). The red run (PR `#54`, closed unmerged at `2/10`) caught two things we would have missed without running it for real: a duplicate `push` job named `test` was shadowing the failing PR check until we restricted `push` to `main`, and only the cross-family judge caught hallucinated claims (`$20/month`, `60 minutes`, `A-F`) that passed every deterministic citation and keyword check.
