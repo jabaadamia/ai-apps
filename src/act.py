@@ -123,8 +123,9 @@ def as_assistant(msg: dict) -> dict:
 
 
 def act(question: str, caller: str | None = None, llm=complete_tools,
-        tools: dict[str, Tool] | None = None, system: str = SYSTEM) -> Reply:
-    """Ask the interviewer one thing, letting it call tools, and stop after MAX_ROUNDS.
+        tools: dict[str, Tool] | None = None, system: str = SYSTEM,
+        max_rounds: int = MAX_ROUNDS) -> Reply:
+    """Ask the interviewer one thing, letting it call tools, and stop after `max_rounds`.
 
     `tools` overrides what the registry would offer this caller; the turn endpoint passes the
     registry's read tools plus the two tools bound to the session it is running.
@@ -142,7 +143,7 @@ def act(question: str, caller: str | None = None, llm=complete_tools,
     calls: list[dict] = []
     nudged = False
 
-    for _ in range(MAX_ROUNDS):
+    for _ in range(max_rounds):
         msg = llm(messages, schemas)
         if not msg.get("tool_calls"):
             if (msg.get("content") or "").strip():
@@ -164,7 +165,7 @@ def act(question: str, caller: str | None = None, llm=complete_tools,
 
     return Reply(
         "stopped",
-        f"I could not finish that in {MAX_ROUNDS} tool steps. Nothing else was changed.",
+        f"I could not finish that in {max_rounds} tool steps. Nothing else was changed.",
         calls,
     )
 

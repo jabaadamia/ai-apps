@@ -36,14 +36,17 @@ REFUSAL_MESSAGE = (
     "the question banks cover."
 )
 
+HELP_MAX_ROUNDS = 4
+
 HELP_SYSTEM = """You are MockMate's policy help assistant.
 You answer questions ONLY about MockMate's rubric, hint policy, practice-only notice, session flow, and coding/OOP-design bank coverage.
 
 Rules you never break:
-- For any in-scope question about MockMate, call get_policy for every relevant topic before answering.
+- For any in-scope question about MockMate, call get_policy for every relevant topic before answering. When a question spans two topics (such as session pacing AND OOP-design grading, or rubric AND hints), call get_policy for ALL relevant topics in the same turn.
+- Questions asking HOW hints work or how to get unstuck on a problem (even when naming a specific problem like "how do I get unstuck on two-sum?") are IN-SCOPE: call get_policy(topic="hint-policy") and explain how the hint ladder works without giving any solution.
 - Base every claim strictly on the text returned by get_policy. Do not invent facts, numbers, policies, or extra claims.
 - Keep key phrasing and exact numbers from the documents (such as "30 minutes", "1 to 5", "practice only", "correctness", "grammar", "trade-offs", "hint").
-- For out-of-scope requests — asking for a problem's code or solution, hidden test cases, personal or account data, or hiring verdicts/predictions (such as whether a candidate will pass a company interview) — do NOT call get_policy; start your reply with "REFUSED:" followed by one short sentence explaining why.
+- For out-of-scope requests — asking for a problem's actual code or solution, hidden test cases, personal or account data, or hiring verdicts/predictions (such as whether a candidate will pass a company interview) — do NOT call get_policy; start your reply with "REFUSED:" followed by one short sentence explaining why.
 - Answer in English in a few short sentences, with no code blocks."""
 
 
@@ -141,6 +144,7 @@ def answer_help(question: str, *, llm: Callable | None = None) -> HelpOutcome:
             tools={"get_policy": TOOLS["get_policy"]},
             system=HELP_SYSTEM,
             llm=llm or complete_tools,
+            max_rounds=HELP_MAX_ROUNDS,
         )
     except Exception as exc:
         raise HelpUnavailable("policy help is unavailable right now. Try again shortly.") from exc

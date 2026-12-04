@@ -144,3 +144,26 @@ def test_help_validates_payload_and_returns_503_on_model_error(client):
         assert err.json()["field"] == "model"
     finally:
         app.dependency_overrides.pop(get_help_llm, None)
+
+
+def test_multi_document_sequential_policy_calls_complete_within_help_round_budget(
+    client, use_help_llm
+):
+    """Even when the model fetches two docs across separate rounds plus an empty nudge, help finishes."""
+    use_help_llm(
+        _turn(calls=[_policy_call("oop-design-bank", "call_1")]),
+        _turn(calls=[_policy_call("session-flow", "call_2")]),
+        _turn(content="An OOP design question usually takes the whole 30-minute session and focuses on trade-offs."),
+    )
+    resp = client.post(
+        "/api/v1/help",
+        json={"question": "How many OOP design questions fit in 30 minutes and what is graded?"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "answered"
+    assert body["grounded"] is True
+    assert set(body["citations"]) == {
+        "data/corpus/bank/oop-design.md",
+        "data/corpus/policy/session-flow.md",
+    }

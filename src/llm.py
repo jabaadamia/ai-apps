@@ -63,6 +63,7 @@ _MODEL_ENV_KEYS = {
     "judge": "JUDGE_MODEL",
 }
 _REASONING_PREFIXES = ("gpt-6", "gpt-5", "o1", "o3", "o4")
+_THINKING_CHAT_PREFIXES = ("kimi-k2",)
 _DATE_SUFFIX = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 
 USAGE_LOG = Path((os.environ.get("MOCKMATE_USAGE_LOG") or "").strip() or "logs/usage.jsonl")
@@ -172,7 +173,12 @@ class AzureFoundryProvider:
             elif (effort := _reasoning_effort()) is not None:
                 params["reasoning_effort"] = effort
             return params
-        return {"temperature": 0, "max_tokens": MAX_TOKENS}
+        params = {"temperature": 0, "max_tokens": MAX_TOKENS}
+        if model.lower().split("/")[-1].startswith(_THINKING_CHAT_PREFIXES):
+            # Kimi-K2 models default to thinking mode on Azure Foundry and can exhaust MAX_TOKENS
+            # before emitting JSON unless reasoning_effort is explicitly forwarded.
+            params["reasoning_effort"] = _reasoning_effort() or "none"
+        return params
 
 
 _PROVIDERS: dict[str, _Provider] = {

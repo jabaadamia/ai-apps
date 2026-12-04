@@ -17,6 +17,16 @@ from src.llm import complete, resolve_model
 
 THRESHOLD = 0.70
 
+JUDGE_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "score": {"type": "number"},
+        "reason": {"type": "string"},
+    },
+    "required": ["score", "reason"],
+    "additionalProperties": False,
+}
+
 RUBRIC = """You are grading an answer from MockMate, an AI mock software engineering interviewer.
 Question: {question}
 Sources the assistant was given:
@@ -42,14 +52,23 @@ def judge(
     """Grade one grounded answer against its exact sources. Returns (score, one-sentence reason)."""
     prompt = RUBRIC.format(question=question, sources=sources, answer=answer)
     chosen = model or judge_model_name()
-    call = llm or complete
-    reply = call([{"role": "user", "content": prompt}], model=chosen)
-    found = re.search(r"\{.*\}", reply.get("content") or "", re.S)
+    if llm is None:
+        reply = complete([{"role": "user", "content": prompt}], model=chosen, schema=JUDGE_SCHEMA)
+    else:
+        reply = llm([{"role": "user", "content": prompt}], model=chosen)
+
+    data = reply.get("data")
+    if not isinstance(data, dict):
+        found = re.search(r"\{.*\}", reply.get("content") or "", re.S)
+        try:
+            data = json.loads(found.group(0))
+        except (AttributeError, TypeError, ValueError):
+            return 0.0, "the judge's reply could not be read"  # no evidence is not a pass
+
     try:
-        data = json.loads(found.group(0))
         score = float(data["score"])
         if not (0.0 <= score <= 1.0):
             return 0.0, "the judge's score was out of range"
         return score, str(data["reason"])
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return 0.0, "the judge's reply could not be read"  # no evidence is not a pass
