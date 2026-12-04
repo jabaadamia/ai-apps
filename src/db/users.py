@@ -59,6 +59,12 @@ class PostgresUserStore:
         with self._pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute("DELETE FROM auth_sessions WHERE token_hash = %s", (token_hash,))
 
+    def delete_user(self, user_id: str) -> bool:
+        """Delete the account. Its auth_sessions rows go with it (ON DELETE CASCADE, schema.sql)."""
+        with self._pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
+            return (cur.rowcount or 0) > 0
+
     def expire(self) -> int:
         """Delete sign-in sessions past their lifetime. Reads already ignore them."""
         with self._pool.connection() as conn, conn.transaction(), conn.cursor() as cur:

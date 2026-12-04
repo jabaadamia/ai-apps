@@ -5,7 +5,7 @@ import { CreateAccountForm } from "@/components/auth/create-account-form";
 
 export const metadata: Metadata = { title: "Create account · MockMate" };
 
-/** 05 · Create account (Figma). Registers and signs in (AC11). */
+/** 05 · Create account (Figma). Registers the account; the person signs in next, on Sign in (AC11). */
 export default function CreateAccount() {
   return (
     <AuthShell

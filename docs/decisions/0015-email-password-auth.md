@@ -18,6 +18,6 @@
 
 **Consequences.**
 - Sign-in is optional: practice still works as a guest. No existing endpoint requires an account, and no session is tied to a user yet.
-- **Known limits:** no rate limiting on login (a brute-force attempt is slowed only by scrypt), no email verification, no password reset, and no account deletion. `docs/state-contract.md` records the last one as an open gap, because every stored row should have a delete path.
+- **Known limits:** no rate limiting on login (a brute-force attempt is slowed only by scrypt), no email verification, and no password reset. Account deletion, first listed here as an open gap, now exists: `DELETE /api/v1/auth/me`, confirmed with the password, removes the user and (by `ON DELETE CASCADE`) every sign-in session of it, so every stored row has a delete path (`docs/state-contract.md`).
 - The accounts tables are created by the same idempotent `schema.sql` at startup, when `DATABASE_URL` is set.
 - Tests: `tests/test_auth.py` covers register, login, logout, expiry, the cookie flags, what is stored, the error shapes, and the Postgres store through a fake pool. `web/src/components/auth/auth.test.tsx` covers the forms and the account menu, and a real-browser run covered register, sign-out and sign-in end to end.

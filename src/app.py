@@ -35,13 +35,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     previous = application.state.store
     previous_users = application.state.user_store
     store = create_store()
-    if isinstance(store, PostgresSessionStore):
-        application.state.store = store
-        # Accounts share the session store's pool (src/db/users.py, AC11).
-        users = PostgresUserStore(store.pool)
-        users.expire()
-        application.state.user_store = users
     try:
+        if isinstance(store, PostgresSessionStore):
+            application.state.store = store
+            # Accounts share the session store's pool (src/db/users.py, AC11).
+            users = PostgresUserStore(store.pool)
+            application.state.user_store = users
+            # Inside the try: if startup expiry fails, the finally still closes the pool.
+            users.expire()
         yield
     finally:
         if isinstance(store, PostgresSessionStore):

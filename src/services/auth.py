@@ -5,6 +5,8 @@
 - A sign-in session is a random token in an httpOnly cookie. The server keeps only the SHA-256 of
   that token, so a database leak does not hand out working sign-ins. Sessions last
   MOCKMATE_AUTH_SESSION_DAYS (default 7); signing out deletes the row.
+- Deleting the account needs the sign-in cookie and the password again; it removes the user and
+  every sign-in session of theirs (docs/state-contract.md, "An account").
 - Nothing else: no email sending, no password reset, no third-party sign-in.
 
 No new dependency: hashlib, hmac, secrets.
@@ -102,6 +104,10 @@ class InvalidCredentials(Exception):
     """The email or the password is wrong. Deliberately not saying which."""
 
 
+class NotSignedIn(Exception):
+    """No valid sign-in session came with the request."""
+
+
 class AuthInputError(ValueError):
     """Input that has the right shape but not an acceptable value. `field` names it."""
 
@@ -116,6 +122,7 @@ class UserStore(Protocol):
     def create_session(self, *, token_hash: str, user_id: str, expires_at: datetime) -> None: ...
     def user_for_session(self, token_hash: str, at: datetime) -> User | None: ...
     def delete_session(self, token_hash: str) -> None: ...
+    def delete_user(self, user_id: str) -> bool: ...
 
 
 class InMemoryUserStore:
@@ -135,24 +142,37 @@ class InMemoryUserStore:
             return user
 
     def find_by_email(self, email: str) -> tuple[User, str] | None:
-        return self._users.get(email)
+        with self._lock:
+            return self._users.get(email)
 
     def create_session(self, *, token_hash: str, user_id: str, expires_at: datetime) -> None:
         with self._lock:
             self._sessions[token_hash] = (user_id, expires_at)
 
     def user_for_session(self, token_hash: str, at: datetime) -> User | None:
-        found = self._sessions.get(token_hash)
-        if found is None or found[1] <= at:
-            return None
-        return next((u for u, _ in self._users.values() if u.id == found[0]), None)
+        with self._lock:
+            found = self._sessions.get(token_hash)
+            if found is None or found[1] <= at:
+                return None
+            return next((u for u, _ in self._users.values() if u.id == found[0]), None)
 
     def delete_session(self, token_hash: str) -> None:
         with self._lock:
             self._sessions.pop(token_hash, None)
 
+    def delete_user(self, user_id: str) -> bool:
+        """Remove the account and, like Postgres's ON DELETE CASCADE, every sign-in session of it."""
+        with self._lock:
+            email = next((e for e, (u, _) in self._users.items() if u.id == user_id), None)
+            if email is None:
+                return False
+            del self._users[email]
+            for token in [t for t, (uid, _) in self._sessions.items() if uid == user_id]:
+                del self._sessions[token]
+            return True
 
-# ---------------------------------------------------------------- the four operations
+
+# ---------------------------------------------------------------- the operations
 
 
 def normalize_email(email: str) -> str:
@@ -198,6 +218,22 @@ def current_user(store: UserStore, token: str | None) -> User | None:
 def logout(store: UserStore, token: str | None) -> None:
     if token:
         store.delete_session(token_hash(token))
+
+
+def delete_account(store: UserStore, token: str | None, password: str) -> None:
+    """Delete the signed-in person's account, after they confirm with their password.
+
+    Needs both: the session says who is asking, the password proves it is really them (a cookie
+    left on a shared computer is not enough). The account row goes, and its sign-in sessions with
+    it. Raises NotSignedIn without a valid session, InvalidCredentials for a wrong password.
+    """
+    user = current_user(store, token)
+    if user is None:
+        raise NotSignedIn()
+    found = store.find_by_email(user.email)
+    if found is None or not verify_password(password, found[1]):
+        raise InvalidCredentials()
+    store.delete_user(user.id)
 
 
 # One store per process for keyless dev and CI; app startup swaps in Postgres when DATABASE_URL is set.
