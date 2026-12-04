@@ -19,6 +19,7 @@ test:     make test
 
 ## Always
 - Run the test command before saying you are done, and paste the result
+- A change to a prompt, a model name or the pipeline goes through a pull request, and the golden set gate must be green
 
 ## Ask first
 - Adding a dependency
