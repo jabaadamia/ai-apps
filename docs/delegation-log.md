@@ -224,3 +224,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** pushed the fix in two atomic commits onto PR #60 (`slice-auth-rate-limit`) for teammate review and green CI proof; no merge
 - **AGENTS.md change:** none needed (zero new dependencies; rate-limit logs record only path and bucket kind, never IP or email)
 - **Cost:** one session; zero live model calls during implementation (6 live `gpt-6-luna` calls during the local Lab 10 red-team harness <$0.001); `make test` green (`501 passed, 3 skipped`)
+
+### Entry 22 · Milestone 2 Safety and Evaluation Audit (`docs/audit.md`)
+- **Task:** assemble the complete Milestone 2 Safety and Evaluation Audit in `docs/audit.md` from `Lab-9/templates/audit.md`, consolidating all seven rubric rows (`A1`–`A4` from PR `#53`, closed PR `#54`, `evals/results/2026-12-04-1339.json`, and PR `#56`; `B1` from our local 5-attack red-team run; `B2` from PR `#60`'s red→green rate-limit fix; `B3` verified against exact file and line numbers in `src/db/schema.sql`, `src/db/postgres.py`, `src/services/auth.py`, `src/api/v1/auth.py`, and `src/api/v1/sessions.py`)
+- **Delegated to:** Antigravity (Gemini-4 neon), with `AIPSD-F26/W9/Lab-9/{MILESTONE-2-RUBRIC.md, SAFETY-EVAL-AUDIT.md, templates/audit.md}`, `docs/gate-proof.md`, `docs/state-contract.md`, `evals/golden.yaml`, `evals/results/2026-12-04-1339.json`, and our local red-team transcript as context
+- **Plan check:** I reviewed every row against `MILESTONE-2-RUBRIC.md` (zero `<...>` placeholders, zero API keys or real user data, exact CI run links for A1 green/red and B2 red/green, human-first A2 verdicts, 3 real CI failures in A4, verbatim B1 payloads/responses with team roles `jabaadamia` / `PhkhakadzeJumber` / `mr-irrational`, and exact B3 deletion paths matching code)
+- **Came back wrong:** nothing broke; verified zero remaining template placeholders, zero leaked secrets, and exact line numbers across all referenced files on `main` (`b8620d5`)
+- **Caught by:** automated placeholder/secret grep on `docs/audit.md` and `make test` (`501 passed, 3 skipped`)
+- **Decision:** committed locally on `slice-milestone-2-audit` without pushing so I can review `docs/audit.md` and verify every link before pushing and opening the final PR
+- **AGENTS.md change:** none needed
+- **Cost:** one session; zero model calls; `make test` green (`501 passed, 3 skipped`)
