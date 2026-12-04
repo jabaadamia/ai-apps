@@ -194,3 +194,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** committed in atomic commits on `slice-grounded-help-eval-gate` to serve as the Lab 9 green-run PR; a separate closed throwaway PR will prove the red-run merge block next
 - **AGENTS.md change:** added one line under Always: *"A change to a prompt, a model name or the pipeline goes through a pull request, and the golden set gate must be green"* (38 lines total, under the 40-line cap)
 - **Cost:** one session; 1 live 10-question golden run on Azure `gpt-6-luna` (~$0.001) + 8 judge calls on `Kimi-K2.6`; `make test` green (`475 passed, 3 skipped`)
+
+### Entry 19 · Stabilize help & judge eval failures (A4) and add DELETE /api/v1/sessions/{id} (B3)
+- **Task:** fix the three real failures observed in our PR #53 CI runs (`g4` over-cautious refusal on `"how do i get unstuc on two-sum??"`, `g7` multi-doc reasoning round cap, and `g3` `Kimi-K2.6` `bad_format` unreadable JSON from hitting the 1024-token thinking cap), and expose `DELETE /api/v1/sessions/{session_id}` so interview sessions have a user-callable hard-delete path matching `docs/state-contract.md` (Milestone 2 Rows A4 & B3)
+- **Delegated to:** Antigravity (Gemini-4 neon), with `src/services/help.py`, `src/act.py`, `src/llm.py`, `evals/judge.py`, `src/services/interview.py`, `src/api/v1/sessions.py`, and `docs/state-contract.md` as context
+- **Plan check:** I chose to split Milestone 2 B3 cleanly with Jumber (he owns auth deletion in `users`/`auth_sessions` while I take session deletion + the A4 eval stability fixes on zero overlapping files)
+- **Came back wrong:** nothing broke during implementation; a 2-call live probe against `Kimi-K2.6` confirmed that forwarding `reasoning_effort="none"` plus strict `JUDGE_SCHEMA` cut `Kimi-K2.6` judge output from 718+ tokens (occasionally truncating at `MAX_TOKENS=1024`) down to 54–89 tokens (~1.0–1.4 s)
+- **Caught by:** `make test` (`478 passed, 3 skipped`, keyless), live `evals.run_golden` (`10/10 passed · pass rate 1.00 · threshold 0.7`), and a live Neon PostgreSQL `POST` → `GET 200` → `DELETE 204` → fresh-pool `GET 404` round-trip check
+- **Decision:** committed in three atomic commits on `slice-eval-stability-session-delete` for teammate review; serves as the concrete Fix PR linked in `docs/audit.md` Row A4
+- **AGENTS.md change:** none needed (no new dependencies, no existing response shape changed)
+- **Cost:** one session; 2 tiny `Kimi-K2.6` probes + 1 live 10-question golden run on Azure `gpt-6-luna` (~$0.001) + `Kimi-K2.6` (54–89 output tokens/call); `make test` green (`478 passed, 3 skipped`)

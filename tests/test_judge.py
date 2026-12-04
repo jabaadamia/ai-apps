@@ -11,6 +11,7 @@ import yaml
 
 from evals.judge import judge
 from evals.run_golden import passes, score
+from src.llm import AzureFoundryProvider
 
 ITEM = {
     "question": "How is my answer scored?",
@@ -96,6 +97,22 @@ def test_judge_parses_json_and_fails_closed_on_unreadable_reply():
         model="fake-judge",
     )
     assert bad_score == 0.0 and "could not be read" in bad_reason
+
+    # Structured `data` payload from complete(..., schema=JUDGE_SCHEMA) is read directly
+    structured_score, structured_reason = judge(
+        "How long is a session?",
+        "A session is capped at about 30 minutes.",
+        "A session lasts about 30 minutes.",
+        llm=lambda messages, model: {"content": "", "data": {"score": 1.0, "reason": "Matches source."}},
+        model="fake-judge",
+    )
+    assert structured_score == 1.0 and structured_reason == "Matches source."
+
+
+def test_azure_kimi_judge_disables_thinking_by_default():
+    params = AzureFoundryProvider().completion_params("Kimi-K2.6")
+    assert params["reasoning_effort"] == "none"
+    assert params["temperature"] == 0
 
 
 def test_golden_yaml_has_ten_items_in_course_mix_with_why_lines():

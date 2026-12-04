@@ -131,6 +131,7 @@ class Session:
 class SessionStore(Protocol):
     def save(self, session: Session) -> None: ...
     def get(self, session_id: str) -> Session | None: ...
+    def delete(self, session_id: str) -> dict[str, int]: ...
 
 
 class InMemorySessionStore:
@@ -142,6 +143,12 @@ class InMemorySessionStore:
 
     def get(self, session_id: str) -> Session | None:
         return self._sessions.get(session_id)
+
+    def delete(self, session_id: str) -> dict[str, int]:
+        session = self._sessions.pop(session_id, None)
+        if session is None:
+            return {"sessions": 0, "turns": 0}
+        return {"sessions": 1, "turns": len(session.turns)}
 
 
 def start_session(
@@ -200,6 +207,14 @@ def get_session(store: SessionStore, session_id: str) -> Session:
     if session is None:
         raise UnknownSessionError(session_id)
     return session
+
+
+def delete_session(store: SessionStore, session_id: str) -> dict[str, int]:
+    """Hard-delete a session and its turns, or raise UnknownSessionError if absent."""
+    deleted = store.delete(session_id)
+    if deleted["sessions"] == 0:
+        raise UnknownSessionError(session_id)
+    return deleted
 
 
 def to_out(session: Session) -> SessionOut:

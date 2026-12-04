@@ -181,3 +181,20 @@ def test_unknown_session_returns_404_on_detail_and_transcript(client):
         assert resp.status_code == 404
         assert resp.json()["field"] == "session_id"
         assert resp.json()["error"]
+
+
+def test_delete_session_hard_deletes_session_and_turns(client, use_llm):
+    sid = client.post("/api/v1/sessions", json={"question_ids": ["two-sum"]}).json()["session_id"]
+    use_llm(_turn(content="Walk me through your approach."))
+    assert client.post(f"/api/v1/sessions/{sid}/turn", json={"answer": "hash map"}).status_code == 200
+
+    deleted = client.delete(f"/api/v1/sessions/{sid}")
+    assert deleted.status_code == 204
+    assert deleted.content == b""
+
+    # Session and transcript are immediately gone, and a second delete returns 404
+    assert client.get(f"/api/v1/sessions/{sid}").status_code == 404
+    assert client.get(f"/api/v1/sessions/{sid}/transcript").status_code == 404
+    again = client.delete(f"/api/v1/sessions/{sid}")
+    assert again.status_code == 404
+    assert again.json()["field"] == "session_id"
