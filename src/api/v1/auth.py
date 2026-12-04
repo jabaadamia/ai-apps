@@ -1,21 +1,25 @@
-"""Register, sign in, sign out, and who am I (AC11, docs/decisions/0015-email-password-auth.md).
+"""Register, sign in, sign out, who am I, and delete my account (AC11,
+docs/decisions/0015-email-password-auth.md).
 
-The sign-in session travels in an httpOnly, SameSite=Lax cookie, so browser JavaScript never sees
-the token. Set MOCKMATE_COOKIE_SECURE=true in production so it is only sent over HTTPS.
+The sign-in session travels in an httpOnly cookie, so browser JavaScript never sees the token.
+SameSite is Lax by default; MOCKMATE_COOKIE_SAMESITE=none allows a cross-site web origin in
+production, and only together with MOCKMATE_COOKIE_SECURE=true, because browsers drop a
+SameSite=None cookie that is not Secure. Set MOCKMATE_COOKIE_SECURE=true in production so the
+cookie is only sent over HTTPS.
 """
 import logging
 import os
+from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.schemas.auth import LoginIn, RegisterIn, UserOut
+from src.schemas.auth import DeleteAccountIn, LoginIn, RegisterIn, UserOut
 from src.schemas.errors import error_response
 from src.services import auth
-from src.services.auth import AuthInputError, EmailTaken, InvalidCredentials, User, UserStore
+from src.services.auth import AuthInputError, EmailTaken, InvalidCredentials, NotSignedIn, User, UserStore
 
 
 log = logging.getLogger("mockmate.auth")
@@ -45,6 +49,7 @@ class _ReadableErrors(APIRoute):
 router = APIRouter(prefix="/auth", tags=["auth"], route_class=_ReadableErrors)
 
 COOKIE = "mockmate_session"
+SAMESITE_VALUES = ("lax", "strict", "none")
 
 
 def get_user_store(request: Request) -> UserStore:
@@ -55,16 +60,35 @@ def _secure() -> bool:
     return (os.environ.get("MOCKMATE_COOKIE_SECURE") or "").strip().lower() in {"1", "true", "yes"}
 
 
+def _samesite() -> Literal["lax", "strict", "none"]:
+    """MOCKMATE_COOKIE_SAMESITE, default "lax". "none" only with a Secure cookie; otherwise "lax"."""
+    value = (os.environ.get("MOCKMATE_COOKIE_SAMESITE") or "lax").strip().lower()
+    if value not in SAMESITE_VALUES:
+        log.warning("MOCKMATE_COOKIE_SAMESITE=%r is not lax, strict or none; using lax", value[:20])
+        return "lax"
+    if value == "none" and not _secure():
+        log.warning("MOCKMATE_COOKIE_SAMESITE=none needs MOCKMATE_COOKIE_SECURE=true; using lax")
+        return "lax"
+    return value  # type: ignore[return-value]
+
+
 def _set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         COOKIE,
         token,
         max_age=int(auth.session_lifetime().total_seconds()),
         httponly=True,
-        samesite="lax",
+        samesite=_samesite(),
         secure=_secure(),
         path="/",
     )
+
+
+def _cleared(status_code: int = 204) -> Response:
+    """An empty answer that also tells the browser to drop the session cookie."""
+    response = Response(status_code=status_code)
+    response.delete_cookie(COOKIE, path="/", httponly=True, samesite=_samesite(), secure=_secure())
+    return response
 
 
 def _out(user: User) -> UserOut:
@@ -99,9 +123,7 @@ def logout(
     session: str | None = Cookie(default=None, alias=COOKIE),
 ):
     auth.logout(store, session)
-    response = Response(status_code=204)
-    response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=_secure())
-    return response
+    return _cleared()
 
 
 @router.get("/me", response_model=UserOut)
@@ -111,5 +133,22 @@ def me(
 ):
     user = auth.current_user(store, session)
     if user is None:
-        return JSONResponse(status_code=401, content={"error": "Not signed in.", "field": "session"})
+        return error_response(401, "Not signed in.", field="session")
     return _out(user)
+
+
+@router.delete("/me", status_code=204)
+def delete_me(
+    payload: DeleteAccountIn,
+    store: UserStore = Depends(get_user_store),
+    session: str | None = Cookie(default=None, alias=COOKIE),
+):
+    """Delete the signed-in account, confirmed with the password (AGENTS.md: nothing is deleted
+    without a person confirming it). The user row goes, and every sign-in session of it."""
+    try:
+        auth.delete_account(store, session, payload.password)
+    except NotSignedIn:
+        return error_response(401, "Not signed in.", field="session")
+    except InvalidCredentials:
+        return error_response(401, "That password is incorrect. Your account was not deleted.", field="password")
+    return _cleared()

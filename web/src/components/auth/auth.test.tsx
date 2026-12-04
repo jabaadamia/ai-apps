@@ -218,6 +218,59 @@ describe("Account menu", () => {
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "POST", credentials: "include" });
   });
 
+  async function openDelete() {
+    fireEvent.click(await screen.findByRole("button", { name: "Account: Alice Example" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete account" }));
+    return screen.getByRole("dialog", { name: "Delete account" });
+  }
+
+  it("deletes the account only after the password and an explicit confirm click, then goes home signed out", async () => {
+    const fetchMock = answers([200, ALICE], [204, null]);
+    render(<AccountMenu />);
+    await openDelete();
+    expect(fetchMock).toHaveBeenCalledTimes(1); // opening the confirmation sends nothing
+
+    const confirm = screen.getByRole("button", { name: "Delete account" });
+    expect(confirm).toBeDisabled(); // no password yet
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("http://localhost:8000/api/v1/auth/me");
+    expect(init).toMatchObject({ method: "DELETE", credentials: "include" });
+    expect(JSON.parse(init.body)).toEqual({ password: "correct horse battery" });
+    expect(useRouter().push).toHaveBeenCalledWith("/");
+    expect(useRouter().refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the account and shows the server's message when the password is wrong", async () => {
+    answers([200, ALICE], [401, { error: "That password is incorrect. Your account was not deleted.", field: "password" }]);
+    render(<AccountMenu />);
+    await openDelete();
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "not my password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That password is incorrect. Your account was not deleted.");
+    expect(screen.getByRole("dialog", { name: "Delete account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeEnabled(); // the person can retry
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(useRouter().push).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the person cancels", async () => {
+    const fetchMock = answers([200, ALICE]);
+    render(<AccountMenu />);
+    await openDelete();
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account: Alice Example" })).toBeInTheDocument(); // still signed in
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("makes initials from the first two words", () => {
     expect(initials("Alice Example")).toBe("AE");
     expect(initials("  jumber   phkhakadze  extra ")).toBe("JP");

@@ -57,6 +57,9 @@ export const authApi = {
   login: (input: { email: string; password: string }) =>
     request<User>("/api/v1/auth/login", { method: "POST", body: JSON.stringify(input) }),
   logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
+  /** Delete the signed-in account. The password is the confirmation; a wrong one is a 401 and deletes nothing. */
+  deleteAccount: (password: string) =>
+    request<void>("/api/v1/auth/me", { method: "DELETE", body: JSON.stringify({ password }) }),
   /** The signed-in user, or null when signed out. */
   me: async (): Promise<User | null> => {
     try {

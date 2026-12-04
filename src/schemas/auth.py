@@ -18,6 +18,14 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=256)
 
 
+class DeleteAccountIn(BaseModel):
+    """Deleting an account asks for the password again: the confirmation AGENTS.md requires."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(max_length=256)
+
+
 class UserOut(BaseModel):
     """What the browser may know about the signed-in person. Never the password hash."""
 

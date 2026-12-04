@@ -263,3 +263,140 @@ def test_a_password_of_twelve_or_more_characters_is_accepted_and_signs_in(web, l
     password = "p" * length
     assert register(web, password=password).status_code == 201
     assert sign_in(web, password=password).status_code == 200
+
+
+# ---------------------------------------------------------------- deleting the account (Milestone 2 B3)
+
+
+def delete_account(web: TestClient, password: str = PASSWORD):
+    # DELETE with a JSON body: TestClient.delete takes no body, so use request().
+    return web.request("DELETE", "/api/v1/auth/me", json={"password": password})
+
+
+def test_deleting_the_account_removes_it_and_every_sign_in_session(web, store):
+    register(web)
+    sign_in(web)
+    other_browser = TestClient(app)
+    other_browser.post("/api/v1/auth/login", json={"email": ALICE["email"], "password": PASSWORD})
+    assert len(store._sessions) == 2
+
+    resp = delete_account(web)
+    assert resp.status_code == 204 and resp.content == b""
+    assert store._users == {} and store._sessions == {}             # the cascade: both sessions gone
+    assert other_browser.get("/api/v1/auth/me").status_code == 401  # signed out everywhere
+    assert sign_in(web).status_code == 401                           # the account no longer exists
+
+
+def test_deleting_the_account_clears_the_session_cookie(web):
+    register(web)
+    sign_in(web)
+    cookie = delete_account(web).headers["set-cookie"]
+    assert cookie.startswith(f'{COOKIE}=""') and "Max-Age=0" in cookie
+    assert "HttpOnly" in cookie and "Path=/" in cookie
+    assert web.get("/api/v1/auth/me").status_code == 401
+
+
+def test_a_wrong_password_deletes_nothing(web, store):
+    register(web)
+    sign_in(web)
+    resp = delete_account(web, password="not my password at all")
+    assert resp.status_code == 401
+    assert resp.json() == {"error": "That password is incorrect. Your account was not deleted.", "field": "password"}
+    assert "set-cookie" not in resp.headers
+    assert len(store._users) == 1 and len(store._sessions) == 1
+    assert web.get("/api/v1/auth/me").status_code == 200            # still signed in
+
+
+def test_deleting_without_signing_in_is_401(web, store):
+    register(web)
+    resp = delete_account(web)
+    assert resp.status_code == 401 and resp.json()["field"] == "session"
+    assert len(store._users) == 1
+
+
+def test_a_password_alone_cannot_delete_someone_else(web, store):
+    """The session says whose account it is; a password typed for another account does nothing."""
+    register(web)
+    register(web, name="Bob", email="bob@example.com", password="bob's long password")
+    sign_in(web)                                                     # signed in as Alice
+    resp = delete_account(web, password="bob's long password")
+    assert resp.status_code == 401
+    assert len(store._users) == 2
+
+
+def test_the_password_is_required_to_delete(web, store):
+    register(web)
+    sign_in(web)
+    resp = web.request("DELETE", "/api/v1/auth/me", json={})
+    assert resp.status_code == 422 and resp.json()["field"] == "password"
+    assert len(store._users) == 1
+
+
+def test_the_same_email_can_register_again_after_deletion(web):
+    register(web)
+    sign_in(web)
+    delete_account(web)
+    assert register(web).status_code == 201
+
+
+def test_postgres_store_deletes_the_user_and_lets_the_cascade_take_the_sessions():
+    pool = FakePool(responses=[{"rowcount": 1}])
+    assert PostgresUserStore(pool).delete_user("u1") is True
+    assert pool.cursor.executed[-1] == ("DELETE FROM users WHERE id = %s", ("u1",))
+    assert pool.transactions == 1
+
+
+def test_postgres_store_reports_when_there_was_no_such_user():
+    assert PostgresUserStore(FakePool(responses=[{"rowcount": 0}])).delete_user("nobody") is False
+
+
+def test_the_schema_cascades_sign_in_sessions_when_a_user_is_deleted():
+    """delete_user relies on this line of src/db/schema.sql; if it changed, sessions would outlive the account."""
+    from pathlib import Path
+
+    schema = (Path(__file__).resolve().parents[1] / "src" / "db" / "schema.sql").read_text(encoding="utf-8")
+    assert "user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE" in schema
+
+
+# ---------------------------------------------------------------- SameSite, configurable
+
+
+@pytest.mark.parametrize("env, secure, expected", [
+    ({}, False, "SameSite=lax"),
+    ({"MOCKMATE_COOKIE_SAMESITE": "strict"}, False, "SameSite=strict"),
+    ({"MOCKMATE_COOKIE_SAMESITE": "none", "MOCKMATE_COOKIE_SECURE": "true"}, True, "SameSite=none"),
+    ({"MOCKMATE_COOKIE_SAMESITE": "none"}, False, "SameSite=lax"),       # None without Secure: browsers drop it
+    ({"MOCKMATE_COOKIE_SAMESITE": "sideways"}, False, "SameSite=lax"),   # unknown value: the safe default
+])
+def test_the_cookie_samesite_comes_from_the_environment(web, monkeypatch, env, secure, expected):
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    register(web)
+    cookie = sign_in(web).headers["set-cookie"]
+    assert expected in cookie
+    assert ("Secure" in cookie) is secure
+
+
+# ---------------------------------------------------------------- startup
+
+
+def test_a_failed_startup_expiry_still_closes_the_database_pool(monkeypatch):
+    import src.app as app_module
+    from src.db.postgres import PostgresSessionStore
+
+    class Down(FakePool):
+        def __init__(self):
+            super().__init__()
+
+            def boom(sql, params=None):
+                raise RuntimeError("database went away during startup")
+
+            self.cursor.execute = boom
+
+    pool = Down()
+    monkeypatch.setattr(app_module, "create_store", lambda: PostgresSessionStore(pool))
+    with pytest.raises(RuntimeError, match="went away"):
+        with TestClient(app):
+            pass
+    assert pool.closed
+    assert not isinstance(app.state.user_store, PostgresUserStore)      # the previous store is back

@@ -41,6 +41,9 @@ def logs_in_a_temp_dir(tmp_path_factory):
         "DATABASE_URL",
         "MOCKMATE_SESSION_TTL_HOURS",
         "CORS_ORIGINS",
+        "MOCKMATE_AUTH_SESSION_DAYS",
+        "MOCKMATE_COOKIE_SECURE",
+        "MOCKMATE_COOKIE_SAMESITE",
     ):
         patch.delenv(var, raising=False)
     llm.reset_clients()
