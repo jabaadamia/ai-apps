@@ -10,3 +10,12 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: pytest -q tests
+      - name: golden set gate
+        if: github.event_name == 'pull_request'
+        run: python -m evals.run_golden
+        env:
+          LLM_PROVIDER: azure
+          MODEL_ID: gpt-6-luna
+          JUDGE_MODEL: Kimi-K2.6
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
