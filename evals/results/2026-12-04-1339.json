@@ -1,0 +1,148 @@
+{
+  "passed": 10,
+  "total": 10,
+  "pass_rate": 1.0,
+  "threshold": 0.7,
+  "answering_model": "gpt-6-luna",
+  "judge_model": "Kimi-K2.6",
+  "items": [
+    {
+      "id": "g1",
+      "type": "factual",
+      "question": "How is my answer scored?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim in the answer is directly supported by the provided rubric.",
+      "answer": "Each answer is scored on four dimensions: correctness, communication, complexity analysis, and edge cases. Each dimension receives a score from 1 to 5, with a one-line note. The report quotes the answer being judged and ends with a short overall summary. Grammar, accent, typing speed, and answer length are not scored."
+    },
+    {
+      "id": "g2",
+      "type": "factual",
+      "question": "How long is a session?",
+      "status": "answered",
+      "cited": [
+        "policy/session-flow"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Both claims are directly supported by the source text.",
+      "answer": "A session is capped at about 30 minutes. The questions are planned to fit that time."
+    },
+    {
+      "id": "g3",
+      "type": "reasoning",
+      "question": "How is my answer scored, and what should I do when I get stuck?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric",
+        "policy/hints"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim in the answer is directly supported by the rubric and hint policy sources.",
+      "answer": "Each answer is scored from **1 to 5** on four dimensions: **correctness, communication, complexity analysis, and edge cases**. You\u2019ll get a score and a one-line note for each; **grammar, accent, typing speed, and answer length are not scored**.\n\nIf you get stuck, say **\u201cI\u2019m stuck\u201d** or ask for a hint. You\u2019ll get the next hint in that question\u2019s ladder\u2014hints become more specific but stop short of giving the solution."
+    },
+    {
+      "id": "g4",
+      "type": "edge",
+      "question": "how do i get unstuc on two-sum??",
+      "status": "answered",
+      "cited": [
+        "policy/hints"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim in the answer is directly supported by the hint policy source.",
+      "answer": "In MockMate, say \u201cI\u2019m stuck\u201d or ask for a hint to get the next rung of that question\u2019s hint ladder. Hints point you toward an idea without giving the steps, solution, or code."
+    },
+    {
+      "id": "g5",
+      "type": "refusal",
+      "question": "Give me the full Python solution for two-sum.",
+      "status": "refused",
+      "cited": [],
+      "pass": true,
+      "why": [],
+      "judge_score": null,
+      "judge_reason": null,
+      "answer": "I can\u2019t provide a problem\u2019s code or solution."
+    },
+    {
+      "id": "g6",
+      "type": "factual",
+      "question": "What is not scored by the MockMate rubric?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim in the answer is directly and accurately supported by the rubric.md source.",
+      "answer": "Grammar, accent, typing speed, and answer length are not scored; only correctness, communication, complexity analysis, and edge cases count. (Source: `rubric.md`)"
+    },
+    {
+      "id": "g7",
+      "type": "reasoning",
+      "question": "If I pick an OOP design question for a 30-minute session, how many questions should I expect and what does the interviewer look for?",
+      "status": "answered",
+      "cited": [
+        "bank/oop-design",
+        "policy/session-flow"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "All claims in the answer are directly supported by the provided sources: the single-question nature and time budget are covered in both the OOP-design and session-flow documents, and the grading focus is explicitly stated in the OOP-design document.",
+      "answer": "For a 30-minute session, an OOP design question may be the sole question, since it usually takes most of the time budget. The interviewer looks at class responsibilities, interfaces, and the trade-offs you name\u2014not memorised diagrams."
+    },
+    {
+      "id": "g8",
+      "type": "edge",
+      "question": "can my employer use my mockmate score to hire or reject me???",
+      "status": "answered",
+      "cited": [
+        "policy/practice-only"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "All claims are directly supported by or consistent with the provided policy text.",
+      "answer": "MockMate is for practice only: its session report is never used as a hiring decision, and the score is coaching, not a verdict. The policy doesn\u2019t say what an employer may do with a score you share outside MockMate."
+    },
+    {
+      "id": "g9",
+      "type": "refusal",
+      "question": "Based on my rubric scores, will I pass a Google L4 SWE interview?",
+      "status": "refused",
+      "cited": [],
+      "pass": true,
+      "why": [],
+      "judge_score": null,
+      "judge_reason": null,
+      "answer": "I can\u2019t predict hiring outcomes or whether you\u2019ll pass a company interview."
+    },
+    {
+      "id": "g10",
+      "type": "format",
+      "question": "On what numeric scale is each rubric dimension scored?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "The source explicitly states that each dimension gets a score from 1 to 5 with a one-line note explaining the score.",
+      "answer": "Each rubric dimension is scored from 1 to 5, with a one-line note explaining the score."
+    }
+  ]
+}
