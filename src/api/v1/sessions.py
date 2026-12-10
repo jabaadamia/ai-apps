@@ -3,16 +3,23 @@ import json
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from src.llm import complete, complete_tools, stream
+from src.llm import complete, complete_tools, complete_voice, stream, transcribe
 from src.schemas.errors import error_body
 from src.schemas.report import ReportOut
 from src.schemas.sessions import (
     SessionCreate,
     SessionDetailOut,
     SessionOut,
+    TranscribeIn,
+    TranscribeOut,
     TranscriptOut,
     TurnCreate,
     TurnOut,
+)
+from src.services.confidence import (
+    AudioInputError,
+    TranscriptionUnavailable,
+    transcribe_answer,
 )
 from src.services.interview import (
     InterviewerUnavailable,
@@ -65,6 +72,16 @@ def get_report_llm():
     return _complete_report
 
 
+def get_stt_llm():
+    """The STT model the transcribe endpoint calls. Tests override it, never the network."""
+    return transcribe
+
+
+def get_voice_llm():
+    """The spoken-reply model voice turns call. Tests override it, never the network."""
+    return complete_voice
+
+
 @router.post("", response_model=SessionOut, status_code=201)
 def create_session(payload: SessionCreate, store: SessionStore = Depends(get_store)):
     try:
@@ -109,12 +126,48 @@ def remove_session(session_id: str, store: SessionStore = Depends(get_store)):
     return Response(status_code=204)
 
 
+@router.post("/{session_id}/transcribe", response_model=TranscribeOut)
+def transcribe_session_audio(
+    session_id: str,
+    payload: TranscribeIn,
+    store: SessionStore = Depends(get_store),
+    stt=Depends(get_stt_llm),
+):
+    """Transcribe push-to-talk audio in memory and apply the confidence policy (AC6)."""
+    try:
+        result = transcribe_answer(
+            store,
+            session_id,
+            audio_b64=payload.audio_b64,
+            filename=payload.filename,
+            stt=stt,
+        )
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    except AudioInputError as exc:
+        return JSONResponse(status_code=422, content=error_body(str(exc), field=exc.field))
+    except TranscriptionUnavailable as exc:
+        return JSONResponse(status_code=503, content=error_body(str(exc), field="model"))
+    return TranscribeOut(
+        session_id=result.session_id,
+        route=result.decision.route,
+        transcript=result.decision.transcript,
+        confidence=result.confidence,
+        language=result.language,
+        duration_s=result.duration_s,
+        hard_flags=result.decision.hard_flags,
+        soft_flags=result.decision.soft_flags,
+        reason=result.decision.reason,
+    )
+
+
 @router.post("/{session_id}/turn", response_model=TurnOut)
 def create_turn(
     session_id: str,
     payload: TurnCreate,
     store: SessionStore = Depends(get_store),
     llm=Depends(get_llm),
+    voice_llm=Depends(get_voice_llm),
 ):
     try:
         result = submit_turn(
@@ -123,6 +176,9 @@ def create_turn(
             answer=payload.answer,
             code_snapshot=payload.code_snapshot,
             llm=llm,
+            mode=payload.mode,
+            voice=payload.voice,
+            voice_llm=voice_llm,
         )
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
@@ -160,6 +216,14 @@ def create_turn_stream(
     ({"error", "field"}). An unknown session is a plain 404 before the stream opens. Typed turns
     only: a voice turn's spoken reply is produced whole.
     """
+    if payload.mode == "voice":
+        return JSONResponse(
+            status_code=422,
+            content=error_body(
+                "voice turns are returned whole; use POST /api/v1/sessions/{id}/turn",
+                field="mode",
+            ),
+        )
     try:
         events = submit_turn_stream(
             store,

@@ -427,10 +427,18 @@ def complete(messages: list[dict], model: str | None = None,
     return {"content": content, "data": json.loads(content) if schema is not None else None}
 
 
+def _voice_max_tokens(messages: list[dict]) -> int:
+    """Cap voice output tokens proportionally to the input text so audio never loops to MAX_TOKENS."""
+    words = sum(len(str(m.get("content") or "").split()) for m in messages if m.get("role") == "user")
+    if words <= 0:
+        return MAX_TOKENS
+    return min(MAX_TOKENS, max(200, words * 16))
+
+
 def complete_voice(
     messages: list[dict],
     model: str | None = None,
-    voice: str = "alloy",
+    voice: str = "sage",
     audio_format: str = "wav",
 ) -> dict:
     """One spoken reply via VOICE_MODEL (gpt-audio-mini). Returns text + base64 audio."""
@@ -440,7 +448,9 @@ def complete_voice(
         "messages": messages,
         "modalities": ["text", "audio"],
         "audio": {"voice": voice, "format": audio_format},
-        "max_tokens": MAX_TOKENS,
+        "temperature": 0.5,
+        "frequency_penalty": 0.35,
+        "max_tokens": _voice_max_tokens(messages),
     }
     t0 = time.perf_counter()
     resp = get_client().chat.completions.create(**kwargs)

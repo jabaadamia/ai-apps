@@ -44,11 +44,45 @@ class SessionOut(BaseModel):
     questions: list[QuestionOut]
 
 
+TurnMode = Literal["typed", "voice"]
+VoiceName = Literal["alloy", "echo", "shimmer", "ash", "ballad", "coral", "sage", "verse"]
+
+
+class AudioOut(BaseModel):
+    """Spoken interviewer reply returned ONLY for voice turns (AC8)."""
+
+    data_b64: str
+    format: str = "wav"
+
+
+class TranscribeIn(BaseModel):
+    """Push-to-talk audio payload encoded as base64; decoded strictly in memory."""
+
+    audio_b64: str = Field(min_length=1)
+    filename: str = Field(default="answer.webm", min_length=1, max_length=128)
+
+
+class TranscribeOut(BaseModel):
+    """Confidence-routed transcript result (AC6). Never mutates or scores the session."""
+
+    session_id: str
+    route: Literal["accepted", "confirm", "review", "rejected"]
+    transcript: str | None = None
+    confidence: float | None = None
+    language: str | None = None
+    duration_s: float | None = None
+    hard_flags: list[str] = []
+    soft_flags: list[str] = []
+    reason: str | None = None
+
+
 class TurnCreate(BaseModel):
     """One candidate turn. Silence is a turn: an empty answer never advances the question."""
 
     answer: str = Field(default="", max_length=8000)
     code_snapshot: str | None = Field(default=None, max_length=20000)
+    mode: TurnMode = "typed"
+    voice: VoiceName = "sage"
 
 
 class NextStep(BaseModel):
@@ -65,7 +99,9 @@ class TurnOut(BaseModel):
     status: str
     current_index: int
     turn_index: int
+    mode: TurnMode = "typed"
     step: NextStep
+    audio: AudioOut | None = None
 
 
 class HintOut(BaseModel):
