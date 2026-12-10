@@ -105,6 +105,10 @@ if __name__ == "__main__":
     try:
         main()
     finally:
-        # Leave now: no atexit handler or leftover thread from the candidate's code runs after the
-        # verdict is written.
+        # Flush any candidate print() output (captured only by run_example; DEVNULL on hidden tests)
+        # before os._exit(0), which otherwise bypasses Python's stdio buffers.
+        try:
+            sys.stdout.flush()
+        except Exception:
+            pass
         os._exit(0)

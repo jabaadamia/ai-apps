@@ -112,3 +112,23 @@ def test_the_gate_drops_the_unfinished_rest_the_same_way():
             out += gate.feed(text[i:i + 3])
         out += gate.close(fallback=False, unfinished=True)
         assert " ".join(out) == safe_reply(trim_unfinished(text))
+
+
+def test_safe_reply_and_sentence_gate_deduplicate_repeated_sentences():
+    doubled = (
+        "How would you search for that second element, and what complexity would it have? "
+        "Then implement it in the editor. "
+        "How would you search for the matching second element, and what complexity would that have? "
+        "Then implement it in the editor."
+    )
+    cleaned = safe_reply(doubled)
+    assert cleaned == (
+        "How would you search for that second element, and what complexity would it have? "
+        "Then implement it in the editor."
+    )
+    gate = SentenceGate()
+    streamed = []
+    for ch in doubled:
+        streamed.extend(gate.feed(ch))
+    streamed.extend(gate.close())
+    assert " ".join(streamed) == cleaned

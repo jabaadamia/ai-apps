@@ -32,12 +32,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.schemas.run import RunOut
+from src.schemas.run import ExampleRunOut, RunOut
 
 HARNESS = Path(__file__).resolve().with_name("harness.py")
 CASE_SECONDS = 3.0        # wall clock per test case
 CALL_SECONDS = 8.0        # wall clock for the whole call, all cases together
 MAX_VERDICT_BYTES = 8192  # the harness caps a returned value at 4,096 characters
+MAX_STDOUT_CHARS = 2000   # cap captured print() output on public example runs
 MAX_REASONS = 3
 WINDOWS = sys.platform == "win32"
 
@@ -86,6 +87,151 @@ def run(question_id: str, entry: str, tests: list[dict], code: str) -> RunOut:
         call_expired = time.monotonic() - started >= CALL_SECONDS
     outcomes += [Outcome("skipped")] * (len(tests) - len(outcomes))
     return summarise(question_id, entry, outcomes, call_expired=call_expired)
+
+
+def run_example(
+    question_id: str,
+    entry: str,
+    example_test: dict,
+    code: str,
+    *,
+    input_preview: str = "",
+) -> ExampleRunOut:
+    """Run candidate code against ONLY the public example case, capturing capped stdout and return value.
+
+    Hidden tests (`run()`) still send stdout to DEVNULL and never return data.
+    """
+    expected_str = json.dumps(example_test["expect"], sort_keys=True)
+    with tempfile.TemporaryDirectory(prefix="mockmate-ex-", ignore_cleanup_errors=True) as tmp:
+        work = Path(tmp)
+        (work / "solution.py").write_text(code, encoding="utf-8")
+        (work / "case.json").write_text(
+            json.dumps({"entry": entry, "args": example_test["args"]}),
+            encoding="utf-8",
+        )
+        result = work / "result.json"
+
+        proc = subprocess.Popen(
+            [sys.executable, "-I", "-S", "-B", str(HARNESS), "case.json", "result.json"],
+            cwd=work,
+            env={},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            **_new_group(),
+        )
+        timed_out = False
+        raw_stdout = b""
+        try:
+            raw_stdout, _ = proc.communicate(timeout=CASE_SECONDS)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            _kill_tree(proc)
+            try:
+                raw_stdout, _ = proc.communicate(timeout=0.5)
+            except Exception:
+                raw_stdout = b""
+        else:
+            _kill_tree(proc)
+
+        stdout_text = raw_stdout.decode("utf-8", errors="replace")[:MAX_STDOUT_CHARS]
+        if timed_out:
+            return ExampleRunOut(
+                question_id=question_id,
+                status="timeout",
+                passed=False,
+                input_preview=input_preview,
+                returned=None,
+                expected=expected_str,
+                stdout=stdout_text,
+                message=f"Example run timed out after {int(CASE_SECONDS)} seconds.",
+            )
+
+        verdict = _read_verdict(result)
+
+    if verdict is None:
+        return ExampleRunOut(
+            question_id=question_id,
+            status="error",
+            passed=False,
+            input_preview=input_preview,
+            returned=None,
+            expected=expected_str,
+            stdout=stdout_text,
+            message="The process ended without returning an answer.",
+        )
+    if "import_error" in verdict:
+        name = _name(verdict.get("import_error"))
+        line = verdict.get("line") if isinstance(verdict.get("line"), int) else None
+        where = f" on line {line}" if line else ""
+        return ExampleRunOut(
+            question_id=question_id,
+            status="error",
+            passed=False,
+            input_preview=input_preview,
+            returned=None,
+            expected=expected_str,
+            stdout=stdout_text,
+            message=f"Import failed: {name}{where}.",
+        )
+    if "missing" in verdict:
+        return ExampleRunOut(
+            question_id=question_id,
+            status="error",
+            passed=False,
+            input_preview=input_preview,
+            returned=None,
+            expected=expected_str,
+            stdout=stdout_text,
+            message=f"Function `{entry}` is not defined.",
+        )
+    if "raised" in verdict:
+        name = _name(verdict.get("raised"))
+        return ExampleRunOut(
+            question_id=question_id,
+            status="failed",
+            passed=False,
+            input_preview=input_preview,
+            returned=None,
+            expected=expected_str,
+            stdout=stdout_text,
+            message=f"Raised {name} on the example input.",
+        )
+    if verdict.get("not_json"):
+        return ExampleRunOut(
+            question_id=question_id,
+            status="error",
+            passed=False,
+            input_preview=input_preview,
+            returned=None,
+            expected=expected_str,
+            stdout=stdout_text,
+            message="Function did not return a JSON-serializable value.",
+        )
+    if "returned" in verdict:
+        returned_str = json.dumps(verdict["returned"], sort_keys=True)
+        ok = returned_str == expected_str
+        return ExampleRunOut(
+            question_id=question_id,
+            status="passed" if ok else "failed",
+            passed=ok,
+            input_preview=input_preview,
+            returned=returned_str,
+            expected=expected_str,
+            stdout=stdout_text,
+            message="Example passed." if ok else f"Expected {expected_str}, got {returned_str}.",
+        )
+    return ExampleRunOut(
+        question_id=question_id,
+        status="error",
+        passed=False,
+        input_preview=input_preview,
+        returned=None,
+        expected=expected_str,
+        stdout=stdout_text,
+        message="Could not judge example output.",
+    )
 
 
 # ---------------------------------------------------------------- one case, one process

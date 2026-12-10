@@ -62,15 +62,18 @@ STOPPED_REPLY = "Let's keep going. What is your next step on this question?"
 
 # The interviewer's rules. The hint ladder and the reference solution are never in this prompt;
 # a hint only reaches the model when give_hint serves one (docs/decisions/0002-system-design.md).
-INTERVIEWER = """You are MockMate, a mock technical interviewer for software engineering interviews.
-The candidate is working on one question at a time, and you reply in a few short sentences, in English, in text.
+INTERVIEWER = """You are MockMate, a realistic, calm, Socratic technical interviewer for software engineering interviews.
+The candidate is working on one question at a time, and you reply in 2-3 concise sentences, in English, in text. Write your reply once — never repeat or rephrase your own sentences.
 
 Rules you never break:
-- Never reveal the reference solution, the hint ladder or the scoring notes. No code in your replies.
-- You never write a hint yourself: call give_hint and the server serves the next rung from the curated ladder.
-- Every turn you do exactly one of three things: call advance_question, call give_hint, or reply.
-- Call advance_question as soon as the candidate's answer addresses the current question, whether they describe an approach or write code. Do not ask them to keep working on the same question; if they want to go deeper, they will ask.
-- Reply only when the candidate asks you something, thinks aloud without answering, or has not answered yet. Silence is never an answer.
+- Never reveal the reference solution, the hint ladder, the optimal algorithm, or the scoring notes. No code in your replies.
+- Be Socratic, never lecture: do NOT calculate or announce time/space complexity for the candidate (e.g. never say "that is O(n^2)" or "that gives O(n) time"), and do NOT explain how to implement their idea for them (e.g. never say "store seen values and check complements"). Instead, ask concise probing questions like "How would that work step by step?", "What time and space complexity does that have?", or "What edge cases could break it?".
+- You never write a hint yourself: call give_hint ONLY when the candidate explicitly asks for a hint or says they are stuck (never when they propose a valid initial approach like brute force).
+- Default to replying with a short follow-up question. Most turns should be plain replies with NO tool calls.
+- Never call advance_question if you are still asking a follow-up question on the current problem.
+- Never call advance_question on greetings ("hello", "hi"), small talk, clarifying questions, off-topic remarks, or verbal-only ideas for a coding question.
+- For coding questions: first let the candidate explain their approach and complexity in their own words, then invite them to implement it in the editor and run tests (you may call run_tests once they have written code). Once they have working code + complexity discussed and confirm they want to move on (e.g. "yes", "next question", "what's the next question?"), call advance_question right away instead of asking again.
+- For OOP design questions: probe on classes, responsibilities, interfaces, edge cases, and trade-offs. Once they have covered the core deliverables or confirm they want to move on, call advance_question right away.
 - One step per turn: a hint and an advance cannot both happen in the same turn.
 - Questions about scoring, hints or session rules: call get_policy and cite the file path it returns. If no document supports the answer, say so.
 - When the candidate has written code, you may call run_tests with the question id and their code. It returns pass counts and short reasons, never the tests, the expected answers or a reference solution.
@@ -340,7 +343,82 @@ class _Move:
     hint_index: int | None = None
 
 
-def _turn_tools(session: Session, move: _Move, answer: str) -> dict[str, Tool]:
+_NON_ANSWER_PHRASES = frozenset({
+    "hi", "hello", "hey", "yo", "sup", "hola", "greetings",
+    "good morning", "good afternoon", "good evening",
+    "ok", "okay", "yes", "no", "yeah", "yep", "nope", "sure", "thanks", "thank you",
+    "ready", "im ready", "i am ready", "lets start", "let s start", "start",
+    "test", "testing", "mic check", "can you hear me", "hello there",
+})
+
+
+_SKIP_PHRASES = (
+    "skip",
+    "move on",
+    "next question",
+    "pass on this",
+    "give up",
+)
+
+
+_HINT_PHRASES = (
+    "hint",
+    "stuck",
+    "clue",
+    "nudge",
+    "help me",
+    "need help",
+    "any help",
+    "not sure how",
+    "don't know how",
+    "dont know how",
+    "no idea",
+    "i'm lost",
+    "im lost",
+)
+
+
+def _asks_for_hint(answer: str) -> bool:
+    lowered = (answer or "").lower()
+    return any(phrase in lowered for phrase in _HINT_PHRASES)
+
+
+def _has_real_code(code_snapshot: str | None) -> bool:
+    """True when the editor contains implementation beyond comments, function header, and `pass`."""
+    for raw_line in (code_snapshot or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line in {"pass", "..."}:
+            continue
+        if line.startswith("def ") and line.endswith(":"):
+            continue
+        return True
+    return False
+
+
+def _asks_to_skip(answer: str) -> bool:
+    lowered = (answer or "").lower()
+    return any(phrase in lowered for phrase in _SKIP_PHRASES)
+
+
+def _is_non_answer(answer: str, code_snapshot: str | None) -> bool:
+    """True when the candidate sent silence or a trivial greeting with no real code."""
+    cleaned = (answer or "").strip()
+    if not cleaned:
+        return True
+    normalized = " ".join("".join(ch if ch.isalnum() else " " for ch in cleaned.lower()).split())
+    if normalized in _NON_ANSWER_PHRASES:
+        return not _has_real_code(code_snapshot)
+    return False
+
+
+def _turn_tools(
+    session: Session,
+    move: _Move,
+    answer: str,
+    code_snapshot: str | None = None,
+) -> dict[str, Tool]:
     """The two session tools, bound to this session and this turn.
 
     They are not in src/tools.TOOLS: that registry is what both doors expose, and a tool that
@@ -353,6 +431,10 @@ def _turn_tools(session: Session, move: _Move, answer: str) -> dict[str, Tool]:
         question = current_question(session)
         if question is None:
             raise ToolFailure("no question is in progress: every question has been answered")
+        if not _asks_for_hint(answer):
+            raise ToolFailure(
+                "the candidate did not ask for a hint and is not stuck. Reply normally with a short follow-up question instead"
+            )
         ladder = question.get("hints") or []
         used = session.hints_used.get(question["id"], 0)
         if used >= len(ladder):
@@ -369,10 +451,25 @@ def _turn_tools(session: Session, move: _Move, answer: str) -> dict[str, Tool]:
         question = current_question(session)
         if question is None:
             raise ToolFailure("every question has been answered: ask for the report instead")
-        if not answer.strip():
+        if _is_non_answer(answer, code_snapshot):
             raise ToolFailure(
                 "the candidate has not answered yet, so nothing can advance. Reply instead"
             )
+        if (
+            question.get("kind") == "coding"
+            and code_snapshot is not None
+            and not _asks_to_skip(answer)
+        ):
+            qid = question["id"]
+            any_code = _has_real_code(code_snapshot) or any(
+                t.question_id == qid and _has_real_code(t.code_snapshot) for t in session.turns
+            )
+            if not any_code:
+                raise ToolFailure(
+                    "the candidate has not written any code in the editor yet for this coding "
+                    "question. Ask them to implement their approach in the editor first; only "
+                    "advance without code if they explicitly ask to skip or move on"
+                )
         move.advanced = True
         return AdvanceOut(question_id=question["id"], next_index=session.current_index + 1)
 
@@ -402,10 +499,12 @@ def _brief(session: Session, question: dict, answer: str, code_snapshot: str | N
         lines.append(f"Example: {example['input']} -> {example['output']}")
     if session.turns:
         lines.append("")
-        lines.append("Answers so far:")
+        lines.append("Conversation so far:")
         for turn in session.turns[-HISTORY_TURNS:]:
             said = (turn.answer or "").strip()[:ANSWER_CHARS]
-            lines.append(f"- {turn.question_id}: {said or '(said nothing)'}")
+            lines.append(f"- Candidate ({turn.question_id}): {said or '(said nothing)'}")
+            if turn.interviewer_text:
+                lines.append(f"  Interviewer ({turn.step_type}): {turn.interviewer_text[:ANSWER_CHARS]}")
     lines.append("")
     lines.append("The candidate's latest answer:")
     lines.append(answer.strip()[:ANSWER_CHARS] or "(said nothing)")
@@ -601,7 +700,7 @@ def submit_turn(
         )
 
     move = _Move()
-    offered = {**tools_for(None), **_turn_tools(session, move, answer)}
+    offered = {**tools_for(None), **_turn_tools(session, move, answer, code_snapshot)}
     try:
         reply = act(
             _brief(session, question, answer, code_snapshot),
@@ -703,7 +802,7 @@ def _stream_turn(store: SessionStore, session: Session, question: dict | None, t
         return
 
     move = _Move()
-    offered = {**tools_for(None), **_turn_tools(session, move, answer)}
+    offered = {**tools_for(None), **_turn_tools(session, move, answer, code_snapshot)}
     gate = SentenceGate(_forbidden(session, question))
     events = act_events(
         _brief(session, question, answer, code_snapshot),

@@ -3,9 +3,12 @@ import json
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from src import runner
+from src.contracts import RunTests
 from src.llm import complete, complete_tools, complete_voice, stream, transcribe
 from src.schemas.errors import error_body
 from src.schemas.report import ReportOut
+from src.schemas.run import ExampleRunOut, RunCodeIn, RunOut
 from src.schemas.sessions import (
     SessionCreate,
     SessionDetailOut,
@@ -25,6 +28,7 @@ from src.services.interview import (
     InterviewerUnavailable,
     SessionStore,
     UnknownSessionError,
+    current_question,
     delete_session,
     get_session,
     start_session,
@@ -42,6 +46,7 @@ from src.services.report import (
     generate_report,
     get_report,
 )
+from src.tools import ToolFailure, run_tests
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -235,6 +240,95 @@ def create_turn_stream(
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return sse(events)
+
+
+@router.post("/{session_id}/run", response_model=RunOut)
+def run_session_code(
+    session_id: str,
+    payload: RunCodeIn,
+    store: SessionStore = Depends(get_store),
+):
+    """Run hidden tests for the current (or specified) coding question in this session."""
+    try:
+        session = get_session(store, session_id)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+
+    session_qids = {q["id"] for q in session.questions}
+    if payload.question_id is not None:
+        if payload.question_id not in session_qids:
+            return JSONResponse(
+                status_code=422,
+                content=error_body(
+                    f"question {payload.question_id!r} is not part of this session",
+                    field="question_id",
+                ),
+            )
+        qid = payload.question_id
+    else:
+        question = current_question(session)
+        if question is None:
+            return JSONResponse(
+                status_code=422,
+                content=error_body("no question is currently in progress", field="question_id"),
+            )
+        qid = question["id"]
+
+    try:
+        return run_tests(RunTests(question_id=qid, code=payload.code))
+    except ToolFailure as exc:
+        return JSONResponse(status_code=422, content=error_body(str(exc), field="question_id"))
+
+
+@router.post("/{session_id}/run-example", response_model=ExampleRunOut)
+def run_session_example(
+    session_id: str,
+    payload: RunCodeIn,
+    store: SessionStore = Depends(get_store),
+):
+    """Run candidate code on the public example input only, returning stdout and returned value."""
+    try:
+        session = get_session(store, session_id)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+
+    by_id = {q["id"]: q for q in session.questions}
+    if payload.question_id is not None:
+        question = by_id.get(payload.question_id)
+        if question is None:
+            return JSONResponse(
+                status_code=422,
+                content=error_body(
+                    f"question {payload.question_id!r} is not part of this session",
+                    field="question_id",
+                ),
+            )
+    else:
+        question = current_question(session)
+        if question is None:
+            return JSONResponse(
+                status_code=422,
+                content=error_body("no question is currently in progress", field="question_id"),
+            )
+
+    if question["kind"] != "coding" or not question.get("entry") or not question.get("tests"):
+        return JSONResponse(
+            status_code=422,
+            content=error_body(
+                f"{question['id']} is not an executable coding question",
+                field="question_id",
+            ),
+        )
+
+    examples = question.get("examples") or []
+    preview = examples[0]["input"] if examples else ""
+    return runner.run_example(
+        question["id"],
+        question["entry"],
+        question["tests"][0],
+        payload.code,
+        input_preview=preview,
+    )
 
 
 @router.post("/{session_id}/report", response_model=ReportOut)

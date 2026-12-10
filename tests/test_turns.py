@@ -113,6 +113,73 @@ def test_silence_never_advances_even_when_the_model_asks(client, use_llm, make_s
         assert "has not answered" in last_tool_payload(fake)["error"]
 
 
+def test_greeting_never_advances_even_when_the_model_asks(client, use_llm, make_session):
+    session = make_session(QUESTION_IDS)
+    for greeting in ("hello", "Hi!", "I am ready"):
+        fake = use_llm(fake_llm(turn(calls=[tool_call("advance_question")]),
+                                turn(content="Hi! Walk me through how you'd approach Two Sum.")))
+        body = answer(client, session["session_id"], greeting)
+        assert body["step"]["type"] == "reply"
+        assert body["current_index"] == 0
+        assert "has not answered" in last_tool_payload(fake)["error"]
+
+
+def test_coding_question_with_empty_editor_cannot_advance_without_skip(client, use_llm, make_session):
+    session = make_session(["two-sum", "valid-parentheses"])
+    starter_comments = "def two_sum(nums, target):\n    # Write your solution here\n    pass\n"
+
+    # Verbal approach only with comment-only editor -> refused in code
+    fake = use_llm(fake_llm(
+        turn(calls=[tool_call("advance_question")]),
+        turn(content="Good hash map idea! Go ahead and implement two_sum in the editor."),
+    ))
+    body = answer(
+        client,
+        session["session_id"],
+        "We could use a hash map to look up complements in O(1).",
+        code_snapshot=starter_comments,
+    )
+    assert body["step"]["type"] == "reply"
+    assert body["current_index"] == 0
+    assert "not written any code" in last_tool_payload(fake)["error"]
+
+    # Once real code is written in the editor, advance_question succeeds
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Great, next question.")))
+    body2 = answer(
+        client,
+        session["session_id"],
+        "Here is my implementation.",
+        code_snapshot="def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i\n",
+    )
+    assert body2["step"]["type"] == "question"
+    assert body2["current_index"] == 1
+
+
+def test_turn_prompt_includes_prior_interviewer_reply_so_followups_keep_context(
+    client, use_llm, make_session
+):
+    session = make_session(["two-sum", "valid-parentheses"])
+    use_llm(fake_llm(turn(content="All 6 tests pass. Would you like to move on to the next question?")))
+    answer(
+        client,
+        session["session_id"],
+        "Complexity is O(n) time and space.",
+        code_snapshot="def two_sum(nums, target):\n    return [0, 1]\n",
+    )
+
+    fake2 = use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Moving on.")))
+    body = answer(
+        client,
+        session["session_id"],
+        "yes",
+        code_snapshot="def two_sum(nums, target):\n    return [0, 1]\n",
+    )
+    assert body["step"]["type"] == "question"
+    assert body["current_index"] == 1
+    user_prompt = fake2.seen[0]["messages"][-1]["content"]
+    assert "Would you like to move on to the next question?" in user_prompt
+
+
 def test_the_last_answer_completes_the_session(client, use_llm, make_session):
     use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Thanks.")))
     session = make_session(["two-sum"])
@@ -144,6 +211,18 @@ def test_a_silent_model_gets_one_nudge_then_a_safe_reply(client, use_llm, make_s
 
 
 # ---------------------------------------------------------------- the hint ladder
+
+
+def test_hint_is_refused_when_candidate_did_not_ask_for_one(client, use_llm, make_session):
+    session = make_session(["two-sum"])
+    fake = use_llm(fake_llm(
+        turn(calls=[tool_call("give_hint")]),
+        turn(content="That brute-force approach is O(n^2). Can we improve the lookup time?"),
+    ))
+    body = answer(client, session["session_id"], "One approach is to check every pair of elements.")
+    assert body["step"]["type"] == "reply"
+    assert "O(n^2)" in body["step"]["message"]
+    assert "did not ask for a hint" in last_tool_payload(fake)["error"]
 
 
 def test_the_ladder_is_served_in_order_from_the_bank(client, use_llm, make_session):
