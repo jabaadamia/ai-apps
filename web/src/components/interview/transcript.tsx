@@ -11,17 +11,25 @@ function candidateLabel(e: Extract<TranscriptEntry, { kind: "candidate" }>): str
 }
 
 /** Right column body: the conversation as a transcript, not chat bubbles. */
-export function Transcript({ entries }: { entries: TranscriptEntry[] }) {
+export function Transcript({
+  entries,
+  onPlayAudio,
+}: {
+  entries: TranscriptEntry[];
+  onPlayAudio?: (src: string) => void;
+}) {
   return (
     <ol aria-label="Transcript" aria-live="polite" className="flex flex-col gap-[22px]">
       {entries.map((e, i) => {
         if (e.kind === "tool") {
-          const [count, rest] = e.summary.split(" passed");
+          const hasPassed = e.summary.includes(" passed");
+          const [count, rest] = hasPassed ? e.summary.split(" passed") : [e.summary, ""];
           return (
             <li key={i} className="font-mono text-[11.5px] text-fg-subtle">
               → <span className="text-fg-muted">{e.tool}</span>
               <span className="ml-3">
-                <span className={e.ok ? "text-pass" : "text-fail"}>{count}</span> passed{rest}
+                <span className={e.ok ? "text-pass" : "text-fail"}>{count}</span>
+                {hasPassed ? ` passed${rest}` : ""}
               </span>
             </li>
           );
@@ -36,9 +44,20 @@ export function Transcript({ entries }: { entries: TranscriptEntry[] }) {
         }
         return (
           <li key={i} className="flex flex-col gap-[7px]">
-            <Label tone={e.streaming ? "ember" : "subtle"}>
-              {e.streaming ? "Interviewer · streaming · first sentence 380 ms" : `Interviewer · ${e.time}`}
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label tone={e.streaming ? "ember" : "subtle"}>
+                {e.streaming ? "Interviewer · streaming · first sentence 380 ms" : `Interviewer · ${e.time}`}
+              </Label>
+              {e.audioSrc && onPlayAudio && (
+                <button
+                  type="button"
+                  onClick={() => onPlayAudio(e.audioSrc!)}
+                  className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle hover:text-ember"
+                >
+                  ▶ Replay
+                </button>
+              )}
+            </div>
             <p className="text-[16px] leading-[25px]">{e.text}</p>
             {e.streaming && (
               <span className="flex gap-[5px] pt-1" aria-label="More sentences coming">

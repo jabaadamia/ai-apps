@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRouter } from "next/navigation";
 import { passwordStrength } from "@/components/auth/create-account-form";
 import { CodeEditor } from "@/components/code-editor";
 import SessionStart from "@/app/page";
@@ -48,7 +49,7 @@ describe("every screen", () => {
 });
 
 describe("01 · Session start", () => {
-  it("lets the candidate choose a round, difficulty and topics", () => {
+  it("lets the candidate choose a round, difficulty and bank topics", () => {
     render(<SessionStart />);
     const coding = screen.getByRole("button", { name: /Coding/ });
     const oop = screen.getByRole("button", { name: /OOP design/ });
@@ -57,17 +58,33 @@ describe("01 · Session start", () => {
     expect(oop).toHaveAttribute("aria-pressed", "true");
     expect(coding).toHaveAttribute("aria-pressed", "false");
 
-    const trees = screen.getByRole("button", { name: "Trees" });
-    fireEvent.click(trees);
-    expect(trees).toHaveAttribute("aria-pressed", "true");
+    const arrays = screen.getByRole("button", { name: "Arrays" });
+    fireEvent.click(arrays);
+    expect(arrays).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.change(screen.getByLabelText("Length in minutes"), { target: { value: "45" } });
     expect(screen.getByText("45 MIN")).toBeInTheDocument();
   });
 
-  it("begins the (sample) interview", () => {
+  it("creates a real session via POST /api/v1/sessions and navigates to it", async () => {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/sessions")) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ session_id: "sess_live_1", status: "in_progress", current_index: 0, questions: [] }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
     render(<SessionStart />);
-    expect(screen.getByRole("link", { name: /Begin interview/ })).toHaveAttribute("href", "/session/demo");
+    fireEvent.click(screen.getByRole("button", { name: /Begin interview/ }));
+
+    await waitFor(() => {
+      expect(useRouter().push).toHaveBeenCalledWith("/session/sess_live_1?mode=voice");
+    });
   });
 });
 

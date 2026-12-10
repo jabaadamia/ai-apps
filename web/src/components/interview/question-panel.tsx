@@ -14,11 +14,21 @@ export function QuestionPanel({
   entry,
   position,
   hints,
+  constraints,
+  requirements,
+  deliverables,
+  onAskHint,
+  hintDisabled,
 }: {
   question: Question;
-  entry: string;
+  entry?: string;
   position: string;
   hints: Hint[];
+  constraints?: string[];
+  requirements?: string[];
+  deliverables?: string[];
+  onAskHint?: () => void;
+  hintDisabled?: boolean;
 }) {
   const used = hints.filter((h) => h.state === "served").length;
   const example = question.examples[0];
@@ -33,7 +43,7 @@ export function QuestionPanel({
       </div>
       <h1 className="text-[30px] font-medium leading-9 tracking-[-0.02em]">{question.title}</h1>
       <p className="text-[15px] leading-6 text-fg-muted">{question.statement}</p>
-      <p className="font-mono text-xs text-fg-muted">Implement {entry}</p>
+      {entry && <p className="font-mono text-xs text-fg-muted">Implement {entry}</p>}
       {example && (
         <div className="flex flex-col gap-1.5 rounded-[4px] border border-line bg-sunken p-3.5 font-mono text-xs">
           <span className="text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Example</span>
@@ -42,6 +52,36 @@ export function QuestionPanel({
             → {example.output}
             {example.explanation && <span className="ml-3">{example.explanation}</span>}
           </span>
+        </div>
+      )}
+      {constraints && constraints.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Constraints</span>
+          <ul className="flex flex-col gap-1 text-xs text-fg-muted">
+            {constraints.map((c) => (
+              <li key={c}>· {c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {requirements && requirements.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Requirements</span>
+          <ul className="flex flex-col gap-1 text-xs text-fg-muted">
+            {requirements.map((r) => (
+              <li key={r}>· {r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {deliverables && deliverables.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Deliverables</span>
+          <ul className="flex flex-col gap-1 text-xs text-fg-muted">
+            {deliverables.map((d) => (
+              <li key={d}>· {d}</li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -56,7 +96,7 @@ export function QuestionPanel({
         </div>
         <ol className="flex flex-col gap-4">
           {hints.map((hint, i) => (
-            <li key={hint.title} className="grid grid-cols-[22px_1fr] gap-3.5">
+            <li key={`${hint.title}-${i}`} className="grid grid-cols-[22px_1fr] gap-3.5">
               <span className={cn("pt-0.5 font-mono text-xs font-medium", NUMBER_TONE[hint.state])}>
                 {String(i + 1).padStart(2, "0")}
               </span>
@@ -71,7 +111,12 @@ export function QuestionPanel({
                   {hint.text}
                 </p>
                 {hint.state === "available" && (
-                  <button type="button" className="w-fit text-[13px] font-medium text-ember hover:underline">
+                  <button
+                    type="button"
+                    disabled={hintDisabled}
+                    onClick={onAskHint}
+                    className="w-fit text-[13px] font-medium text-ember hover:underline disabled:opacity-50"
+                  >
                     Ask for this hint →
                   </button>
                 )}

@@ -4,7 +4,12 @@ import "@testing-library/jest-dom";
 // The App Router is not mounted in unit tests: give components a router they can call.
 jest.mock("next/navigation", () => {
   const router = { push: jest.fn(), replace: jest.fn(), refresh: jest.fn(), back: jest.fn(), prefetch: jest.fn() };
-  return { useRouter: () => router, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
+  return {
+    useRouter: () => router,
+    usePathname: () => "/",
+    useSearchParams: () => new URLSearchParams(),
+    useParams: () => ({ id: "demo" }),
+  };
 });
 
 // No test reaches the network. By default the API answers "not signed in"; a test that needs

@@ -1,9 +1,18 @@
+"use client";
+
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 import type { QuestionProgress } from "@/lib/sample";
+
+function formatClock(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 /** The interview's own top bar: logo, the questions as chapters, the timer, and the thin ember time line. */
 export function SessionBar({
@@ -12,13 +21,39 @@ export function SessionBar({
   limit,
   usedFraction,
   reportHref,
+  liveClock,
 }: {
   progress: QuestionProgress[];
   elapsed: string;
   limit: string;
   usedFraction: number;
   reportHref: string;
+  liveClock?: { createdAt: string; endedAt: string | null; timeBudgetMinutes: number; stopped: boolean };
 }) {
+  const [liveSec, setLiveSec] = useState<number>(() => {
+    if (!liveClock?.createdAt) return 0;
+    const startMs = Date.parse(liveClock.createdAt);
+    if (Number.isNaN(startMs)) return 0;
+    const endMs = liveClock.endedAt ? Date.parse(liveClock.endedAt) : Date.now();
+    return Math.max(0, Math.floor((endMs - startMs) / 1000));
+  });
+
+  useEffect(() => {
+    if (!liveClock?.createdAt || liveClock.stopped) return;
+    const startMs = Date.parse(liveClock.createdAt);
+    if (Number.isNaN(startMs)) return;
+    const id = window.setInterval(() => {
+      const endMs = liveClock.endedAt ? Date.parse(liveClock.endedAt) : Date.now();
+      setLiveSec(Math.max(0, Math.floor((endMs - startMs) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [liveClock?.createdAt, liveClock?.endedAt, liveClock?.stopped]);
+
+  const shownElapsed = liveClock ? formatClock(liveSec) : elapsed;
+  const limitSec = liveClock ? liveClock.timeBudgetMinutes * 60 : 1;
+  const shownLimit = liveClock ? formatClock(limitSec) : limit;
+  const shownFraction = liveClock ? Math.min(1, liveSec / Math.max(1, limitSec)) : usedFraction;
+
   return (
     <header className="relative shrink-0">
       <div className="flex h-16 items-center justify-between px-10">
@@ -53,9 +88,9 @@ export function SessionBar({
           ))}
         </ol>
         <div className="flex items-center gap-5">
-          <p className="font-mono text-[15px]" aria-label={`${elapsed} of ${limit}`}>
-            {elapsed}
-            <span className="ml-2 text-[13px] text-fg-subtle">/ {limit}</span>
+          <p className="font-mono text-[15px]" aria-label={`${shownElapsed} of ${shownLimit}`}>
+            {shownElapsed}
+            <span className="ml-2 text-[13px] text-fg-subtle">/ {shownLimit}</span>
           </p>
           <Button href={reportHref}>End &amp; get report</Button>
         </div>
@@ -65,10 +100,10 @@ export function SessionBar({
         aria-label="Time used"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(usedFraction * 100)}
+        aria-valuenow={Math.round(shownFraction * 100)}
         className="h-0.5 bg-line"
       >
-        <div className="h-full bg-ember" style={{ width: `${usedFraction * 100}%` }} />
+        <div className="h-full bg-ember" style={{ width: `${shownFraction * 100}%` }} />
       </div>
     </header>
   );
