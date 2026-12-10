@@ -264,3 +264,22 @@ def test_health_ready_reports_memory_postgres_and_503_on_db_outage():
         assert r_bad.json() == {"error": "database is unavailable", "field": "database"}
     finally:
         app.state.store = previous
+
+
+def test_from_url_configures_neon_idle_recycle_checkout_check_and_keepalives(monkeypatch):
+    captured = {}
+
+    class _StubPool:
+        check_connection = object()
+
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("src.db.postgres.ConnectionPool", _StubPool)
+    PostgresSessionStore.from_url("postgresql://user:pw@ep-demo-pooler.neon.tech/neondb")
+
+    assert captured["min_size"] == 0
+    assert captured["max_idle"] == 240
+    assert captured["check"] is _StubPool.check_connection
+    assert captured["kwargs"]["prepare_threshold"] is None
+    assert captured["kwargs"]["keepalives"] == 1

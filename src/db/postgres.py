@@ -81,7 +81,7 @@ class PostgresSessionStore:
         cls,
         database_url: str,
         *,
-        min_size: int = 1,
+        min_size: int = 0,
         max_size: int = 5,
         ttl_hours: int | None = None,
     ) -> PostgresSessionStore:
@@ -90,9 +90,19 @@ class PostgresSessionStore:
             conninfo=url,
             min_size=min_size,
             max_size=max_size,
+            # Neon scales to zero after ~5 minutes of inactivity and closes idle SSL sockets:
+            # recycle idle connections before that cutoff and validate on checkout.
+            max_idle=240,
+            check=ConnectionPool.check_connection,
             # Neon's PgBouncer pooler runs in transaction pooling mode, which does not preserve
             # server-side prepared statements across transactions.
-            kwargs={"prepare_threshold": None},
+            kwargs={
+                "prepare_threshold": None,
+                "keepalives": 1,
+                "keepalives_idle": 30,
+                "keepalives_interval": 10,
+                "keepalives_count": 3,
+            },
             open=True,
         )
         return cls(pool, ttl_hours=ttl_hours)
@@ -285,6 +295,51 @@ class PostgresSessionStore:
                     cur.execute("DELETE FROM sessions WHERE id = %s", (session_id,))
                     session_count = cur.rowcount or 0
         return {"sessions": session_count, "turns": turn_count if session_count else 0}
+
+    def save_report(
+        self,
+        session_id: str,
+        report: dict[str, Any],
+        overall_score: float,
+        generated_at: str,
+    ) -> None:
+        """Persist the final rubric report for a session (idempotent upsert)."""
+        with self._pool.connection() as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO reports (session_id, report_json, overall_score, generated_at)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (session_id) DO UPDATE SET
+                            report_json = EXCLUDED.report_json,
+                            overall_score = EXCLUDED.overall_score,
+                            generated_at = EXCLUDED.generated_at
+                        """,
+                        (session_id, Jsonb(report), float(overall_score), generated_at),
+                    )
+
+    def get_report(self, session_id: str) -> dict[str, Any] | None:
+        """Return the persisted rubric report for a non-expired session, or None."""
+        now_dt = self._clock()
+        with self._pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT r.report_json
+                    FROM reports r
+                    JOIN sessions s ON s.id = r.session_id
+                    WHERE r.session_id = %s AND s.expires_at > %s
+                    """,
+                    (session_id, now_dt),
+                )
+                row = cur.fetchone()
+        if row is None:
+            return None
+        payload = row[0]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        return dict(payload)
 
     def close(self) -> None:
         self._pool.close()

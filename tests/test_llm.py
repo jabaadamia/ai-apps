@@ -423,6 +423,14 @@ def test_completion_params_adapt_per_provider_and_tool_mode(wire, monkeypatch):
     assert "reasoning_effort" not in c_nr.completions.calls[0]
     assert c_nr.completions.calls[0]["max_tokens"] == llm.MAX_TOKENS
 
+    # Default MOCKMATE_REASONING_EFFORT=none forwards reasoning_effort="none" on Azure gpt-6
+    # and respects explicit max_tokens override (used by structured JSON report grading).
+    monkeypatch.setenv("MOCKMATE_REASONING_EFFORT", "none")
+    c_rep = wire(response(content='{"ok": true}', cost=None, model="gpt-6-luna"))
+    llm.complete([{"role": "user", "content": "grade"}], model="gpt-6-luna", max_tokens=2048)
+    assert c_rep.completions.calls[0]["reasoning_effort"] == "none"
+    assert c_rep.completions.calls[0]["max_completion_tokens"] == 2048
+
 
 def test_complete_voice_returns_audio_and_fails_loudly_when_audio_missing(monkeypatch, log_at):
     monkeypatch.setenv("LLM_PROVIDER", "azure")
