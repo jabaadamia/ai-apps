@@ -170,8 +170,10 @@ class AzureFoundryProvider:
                 # Azure `/openai/v1/chat/completions` rejects tools on GPT-6/reasoning models
                 # unless reasoning_effort is explicitly set to "none".
                 params["reasoning_effort"] = "none"
-            elif (effort := _reasoning_effort()) is not None:
-                params["reasoning_effort"] = effort
+            else:
+                # Forward explicit "none" by default so Azure reasoning models don't exhaust
+                # max_completion_tokens on internal thinking during structured JSON calls.
+                params["reasoning_effort"] = _reasoning_effort() or "none"
             return params
         params = {"temperature": 0, "max_tokens": MAX_TOKENS}
         if model.lower().split("/")[-1].startswith(_THINKING_CHAT_PREFIXES):
@@ -399,13 +401,19 @@ def complete_tools(messages: list[dict], tools: list[dict] | None = None,
 
 
 def complete(messages: list[dict], model: str | None = None,
-             schema: dict | None = None) -> dict:
+             schema: dict | None = None, max_tokens: int | None = None) -> dict:
     """One typed turn: text, or parsed JSON when a schema is given. Returns {"content", "data"}."""
     chosen = resolve_model("model", model)
+    params = _active_provider().completion_params(chosen)
+    if max_tokens is not None:
+        if "max_completion_tokens" in params:
+            params["max_completion_tokens"] = max_tokens
+        else:
+            params["max_tokens"] = max_tokens
     kwargs: dict[str, Any] = {
         "model": chosen,
         "messages": messages,
-        **_active_provider().completion_params(chosen),
+        **params,
     }
     if schema is not None:
         kwargs["response_format"] = {

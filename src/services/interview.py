@@ -19,12 +19,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Callable, Literal, Protocol
 
 from src.act import act, act_events
 from src.contracts import AdvanceQuestion, GiveHint
 from src.ingest.bank import load_bank
-from src.llm import complete_tools, now, stream
+from src.llm import TBILISI, complete_tools, now, stream
 from src.schemas.sessions import (
     AdvanceOut,
     HintOut,
@@ -132,11 +133,20 @@ class SessionStore(Protocol):
     def save(self, session: Session) -> None: ...
     def get(self, session_id: str) -> Session | None: ...
     def delete(self, session_id: str) -> dict[str, int]: ...
+    def save_report(
+        self,
+        session_id: str,
+        report: dict[str, Any],
+        overall_score: float,
+        generated_at: str,
+    ) -> None: ...
+    def get_report(self, session_id: str) -> dict[str, Any] | None: ...
 
 
 class InMemorySessionStore:
     def __init__(self) -> None:
         self._sessions: dict[str, Session] = {}
+        self._reports: dict[str, dict[str, Any]] = {}
 
     def save(self, session: Session) -> None:
         self._sessions[session.id] = session
@@ -146,9 +156,23 @@ class InMemorySessionStore:
 
     def delete(self, session_id: str) -> dict[str, int]:
         session = self._sessions.pop(session_id, None)
+        self._reports.pop(session_id, None)
         if session is None:
             return {"sessions": 0, "turns": 0}
         return {"sessions": 1, "turns": len(session.turns)}
+
+    def save_report(
+        self,
+        session_id: str,
+        report: dict[str, Any],
+        overall_score: float,
+        generated_at: str,
+    ) -> None:
+        self._reports[session_id] = dict(report)
+
+    def get_report(self, session_id: str) -> dict[str, Any] | None:
+        stored = self._reports.get(session_id)
+        return dict(stored) if stored is not None else None
 
 
 def start_session(
@@ -279,6 +303,31 @@ def current_question(session: Session) -> dict | None:
     if session.current_index < len(session.questions):
         return session.questions[session.current_index]
     return None
+
+
+def _parse_iso(ts: str | None) -> datetime | None:
+    if not ts:
+        return None
+    try:
+        dt = datetime.fromisoformat(ts)
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=TBILISI)
+
+
+def elapsed_minutes(session: Session, *, current_time: datetime | None = None) -> float:
+    """Minutes elapsed since session creation (or until ended_at once completed)."""
+    start = _parse_iso(session.created_at)
+    if start is None:
+        return 0.0
+    end = _parse_iso(session.ended_at) or current_time or datetime.now(TBILISI)
+    seconds = max((end - start).total_seconds(), 0.0)
+    return round(seconds / 60.0, 2)
+
+
+def is_time_budget_exceeded(session: Session, *, current_time: datetime | None = None) -> bool:
+    """True once elapsed session time reaches or exceeds `time_budget_minutes`."""
+    return elapsed_minutes(session, current_time=current_time) >= float(session.time_budget_minutes)
 
 
 @dataclass
@@ -462,8 +511,23 @@ def submit_turn(
     """
     answer = answer or ""
     session, question, turn = _begin(store, session_id, answer, code_snapshot)
+    if session.status == "completed":
+        return _record(
+            store,
+            session,
+            turn,
+            {"type": "complete", "message": "session already completed, request the report"},
+        )
     if question is None:
         return _record(store, session, turn, _next_question_step(session))
+    if is_time_budget_exceeded(session):
+        session.ended_at = session.ended_at or now()
+        return _record(
+            store,
+            session,
+            turn,
+            {"type": "complete", "message": "time budget reached, request the report"},
+        )
 
     move = _Move()
     offered = {**tools_for(None), **_turn_tools(session, move, answer)}
@@ -520,8 +584,31 @@ def _stream_turn(store: SessionStore, session: Session, question: dict | None, t
             "cost_usd": round(sum(costs), 6) if costs else None,
         }
 
+    if session.status == "completed":
+        result = _record(
+            store,
+            session,
+            turn,
+            {"type": "complete", "message": "session already completed, request the report"},
+        )
+        yield "step", to_turn_out(result).model_dump(mode="json")
+        yield "done", done()
+        return
+
     if question is None:
         result = _record(store, session, turn, _next_question_step(session))
+        yield "step", to_turn_out(result).model_dump(mode="json")
+        yield "done", done()
+        return
+
+    if is_time_budget_exceeded(session):
+        session.ended_at = session.ended_at or now()
+        result = _record(
+            store,
+            session,
+            turn,
+            {"type": "complete", "message": "time budget reached, request the report"},
+        )
         yield "step", to_turn_out(result).model_dump(mode="json")
         yield "done", done()
         return

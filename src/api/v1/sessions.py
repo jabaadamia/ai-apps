@@ -3,8 +3,9 @@ import json
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from src.llm import complete_tools, stream
+from src.llm import complete, complete_tools, stream
 from src.schemas.errors import error_body
+from src.schemas.report import ReportOut
 from src.schemas.sessions import (
     SessionCreate,
     SessionDetailOut,
@@ -28,6 +29,12 @@ from src.services.interview import (
     to_turn_out,
 )
 from src.services.planner import SessionInputError
+from src.services.report import (
+    ReportNotFoundError,
+    ReportUnavailable,
+    generate_report,
+    get_report,
+)
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -44,6 +51,18 @@ def get_llm():
 def get_stream_llm():
     """The streamed model the streaming turn calls. Tests override it, never the network."""
     return stream
+
+
+REPORT_MAX_TOKENS = 2048
+
+
+def _complete_report(messages: list[dict], schema: dict | None = None) -> dict:
+    return complete(messages, schema=schema, max_tokens=REPORT_MAX_TOKENS)
+
+
+def get_report_llm():
+    """The structured-output model the report grader calls. Tests override it, never the network."""
+    return _complete_report
 
 
 @router.post("", response_model=SessionOut, status_code=201)
@@ -152,3 +171,30 @@ def create_turn_stream(
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return sse(events)
+
+
+@router.post("/{session_id}/report", response_model=ReportOut)
+def create_report(
+    session_id: str,
+    store: SessionStore = Depends(get_store),
+    llm=Depends(get_report_llm),
+):
+    """Generate (or return the existing) final rubric report for a session (AC3)."""
+    try:
+        return generate_report(store, session_id, llm=llm)
+    except UnknownSessionError as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    except ReportUnavailable as exc:
+        return JSONResponse(status_code=503, content=error_body(str(exc), field="model"))
+
+
+@router.get("/{session_id}/report", response_model=ReportOut)
+def read_report(
+    session_id: str,
+    store: SessionStore = Depends(get_store),
+):
+    """Read a previously generated rubric report for a session (AC3)."""
+    try:
+        return get_report(store, session_id)
+    except (UnknownSessionError, ReportNotFoundError) as exc:
+        return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
