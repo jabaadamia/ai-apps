@@ -25,9 +25,10 @@ from typing import Any, Callable, Literal, Protocol
 from src.act import act, act_events
 from src.contracts import AdvanceQuestion, GiveHint
 from src.ingest.bank import load_bank
-from src.llm import TBILISI, complete_tools, now, stream
+from src.llm import TBILISI, complete_tools, complete_voice, now, stream
 from src.schemas.sessions import (
     AdvanceOut,
+    AudioOut,
     HintOut,
     NextStep,
     QuestionOut,
@@ -428,6 +429,46 @@ class TurnResult:
     turn: Turn
     step: dict[str, Any]
     reply_text: str | None = None       # the guarded reply, when the step is a reply
+    audio: dict[str, str] | None = None  # spoken audio for voice turns only (AC8)
+
+
+VOICE_SPEAKER_SYSTEM = (
+    "You are a verbatim text-to-speech voice. Read the exact quoted sentence aloud once, "
+    "word for word, in one steady, natural voice. Stop immediately after the last word. "
+    "Never answer the sentence, never repeat it, and never add any labels, tags, or commentary."
+)
+
+
+def _spoken_text_for_step(step: dict[str, Any]) -> str:
+    """Short, guarded text to speak aloud for a finalized turn step (never contains code)."""
+    kind = step["type"]
+    if kind == "reply":
+        return step.get("message") or STOPPED_REPLY
+    if kind == "hint":
+        return f"Here is a hint. {step.get('hint') or ''}".strip()
+    if kind == "question":
+        q = step["question"]
+        return f"Let's move to the next question: {q['title']}. {q['statement']}"
+    return step.get("message") or "All questions are complete. You can request your report now."
+
+
+def _synthesize_voice(
+    step: dict[str, Any],
+    *,
+    voice_llm: Callable | None = None,
+    voice: str = "sage",
+) -> dict[str, str]:
+    spoken = _spoken_text_for_step(step)
+    speaker = voice_llm or complete_voice
+    messages = [
+        {"role": "system", "content": VOICE_SPEAKER_SYSTEM},
+        {"role": "user", "content": f'Repeat this exact text aloud once:\n"{spoken}"'},
+    ]
+    out = speaker(messages, voice=voice)
+    audio_b64 = out.get("audio_b64")
+    if not audio_b64:
+        raise RuntimeError("voice model returned empty audio")
+    return {"data_b64": audio_b64, "format": out.get("audio_format") or "wav"}
 
 
 def _step_text(step: dict[str, Any]) -> str:
@@ -443,16 +484,18 @@ def _step_text(step: dict[str, Any]) -> str:
 
 
 def _record(store: SessionStore, session: Session, turn: Turn, step: dict[str, Any],
-            reply_text: str | None = None) -> TurnResult:
+            reply_text: str | None = None,
+            audio: dict[str, str] | None = None) -> TurnResult:
     turn.step_type = step["type"]
     turn.interviewer_text = _step_text(step)
     session.turns.append(turn)
     store.save(session)
-    return TurnResult(session=session, turn=turn, step=step, reply_text=reply_text)
+    return TurnResult(session=session, turn=turn, step=step, reply_text=reply_text, audio=audio)
 
 
 def _begin(store: SessionStore, session_id: str, answer: str,
-           code_snapshot: str | None) -> tuple[Session, dict | None, Turn]:
+           code_snapshot: str | None,
+           mode: Literal["typed", "voice"] = "typed") -> tuple[Session, dict | None, Turn]:
     session = store.get(session_id)
     if session is None:
         raise UnknownSessionError(session_id)
@@ -463,6 +506,7 @@ def _begin(store: SessionStore, session_id: str, answer: str,
         answer=answer,
         code_snapshot=code_snapshot,
         created_at=now(),
+        mode=mode,
     )
     return session, question, turn
 
@@ -473,18 +517,21 @@ def _forbidden(session: Session, question: dict) -> list[str]:
     return [question.get("reference_solution") or "", *question.get("hints", [])[used:]]
 
 
-def _finish(store: SessionStore, session: Session, question: dict, turn: Turn, move: _Move,
-            reply) -> TurnResult:
-    """Apply the recorded move, pick the step, record the turn. Shared by both endpoints."""
+def _preview_step(
+    session: Session,
+    question: dict,
+    move: _Move,
+    reply,
+) -> tuple[dict[str, Any], str | None]:
+    """Build the guarded step without mutating the session yet."""
     forbidden = _forbidden(session, question)
-    if move.advanced:
-        session.current_index += 1
-    if move.hint_index is not None:
-        session.hints_used[question["id"]] = move.hint_index + 1
-
     reply_text = None
     if move.advanced:
-        step: dict[str, Any] = _next_question_step(session)
+        next_idx = session.current_index + 1
+        if next_idx < len(session.questions):
+            step: dict[str, Any] = {"type": "question", "question": session.questions[next_idx]}
+        else:
+            step = {"type": "complete", "message": "all questions answered, request the report"}
     elif move.hint_index is not None:
         step = {"type": "hint", "hint": move.hint}
     else:
@@ -493,7 +540,21 @@ def _finish(store: SessionStore, session: Session, question: dict, turn: Turn, m
             text = trim_unfinished(text)        # never show half a sentence cut off at the cap
         reply_text = safe_reply(text, forbidden=forbidden)
         step = {"type": "reply", "message": reply_text}
-    return _record(store, session, turn, step, reply_text=reply_text)
+    return step, reply_text
+
+
+def _finish(store: SessionStore, session: Session, question: dict, turn: Turn, move: _Move,
+            reply, *, audio: dict[str, str] | None = None,
+            step_override: tuple[dict[str, Any], str | None] | None = None) -> TurnResult:
+    """Apply the recorded move, pick the step, record the turn. Shared by both endpoints."""
+    step, reply_text = (
+        step_override if step_override is not None else _preview_step(session, question, move, reply)
+    )
+    if move.advanced:
+        session.current_index += 1
+    if move.hint_index is not None:
+        session.hints_used[question["id"]] = move.hint_index + 1
+    return _record(store, session, turn, step, reply_text=reply_text, audio=audio)
 
 
 def submit_turn(
@@ -502,31 +563,41 @@ def submit_turn(
     answer: str = "",
     code_snapshot: str | None = None,
     llm: Callable | None = None,
+    *,
+    mode: Literal["typed", "voice"] = "typed",
+    voice: str = "sage",
+    voice_llm: Callable | None = None,
 ) -> TurnResult:
-    """Record one turn and return the next step.
+    """Record one turn and return the next step (and spoken audio when mode == 'voice', AC8).
 
     The model chooses one of four moves and the server enforces the policy: a reply (no state
     change), a hint (the next rung of the ladder), an advance (the next question) or, once the
     questions run out, complete. Silence never advances because advance_question refuses it.
     """
     answer = answer or ""
-    session, question, turn = _begin(store, session_id, answer, code_snapshot)
+    session, question, turn = _begin(store, session_id, answer, code_snapshot, mode=mode)
+
+    def _complete_without_model(step: dict[str, Any], *, mark_ended: bool = False) -> TurnResult:
+        audio = None
+        if mode == "voice":
+            try:
+                audio = _synthesize_voice(step, voice_llm=voice_llm, voice=voice)
+            except Exception as exc:
+                raise InterviewerUnavailable() from exc
+        if mark_ended:
+            session.ended_at = session.ended_at or now()
+        return _record(store, session, turn, step, audio=audio)
+
     if session.status == "completed":
-        return _record(
-            store,
-            session,
-            turn,
-            {"type": "complete", "message": "session already completed, request the report"},
+        return _complete_without_model(
+            {"type": "complete", "message": "session already completed, request the report"}
         )
     if question is None:
-        return _record(store, session, turn, _next_question_step(session))
+        return _complete_without_model(_next_question_step(session))
     if is_time_budget_exceeded(session):
-        session.ended_at = session.ended_at or now()
-        return _record(
-            store,
-            session,
-            turn,
+        return _complete_without_model(
             {"type": "complete", "message": "time budget reached, request the report"},
+            mark_ended=True,
         )
 
     move = _Move()
@@ -540,7 +611,25 @@ def submit_turn(
         )
     except Exception as exc:
         raise InterviewerUnavailable() from exc
-    return _finish(store, session, question, turn, move, reply)
+
+    step, reply_text = _preview_step(session, question, move, reply)
+    audio: dict[str, str] | None = None
+    if mode == "voice":
+        try:
+            audio = _synthesize_voice(step, voice_llm=voice_llm, voice=voice)
+        except Exception as exc:
+            raise InterviewerUnavailable() from exc
+
+    return _finish(
+        store,
+        session,
+        question,
+        turn,
+        move,
+        reply,
+        audio=audio,
+        step_override=(step, reply_text),
+    )
 
 
 UNAVAILABLE = {"error": "the interviewer is unavailable right now. Try the same turn again",
@@ -653,7 +742,7 @@ def _stream_turn(store: SessionStore, session: Session, question: dict | None, t
 
 
 def to_turn_out(result: TurnResult) -> TurnOut:
-    """The turn response: the session state plus the one step the candidate sees."""
+    """The turn response: the session state plus the one step (and audio for voice turns, AC8)."""
     step = result.step
     question = step.get("question")
     return TurnOut(
@@ -661,12 +750,14 @@ def to_turn_out(result: TurnResult) -> TurnOut:
         status=result.session.status,
         current_index=result.session.current_index,
         turn_index=result.turn.index,
+        mode=result.turn.mode,
         step=NextStep(
             type=step["type"],
             question=QuestionOut(**question) if question else None,
             hint=step.get("hint"),
             message=step.get("message"),
         ),
+        audio=AudioOut(**result.audio) if result.audio else None,
     )
 
 
