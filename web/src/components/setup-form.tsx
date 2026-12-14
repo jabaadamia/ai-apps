@@ -1,9 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
+import { ApiError, sessionsApi, type SessionCreateIn } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { DIFFICULTIES, ROUNDS, TOPICS } from "@/lib/sample";
+import { DIFFICULTIES, ROUNDS } from "@/lib/sample";
+
+const BANK_TOPICS: Array<{ label: string; slug: string }> = [
+  { label: "Arrays", slug: "arrays" },
+  { label: "Hash map", slug: "hash-map" },
+  { label: "Stack", slug: "stack" },
+  { label: "Strings", slug: "strings" },
+  { label: "OOP", slug: "oop" },
+  { label: "System design", slug: "system-design" },
+];
 
 function Row({ number, title, note, children }: { number: string; title: string; note?: string; children: ReactNode }) {
   return (
@@ -23,26 +34,65 @@ const choice =
   "rounded-[4px] border text-left transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ember";
 
 /**
- * Figma: "Set up your session". The selections are local state only: starting a session with
- * them is the API slice (POST /api/v1/sessions). "Begin interview" opens the sample room.
+ * Figma: "Set up your session". Posts the chosen filters or question ids to POST /api/v1/sessions
+ * and opens the live interview room at /session/{id}.
  */
 export function SetupForm() {
-  const [round, setRound] = useState<string>("coding");
-  const [difficulty, setDifficulty] = useState<string>("Medium");
-  const [topics, setTopics] = useState<Set<string>>(new Set(["Graphs", "Dynamic programming"]));
+  const router = useRouter();
+  const [round, setRound] = useState<"coding" | "oop-design" | "mixed">("coding");
+  const [difficulty, setDifficulty] = useState<string>("Surprise me");
+  const [topics, setTopics] = useState<Set<string>>(new Set());
   const [voice, setVoice] = useState(true);
   const [minutes, setMinutes] = useState(30);
+  const [questionIdsInput, setQuestionIdsInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const toggleTopic = (topic: string) =>
+  const toggleTopic = (slug: string) =>
     setTopics((current) => {
       const next = new Set(current);
-      if (next.has(topic)) next.delete(topic);
-      else next.add(topic);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
       return next;
     });
 
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+
+    const parsedIds = questionIdsInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload: SessionCreateIn =
+      parsedIds.length > 0
+        ? { question_ids: parsedIds, time_budget_minutes: minutes }
+        : {
+            round,
+            ...(difficulty !== "Surprise me"
+              ? { difficulty: difficulty.toLowerCase() as "easy" | "medium" | "hard" }
+              : {}),
+            ...(topics.size > 0 ? { topics: Array.from(topics) } : {}),
+            time_budget_minutes: minutes,
+          };
+
+    try {
+      const session = await sessionsApi.create(payload);
+      router.push(`/session/${session.session_id}?mode=${voice ? "voice" : "text"}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not start the session. Please try again.");
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <section aria-labelledby="setup-title" className="w-full max-w-[600px] rounded-md border border-line bg-raised p-9">
+    <form
+      onSubmit={handleSubmit}
+      aria-labelledby="setup-title"
+      className="w-full max-w-[600px] rounded-md border border-line bg-raised p-9"
+    >
       <div className="flex flex-col gap-1.5 pb-[22px]">
         <h2 id="setup-title" className="text-[22px] font-medium tracking-[-0.01em]">
           Set up your session
@@ -97,21 +147,21 @@ export function SetupForm() {
 
       <Row number="03" title="Focus topics" note="optional">
         <div className="flex flex-wrap gap-2">
-          {TOPICS.map((topic) => {
-            const on = topics.has(topic);
+          {BANK_TOPICS.map(({ label, slug }) => {
+            const on = topics.has(slug);
             return (
               <button
-                key={topic}
+                key={slug}
                 type="button"
                 aria-pressed={on}
-                onClick={() => toggleTopic(topic)}
+                onClick={() => toggleTopic(slug)}
                 className={cn(
                   choice,
                   "rounded-[3px] px-[11px] py-1.5 text-[13px]",
                   on ? "border-ember/70 text-fg" : "border-line-strong text-fg-muted hover:bg-hover",
                 )}
               >
-                {topic}
+                {label}
               </button>
             );
           })}
@@ -161,21 +211,29 @@ export function SetupForm() {
           <span className="sr-only">Specific question ids</span>
           <input
             type="text"
-            placeholder="e.g. two-sum, valid-parentheses"
+            value={questionIdsInput}
+            onChange={(e) => setQuestionIdsInput(e.target.value)}
+            placeholder="e.g. two-sum, valid-parentheses, parking-lot"
             className="w-full rounded-[4px] border border-line-strong bg-transparent px-3.5 py-3 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
           />
         </label>
       </Row>
+
+      {error && (
+        <p role="alert" className="mb-4 rounded-[4px] border border-fail/50 bg-fail/10 px-3.5 py-2.5 text-xs text-fail">
+          {error}
+        </p>
+      )}
 
       <div className="flex items-center justify-between border-t border-line pt-[22px]">
         <div className="flex flex-col gap-1">
           <span className="font-mono text-xs text-fg-muted">≈ $0.04 per session</span>
           <span className="text-xs text-fg-subtle">Practice only. Nothing about you is kept after the session.</span>
         </div>
-        <Button href="/session/demo" variant="primary">
-          Begin interview →
+        <Button type="submit" variant="primary" disabled={submitting}>
+          {submitting ? "Starting…" : "Begin interview →"}
         </Button>
       </div>
-    </section>
+    </form>
   );
 }

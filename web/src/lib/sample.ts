@@ -35,7 +35,7 @@ export type QuestionProgress = { number: number; title: string; state: "done" | 
 export type Hint = { title: string; text: string; state: "served" | "available" | "locked" };
 
 export type TranscriptEntry =
-  | { kind: "interviewer"; time: string; text: string; streaming?: boolean }
+  | { kind: "interviewer"; time: string; text: string; streaming?: boolean; audioSrc?: string }
   | { kind: "candidate"; time: string; via: "voice" | "typed"; confidence?: number; seconds?: number; text: string }
   | { kind: "tool"; tool: string; summary: string; ok: boolean };
 

@@ -13,7 +13,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 
 /** The editor chrome in the "Quiet room" tokens (src/app/globals.css). */
 const quietTheme = EditorView.theme(
@@ -45,18 +45,37 @@ const quietHighlight = HighlightStyle.define([
 ]);
 
 /**
- * The candidate's Python editor: CodeMirror 6 with Python highlighting, line numbers, undo and
- * Tab to indent. It keeps its own document; nothing is sent anywhere yet (ADR 0014: UI only).
+ * The candidate's Python editor: CodeMirror 6 with Python highlighting, line numbers, undo,
+ * Tab to indent, live change callbacks, and Cmd/Ctrl+Enter run shortcut.
  */
-export function CodeEditor({ initialCode, label = "Solution code" }: { initialCode: string; label?: string }) {
+export const CodeEditor = memo(function CodeEditor({
+  initialCode,
+  label = "Solution code",
+  onChange,
+  onRunShortcut,
+}: {
+  initialCode: string;
+  label?: string;
+  onChange?: (code: string) => void;
+  onRunShortcut?: () => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
+  const initialDocRef = useRef(initialCode);
+  const onChangeRef = useRef(onChange);
+  const onRunRef = useRef(onRunShortcut);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+  useEffect(() => {
+    onRunRef.current = onRunShortcut;
+  }, [onRunShortcut]);
 
   useEffect(() => {
     if (!host.current) return;
     const view = new EditorView({
       parent: host.current,
       state: EditorState.create({
-        doc: initialCode,
+        doc: initialDocRef.current,
         extensions: [
           lineNumbers(),
           highlightActiveLineGutter(),
@@ -68,13 +87,30 @@ export function CodeEditor({ initialCode, label = "Solution code" }: { initialCo
           python(),
           syntaxHighlighting(quietHighlight),
           quietTheme,
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([
+            {
+              key: "Mod-Enter",
+              run: () => {
+                if (!onRunRef.current) return false;
+                onRunRef.current();
+                return true;
+              },
+            },
+            ...defaultKeymap,
+            ...historyKeymap,
+            indentWithTab,
+          ]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              onChangeRef.current?.(update.state.doc.toString());
+            }
+          }),
           EditorView.contentAttributes.of({ "aria-label": label }),
         ],
       }),
     });
     return () => view.destroy();
-  }, [initialCode, label]);
+  }, [label]);
 
   return <div ref={host} data-testid="code-editor" className="h-full min-h-0 overflow-hidden bg-sunken" />;
-}
+});
