@@ -81,11 +81,11 @@ class GetPolicy(Contract):
 
 
 class GiveHint(Contract):
-    """Serve the next hint for the question in progress, from the curated ladder. The server picks the rung; you never write a hint yourself."""
+    """Serve the next hint from the curated ladder ONLY when the candidate explicitly asks for a hint or says they are stuck. Never call this when the candidate is making progress or proposing an initial approach."""
 
 
 class AdvanceQuestion(Contract):
-    """Move the session to the next question once the candidate has answered the current one. Refused when the answer is empty or the questions are done."""
+    """Move the session to the next question ONLY after the current question is fully finished: for a coding question, the candidate must have implemented Python code in the editor (not just described an approach) and discussed complexity, OR explicitly asked to skip/move on. Never call this if you are still asking a follow-up question."""
 
 
 class FindQuestions(Contract):

@@ -8,6 +8,13 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+class RunCodeIn(BaseModel):
+    """Candidate code submission for POST /api/v1/sessions/{id}/run."""
+
+    code: str = Field(min_length=1, max_length=20000, pattern=r"^[^\x00]+$")
+    question_id: str | None = Field(default=None, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
 class RunOut(BaseModel):
     question_id: str
     status: Literal["passed", "failed", "timeout", "error"]
@@ -24,3 +31,16 @@ class RunOut(BaseModel):
         if any(len(reason) > 200 for reason in self.failures):
             raise ValueError("a failure reason is longer than 200 characters")
         return self
+
+
+class ExampleRunOut(BaseModel):
+    """Result of running candidate code against the public example input only (safe stdout + return)."""
+
+    question_id: str
+    status: Literal["passed", "failed", "timeout", "error"]
+    passed: bool
+    input_preview: str = ""
+    returned: str | None = None
+    expected: str = ""
+    stdout: str = ""
+    message: str

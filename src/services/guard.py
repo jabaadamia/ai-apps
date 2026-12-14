@@ -53,22 +53,42 @@ def trim_unfinished(text: str) -> str:
     return text[:ends[-1].end()] if ends else ""
 
 
+def _is_duplicate_sentence(sentence: str, prior_tokens: list[list[str]]) -> bool:
+    """True when `sentence` repeats or closely paraphrases an earlier sentence in the same reply."""
+    tokens = _tokens(sentence)
+    if len(tokens) < 4:
+        return False
+    tok_set = set(tokens)
+    for prev in prior_tokens:
+        if prev == tokens:
+            return True
+        prev_set = set(prev)
+        overlap = len(tok_set & prev_set) / max(len(tok_set), len(prev_set))
+        if overlap >= 0.72:
+            return True
+    return False
+
+
 def safe_reply(text: str, forbidden: Iterable[str] = ()) -> str:
-    """Drop every sentence that repeats a forbidden passage, or return the fallback line."""
+    """Drop every sentence that repeats a forbidden passage or duplicates an earlier sentence."""
     text = (text or "").strip()
     if not text:
         return FALLBACK
     blocked: set[str] = set()
     for passage in forbidden:
         blocked |= shingles(passage)
-    kept = []
+    kept: list[str] = []
+    seen_tokens: list[list[str]] = []
     for sentence in _SENTENCE.split(text):
         sentence = sentence.strip()
         if not sentence or "```" in sentence:
             continue
         if blocked and shingles(sentence) & blocked:
             continue
+        if _is_duplicate_sentence(sentence, seen_tokens):
+            continue
         kept.append(sentence)
+        seen_tokens.append(_tokens(sentence))
     return " ".join(kept) or FALLBACK
 
 
@@ -91,6 +111,7 @@ class SentenceGate:
         for passage in forbidden:
             self._blocked |= shingles(passage)
         self._buffer = ""
+        self._seen_tokens: list[list[str]] = []
         self.kept = 0
 
     def _check(self, sentence: str) -> list[str]:
@@ -99,6 +120,9 @@ class SentenceGate:
             return []
         if self._blocked and shingles(sentence) & self._blocked:
             return []
+        if _is_duplicate_sentence(sentence, self._seen_tokens):
+            return []
+        self._seen_tokens.append(_tokens(sentence))
         self.kept += 1
         return [sentence]
 

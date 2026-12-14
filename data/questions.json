@@ -79,6 +79,44 @@
     "reference_solution": "def is_valid(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack"
   },
   {
+    "id": "product-except-self",
+    "kind": "coding",
+    "title": "Product of Array Except Self",
+    "difficulty": "medium",
+    "topics": ["arrays"],
+    "statement": "Implement product_except_self(nums). Given a list of integers nums, return a list where each element at index i is the product of all elements in nums except nums[i], in O(n) time without using division.",
+    "constraints": [
+      "2 <= len(nums) <= 10^5",
+      "Do not use the division operator"
+    ],
+    "examples": [
+      {
+        "input": "nums = [1, 2, 3, 4]",
+        "output": "[24, 12, 8, 6]",
+        "explanation": "Each position multiplies every other element."
+      },
+      {
+        "input": "nums = [-1, 1, 0, -3, 3]",
+        "output": "[0, 0, 9, 0, 0]"
+      }
+    ],
+    "hints": [
+      "Think of each output entry as the product of everything to its left multiplied by everything to its right.",
+      "Can you compute running prefix products in a forward pass, then fold suffix products in a backward pass?",
+      "Storing prefix products directly in the result array lets you avoid extra auxiliary arrays."
+    ],
+    "entry": "product_except_self",
+    "tests": [
+      {"args": [[1, 2, 3, 4]], "expect": [24, 12, 8, 6]},
+      {"args": [[-1, 1, 0, -3, 3]], "expect": [0, 0, 9, 0, 0]},
+      {"args": [[2, 3]], "expect": [3, 2]},
+      {"args": [[0, 0, 5]], "expect": [0, 0, 0]},
+      {"args": [[-2, -3, -4]], "expect": [12, 8, 6]},
+      {"args": [[5, 1, 2, 1, 4]], "expect": [8, 40, 20, 40, 10]}
+    ],
+    "reference_solution": "def product_except_self(nums):\n    n = len(nums)\n    out = [1] * n\n    prefix = 1\n    for i in range(n):\n        out[i] = prefix\n        prefix *= nums[i]\n    suffix = 1\n    for i in range(n - 1, -1, -1):\n        out[i] *= suffix\n        suffix *= nums[i]\n    return out"
+  },
+  {
     "id": "parking-lot",
     "kind": "oop-design",
     "title": "Parking Lot",

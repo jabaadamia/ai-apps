@@ -6,7 +6,14 @@ client = TestClient(app)
 
 # With no question_ids, a session gets the whole bank in bank order (start_session). Two design
 # questions joined the bank with find_questions (docs/decisions/0010-question-bank-search.md).
-EXPECTED_IDS = ["two-sum", "valid-parentheses", "parking-lot", "rate-limiter", "booking-system"]
+EXPECTED_IDS = [
+    "two-sum",
+    "valid-parentheses",
+    "product-except-self",
+    "parking-lot",
+    "rate-limiter",
+    "booking-system",
+]
 
 
 def test_create_session_returns_bank_questions() -> None:
@@ -28,7 +35,7 @@ def test_bank_shape_per_kind() -> None:
     resp = client.post("/api/v1/sessions", json={})
     assert resp.status_code == 201
     by_id = {q["id"]: q for q in resp.json()["questions"]}
-    for qid in ("two-sum", "valid-parentheses"):
+    for qid in ("two-sum", "valid-parentheses", "product-except-self"):
         question = by_id[qid]
         assert question["kind"] == "coding"
         assert len(question["examples"]) >= 1
