@@ -85,6 +85,11 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def user_hash(user_id: str) -> str:
+    """One-way SHA-256 of a user id for session ownership (never store raw user ids in sessions)."""
+    return hashlib.sha256(f"mockmate-user:{user_id}".encode("utf-8")).hexdigest()
+
+
 # ---------------------------------------------------------------- users and their store
 
 
@@ -220,12 +225,13 @@ def logout(store: UserStore, token: str | None) -> None:
         store.delete_session(token_hash(token))
 
 
-def delete_account(store: UserStore, token: str | None, password: str) -> None:
+def delete_account(store: UserStore, token: str | None, password: str) -> User:
     """Delete the signed-in person's account, after they confirm with their password.
 
     Needs both: the session says who is asking, the password proves it is really them (a cookie
     left on a shared computer is not enough). The account row goes, and its sign-in sessions with
     it. Raises NotSignedIn without a valid session, InvalidCredentials for a wrong password.
+    Returns the deleted User so callers can clean up owned ephemeral sessions.
     """
     user = current_user(store, token)
     if user is None:
@@ -234,6 +240,7 @@ def delete_account(store: UserStore, token: str | None, password: str) -> None:
     if found is None or not verify_password(password, found[1]):
         raise InvalidCredentials()
     store.delete_user(user.id)
+    return user
 
 
 # One store per process for keyless dev and CI; app startup swaps in Postgres when DATABASE_URL is set.
