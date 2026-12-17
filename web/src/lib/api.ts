@@ -86,6 +86,23 @@ export type QuestionOut = {
   deliverables: string[];
 };
 
+export type BankQuestionOut = QuestionOut & {
+  estimated_minutes: number;
+};
+
+export type QuestionListOut = {
+  total: number;
+  topics: string[];
+  questions: BankQuestionOut[];
+};
+
+export type QuestionListFilters = {
+  round?: "coding" | "oop-design";
+  difficulty?: "easy" | "medium" | "hard";
+  topic?: string;
+  q?: string;
+};
+
 export type SessionCreateIn = {
   question_ids?: string[];
   round?: "coding" | "oop-design" | "mixed";
@@ -378,4 +395,18 @@ export const sessionsApi = {
 export const helpApi = {
   ask: (question: string) =>
     request<HelpOut>("/api/v1/help", { method: "POST", body: JSON.stringify({ question }) }),
+};
+
+export const questionsApi = {
+  list: (filters: QuestionListFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.round) params.set("round", filters.round);
+    if (filters.difficulty) params.set("difficulty", filters.difficulty);
+    if (filters.topic) params.set("topic", filters.topic);
+    if (filters.q && filters.q.trim()) params.set("q", filters.q.trim());
+    const qs = params.toString();
+    return request<QuestionListOut>(qs ? `/api/v1/questions?${qs}` : "/api/v1/questions");
+  },
+  get: (questionId: string) =>
+    request<BankQuestionOut>(`/api/v1/questions/${encodeURIComponent(questionId)}`),
 };
