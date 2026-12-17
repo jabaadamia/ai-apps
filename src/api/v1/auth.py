@@ -215,9 +215,12 @@ def delete_me(
     if not ip_decision.allowed:
         return _rate_limited(request, "ip", ip_decision)
     try:
-        auth.delete_account(store, session, payload.password)
+        deleted_user = auth.delete_account(store, session, payload.password)
     except NotSignedIn:
         return error_response(401, "Not signed in.", field="session")
     except InvalidCredentials:
         return error_response(401, "That password is incorrect. Your account was not deleted.", field="password")
+    session_store = getattr(request.app.state, "store", None)
+    if session_store is not None and hasattr(session_store, "delete_by_user_hash"):
+        session_store.delete_by_user_hash(auth.user_hash(deleted_user.id))
     return _cleared()

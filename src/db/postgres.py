@@ -141,10 +141,10 @@ class PostgresSessionStore:
                     cur.execute(
                         """
                         INSERT INTO sessions (
-                            id, status, question_ids, current_index, hints_used,
+                            id, user_hash, status, question_ids, current_index, hints_used,
                             time_budget_minutes, created_at, updated_at, expires_at, ended_at
                         )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (id) DO UPDATE SET
                             status = EXCLUDED.status,
                             question_ids = EXCLUDED.question_ids,
@@ -157,6 +157,7 @@ class PostgresSessionStore:
                         """,
                         (
                             session.id,
+                            session.user_hash,
                             session.status,
                             Jsonb(question_ids),
                             session.current_index,
@@ -206,7 +207,7 @@ class PostgresSessionStore:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT id, status, question_ids, current_index, hints_used,
+                    SELECT id, user_hash, status, question_ids, current_index, hints_used,
                            time_budget_minutes, created_at, ended_at
                     FROM sessions
                     WHERE id = %s AND expires_at > %s
@@ -218,6 +219,7 @@ class PostgresSessionStore:
                     return None
                 (
                     sid,
+                    owner_hash,
                     status,
                     question_ids,
                     current_index,
@@ -274,6 +276,7 @@ class PostgresSessionStore:
             created_at=_format_ts(created_at),
             time_budget_minutes=time_budget_minutes,
             ended_at=_format_ts(ended_at) if ended_at is not None else None,
+            user_hash=owner_hash,
         )
 
     def expire(self) -> int:
@@ -295,6 +298,14 @@ class PostgresSessionStore:
                     cur.execute("DELETE FROM sessions WHERE id = %s", (session_id,))
                     session_count = cur.rowcount or 0
         return {"sessions": session_count, "turns": turn_count if session_count else 0}
+
+    def delete_by_user_hash(self, user_hash: str) -> int:
+        """Hard-delete all interview sessions owned by `user_hash` (turns and reports cascade)."""
+        with self._pool.connection() as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM sessions WHERE user_hash = %s", (user_hash,))
+                    return cur.rowcount or 0
 
     def save_report(
         self,

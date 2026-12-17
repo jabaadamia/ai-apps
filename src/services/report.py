@@ -299,9 +299,14 @@ def _build_report(
     )
 
 
-def get_report(store: SessionStore, session_id: str) -> ReportOut:
+def get_report(
+    store: SessionStore,
+    session_id: str,
+    *,
+    owner_hash: str | None = None,
+) -> ReportOut:
     """Return a previously generated report, or raise UnknownSessionError / ReportNotFoundError."""
-    get_session(store, session_id)
+    get_session(store, session_id, owner_hash=owner_hash)
     stored = store.get_report(session_id)
     if stored is None:
         raise ReportNotFoundError(session_id)
@@ -313,13 +318,14 @@ def generate_report(
     session_id: str,
     *,
     llm: Callable | None = None,
+    owner_hash: str | None = None,
 ) -> ReportOut:
     """Grade a session and persist the schema-valid rubric report (AC3).
 
     Idempotent: if a report already exists for `session_id`, returns it without calling the model.
     On model failure, raises `ReportUnavailable` and leaves the session unchanged.
     """
-    session = get_session(store, session_id)
+    session = get_session(store, session_id, owner_hash=owner_hash)
     existing = store.get_report(session_id)
     if existing is not None:
         return ReportOut.model_validate(existing)

@@ -228,13 +228,14 @@ def transcribe_answer(
     filename: str = "answer.webm",
     stt: Callable | None = None,
     double_pass: bool | None = None,
+    owner_hash: str | None = None,
 ) -> TranscribeResult:
     """Transcribe push-to-talk audio in memory and route it through `decide()` (AC6).
 
     Never saves audio and never writes to session turns: the candidate submits the accepted or
     confirmed transcript on `POST /api/v1/sessions/{id}/turn` with `mode="voice"`.
     """
-    session = get_session(store, session_id)
+    session = get_session(store, session_id, owner_hash=owner_hash)
     safe_name = _sanitize_filename(filename)
     audio_bytes = _decode_audio(audio_b64)
 

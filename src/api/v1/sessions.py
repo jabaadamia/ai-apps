@@ -1,9 +1,10 @@
 import json
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from src import runner
+from src.api.v1.auth import COOKIE as AUTH_COOKIE
 from src.contracts import RunTests
 from src.llm import complete, complete_tools, complete_voice, stream, transcribe
 from src.schemas.errors import error_body
@@ -19,6 +20,7 @@ from src.schemas.sessions import (
     TurnCreate,
     TurnOut,
 )
+from src.services import auth as auth_service
 from src.services.confidence import (
     AudioInputError,
     TranscriptionUnavailable,
@@ -55,6 +57,22 @@ def get_store(request: Request) -> SessionStore:
     return request.app.state.store
 
 
+def get_caller_user_hash(
+    request: Request,
+    session_cookie: str | None = Cookie(default=None, alias=AUTH_COOKIE),
+) -> str | None:
+    """Derive the signed-in caller's hashed user id strictly from the httpOnly sign-in cookie.
+
+    Returns None for guest requests or expired/invalid cookies. Never reads identity from headers,
+    request bodies, or model tool arguments.
+    """
+    user_store = getattr(request.app.state, "user_store", None)
+    if user_store is None or not session_cookie:
+        return None
+    user = auth_service.current_user(user_store, session_cookie)
+    return auth_service.user_hash(user.id) if user is not None else None
+
+
 def get_llm():
     """The model the turn endpoint calls. Tests override this dependency, never the network."""
     return complete_tools
@@ -88,7 +106,11 @@ def get_voice_llm():
 
 
 @router.post("", response_model=SessionOut, status_code=201)
-def create_session(payload: SessionCreate, store: SessionStore = Depends(get_store)):
+def create_session(
+    payload: SessionCreate,
+    store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
+):
     try:
         session = start_session(
             store,
@@ -97,6 +119,7 @@ def create_session(payload: SessionCreate, store: SessionStore = Depends(get_sto
             difficulty=payload.difficulty,
             topics=payload.topics,
             time_budget_minutes=payload.time_budget_minutes,
+            user_hash=owner_hash,
         )
     except SessionInputError as exc:
         return JSONResponse(status_code=422, content=error_body(str(exc), field=exc.field))
@@ -104,28 +127,40 @@ def create_session(payload: SessionCreate, store: SessionStore = Depends(get_sto
 
 
 @router.get("/{session_id}", response_model=SessionDetailOut)
-def read_session(session_id: str, store: SessionStore = Depends(get_store)):
+def read_session(
+    session_id: str,
+    store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
+):
     try:
-        session = get_session(store, session_id)
+        session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return to_detail_out(session)
 
 
 @router.get("/{session_id}/transcript", response_model=TranscriptOut)
-def read_transcript(session_id: str, store: SessionStore = Depends(get_store)):
+def read_transcript(
+    session_id: str,
+    store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
+):
     try:
-        session = get_session(store, session_id)
+        session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return to_transcript_out(session)
 
 
 @router.delete("/{session_id}", status_code=204)
-def remove_session(session_id: str, store: SessionStore = Depends(get_store)):
+def remove_session(
+    session_id: str,
+    store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
+):
     """Hard-delete a session and its turns immediately (docs/state-contract.md, B3)."""
     try:
-        delete_session(store, session_id)
+        delete_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     return Response(status_code=204)
@@ -136,6 +171,7 @@ def transcribe_session_audio(
     session_id: str,
     payload: TranscribeIn,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
     stt=Depends(get_stt_llm),
 ):
     """Transcribe push-to-talk audio in memory and apply the confidence policy (AC6)."""
@@ -146,6 +182,7 @@ def transcribe_session_audio(
             audio_b64=payload.audio_b64,
             filename=payload.filename,
             stt=stt,
+            owner_hash=owner_hash,
         )
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
@@ -171,6 +208,7 @@ def create_turn(
     session_id: str,
     payload: TurnCreate,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
     llm=Depends(get_llm),
     voice_llm=Depends(get_voice_llm),
 ):
@@ -184,6 +222,7 @@ def create_turn(
             mode=payload.mode,
             voice=payload.voice,
             voice_llm=voice_llm,
+            owner_hash=owner_hash,
         )
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
@@ -212,6 +251,7 @@ def create_turn_stream(
     session_id: str,
     payload: TurnCreate,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
     llm=Depends(get_stream_llm),
 ):
     """The same turn as POST /turn, streamed (AC9, docs/decisions/0008).
@@ -236,6 +276,7 @@ def create_turn_stream(
             answer=payload.answer,
             code_snapshot=payload.code_snapshot,
             llm=llm,
+            owner_hash=owner_hash,
         )
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
@@ -247,10 +288,11 @@ def run_session_code(
     session_id: str,
     payload: RunCodeIn,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
 ):
     """Run hidden tests for the current (or specified) coding question in this session."""
     try:
-        session = get_session(store, session_id)
+        session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
 
@@ -285,10 +327,11 @@ def run_session_example(
     session_id: str,
     payload: RunCodeIn,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
 ):
     """Run candidate code on the public example input only, returning stdout and returned value."""
     try:
-        session = get_session(store, session_id)
+        session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
 
@@ -335,11 +378,12 @@ def run_session_example(
 def create_report(
     session_id: str,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
     llm=Depends(get_report_llm),
 ):
     """Generate (or return the existing) final rubric report for a session (AC3)."""
     try:
-        return generate_report(store, session_id, llm=llm)
+        return generate_report(store, session_id, llm=llm, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
     except ReportUnavailable as exc:
@@ -350,9 +394,10 @@ def create_report(
 def read_report(
     session_id: str,
     store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
 ):
     """Read a previously generated rubric report for a session (AC3)."""
     try:
-        return get_report(store, session_id)
+        return get_report(store, session_id, owner_hash=owner_hash)
     except (UnknownSessionError, ReportNotFoundError) as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))

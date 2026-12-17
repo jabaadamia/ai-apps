@@ -16,6 +16,7 @@ passed the guard leave the server, and the turn is recorded once, after the stre
 """
 from __future__ import annotations
 
+import hmac
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass, field
@@ -131,12 +132,14 @@ class Session:
     created_at: str = ""
     time_budget_minutes: int = DEFAULT_TIME_BUDGET_MINUTES
     ended_at: str | None = None
+    user_hash: str | None = None
 
 
 class SessionStore(Protocol):
     def save(self, session: Session) -> None: ...
     def get(self, session_id: str) -> Session | None: ...
     def delete(self, session_id: str) -> dict[str, int]: ...
+    def delete_by_user_hash(self, user_hash: str) -> int: ...
     def save_report(
         self,
         session_id: str,
@@ -165,6 +168,17 @@ class InMemorySessionStore:
             return {"sessions": 0, "turns": 0}
         return {"sessions": 1, "turns": len(session.turns)}
 
+    def delete_by_user_hash(self, user_hash: str) -> int:
+        owned = [
+            sid
+            for sid, sess in self._sessions.items()
+            if sess.user_hash is not None and hmac.compare_digest(sess.user_hash, user_hash)
+        ]
+        for sid in owned:
+            self._sessions.pop(sid, None)
+            self._reports.pop(sid, None)
+        return len(owned)
+
     def save_report(
         self,
         session_id: str,
@@ -188,6 +202,7 @@ def start_session(
     difficulty: str | None = None,
     topics: list[str] | None = None,
     time_budget_minutes: int | None = None,
+    user_hash: str | None = None,
 ) -> Session:
     questions = bank if bank is not None else load_bank()
     by_id = {question["id"]: question for question in questions}
@@ -224,21 +239,47 @@ def start_session(
         questions=picked,
         created_at=now(),
         time_budget_minutes=budget,
+        user_hash=user_hash,
     )
     store.save(session)
     return session
 
 
-def get_session(store: SessionStore, session_id: str) -> Session:
-    """Load an existing session or raise UnknownSessionError."""
+def _check_ownership(session: Session, owner_hash: str | None) -> None:
+    """Enforce session ownership (Audit B1 #5b).
+
+    - Guest sessions (`session.user_hash is None`) remain accessible by session id.
+    - User-owned sessions require a matching hashed caller id derived from the httpOnly cookie.
+    - Denials raise `UnknownSessionError` (404) so callers cannot enumerate other users' session ids.
+    """
+    if session.user_hash is None:
+        return
+    if owner_hash is None or not hmac.compare_digest(session.user_hash, owner_hash):
+        raise UnknownSessionError(session.id)
+
+
+def get_session(
+    store: SessionStore,
+    session_id: str,
+    *,
+    owner_hash: str | None = None,
+) -> Session:
+    """Load an existing session after checking ownership, or raise UnknownSessionError."""
     session = store.get(session_id)
     if session is None:
         raise UnknownSessionError(session_id)
+    _check_ownership(session, owner_hash)
     return session
 
 
-def delete_session(store: SessionStore, session_id: str) -> dict[str, int]:
-    """Hard-delete a session and its turns, or raise UnknownSessionError if absent."""
+def delete_session(
+    store: SessionStore,
+    session_id: str,
+    *,
+    owner_hash: str | None = None,
+) -> dict[str, int]:
+    """Hard-delete a session and its turns after verifying ownership, or raise UnknownSessionError."""
+    get_session(store, session_id, owner_hash=owner_hash)
     deleted = store.delete(session_id)
     if deleted["sessions"] == 0:
         raise UnknownSessionError(session_id)
@@ -594,10 +635,10 @@ def _record(store: SessionStore, session: Session, turn: Turn, step: dict[str, A
 
 def _begin(store: SessionStore, session_id: str, answer: str,
            code_snapshot: str | None,
-           mode: Literal["typed", "voice"] = "typed") -> tuple[Session, dict | None, Turn]:
-    session = store.get(session_id)
-    if session is None:
-        raise UnknownSessionError(session_id)
+           mode: Literal["typed", "voice"] = "typed",
+           *,
+           owner_hash: str | None = None) -> tuple[Session, dict | None, Turn]:
+    session = get_session(store, session_id, owner_hash=owner_hash)
     question = current_question(session)
     turn = Turn(
         index=len(session.turns),
@@ -666,6 +707,7 @@ def submit_turn(
     mode: Literal["typed", "voice"] = "typed",
     voice: str = "sage",
     voice_llm: Callable | None = None,
+    owner_hash: str | None = None,
 ) -> TurnResult:
     """Record one turn and return the next step (and spoken audio when mode == 'voice', AC8).
 
@@ -674,7 +716,9 @@ def submit_turn(
     questions run out, complete. Silence never advances because advance_question refuses it.
     """
     answer = answer or ""
-    session, question, turn = _begin(store, session_id, answer, code_snapshot, mode=mode)
+    session, question, turn = _begin(
+        store, session_id, answer, code_snapshot, mode=mode, owner_hash=owner_hash
+    )
 
     def _complete_without_model(step: dict[str, Any], *, mark_ended: bool = False) -> TurnResult:
         audio = None
@@ -741,6 +785,8 @@ def submit_turn_stream(
     answer: str = "",
     code_snapshot: str | None = None,
     llm: Callable | None = None,
+    *,
+    owner_hash: str | None = None,
 ) -> Generator[tuple[str, dict], None, None]:
     """submit_turn(), streamed (docs/decisions/0008-stream-sentences-after-the-guard.md).
 
@@ -754,7 +800,9 @@ def submit_turn_stream(
     raises UnknownSessionError here and the endpoint can still answer 404 before streaming.
     """
     answer = answer or ""
-    session, question, turn = _begin(store, session_id, answer, code_snapshot)
+    session, question, turn = _begin(
+        store, session_id, answer, code_snapshot, owner_hash=owner_hash
+    )
     return _stream_turn(store, session, question, turn, answer, code_snapshot, llm)
 
 
