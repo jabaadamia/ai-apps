@@ -21,7 +21,7 @@ from src.tools import tools_for
 
 BANK = load_bank()
 DESIGN = ["parking-lot", "rate-limiter", "booking-system"]
-CODING = ["two-sum", "valid-parentheses", "product-except-self"]
+CODING = ["two-sum", "valid-parentheses", "product-except-self", "merge-intervals", "find-anagrams"]
 EASY_CODING = ["two-sum", "valid-parentheses"]
 PRIVATE = {"hints", "tests", "reference_solution", "entry"}
 
@@ -80,10 +80,10 @@ def test_the_two_new_design_questions_are_in_the_bank():
         ({"kind": "coding"}, CODING),
         ({"kind": "oop-design"}, DESIGN),
         ({"difficulty": "easy"}, EASY_CODING),
-        ({"difficulty": "medium"}, ["product-except-self", "parking-lot", "rate-limiter"]),
+        ({"difficulty": "medium"}, ["product-except-self", "merge-intervals", "find-anagrams", "parking-lot", "rate-limiter"]),
         ({"difficulty": "hard"}, ["booking-system"]),
         ({"topic": "stack"}, ["valid-parentheses"]),
-        ({"topic": "hash-map"}, ["two-sum"]),
+        ({"topic": "hash-map"}, ["two-sum", "find-anagrams"]),
         ({"topic": "system-design"}, DESIGN),
     ],
     ids=lambda v: json.dumps(v) if isinstance(v, dict) else "",
@@ -100,7 +100,7 @@ def test_one_filter_on_its_own(arguments, expected):
         ({"kind": "oop-design", "difficulty": "medium"}, ["parking-lot", "rate-limiter"]),
         ({"kind": "oop-design", "difficulty": "hard", "topic": "oop"}, ["booking-system"]),
         ({"kind": "coding", "difficulty": "easy", "topic": "strings"}, ["valid-parentheses"]),
-        ({"kind": "coding", "difficulty": "medium"}, ["product-except-self"]),
+        ({"kind": "coding", "difficulty": "medium"}, ["product-except-self", "merge-intervals", "find-anagrams"]),
     ],
 )
 def test_filters_combine_as_and(arguments, expected):
