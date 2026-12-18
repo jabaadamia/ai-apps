@@ -125,12 +125,50 @@ def test_save_persists_only_question_ids_never_solutions_hints_or_tests():
         assert hint not in all_params
     assert "11, 15" not in all_params  # hidden test input
 
-    # user_hash stored on insert (immutable on conflict), time_budget_minutes, and expires_at (fixed_now + 24h)
+    # user_hash stored on insert (immutable on conflict), time_budget_minutes, and owned sessions persist (expires_at=None)
     insert_sql, session_params = pool.cursor.executed[0]
     assert "user_hash = EXCLUDED.user_hash" not in insert_sql
     assert session_params[1] == "a" * 64
     assert session_params[6] == 25
-    assert session_params[9] == fixed_now + timedelta(hours=24)
+    assert session_params[9] is None
+
+
+def test_guest_sessions_receive_24h_ttl_while_owned_sessions_never_expire():
+    bank = load_bank()
+    two_sum = next(q for q in bank if q["id"] == "two-sum")
+    fixed_now = datetime(2026, 12, 1, 15, 0, 0, tzinfo=TBILISI)
+    pool = FakePool()
+    store = PostgresSessionStore(pool, ttl_hours=24, bank_loader=lambda: bank, clock=lambda: fixed_now)
+
+    guest_session = Session(
+        id="sess_guest",
+        status="in_progress",
+        questions=[two_sum],
+        created_at=fixed_now.isoformat(),
+        user_hash=None,
+    )
+    owned_session = Session(
+        id="sess_owned",
+        status="in_progress",
+        questions=[two_sum],
+        created_at=fixed_now.isoformat(),
+        user_hash="d" * 64,
+    )
+    store.save(guest_session)
+    store.save(owned_session)
+
+    _, guest_params = pool.cursor.executed[0]
+    _, owned_params = pool.cursor.executed[1]
+    assert guest_params[1] is None
+    assert guest_params[9] == fixed_now + timedelta(hours=24)
+    assert owned_params[1] == "d" * 64
+    assert owned_params[9] is None
+
+    # Schema allows NULL expires_at and migrates existing tables idempotently
+    from pathlib import Path
+    schema_sql = Path("src/db/schema.sql").read_text(encoding="utf-8")
+    assert "expires_at          TIMESTAMPTZ," in schema_sql
+    assert "ALTER TABLE sessions ALTER COLUMN expires_at DROP NOT NULL" in schema_sql
 
 
 def test_get_filters_by_expiry_and_hydrates_questions_from_bank():
@@ -157,6 +195,7 @@ def test_get_filters_by_expiry_and_hydrates_questions_from_bank():
     assert loaded.turns[0].mode == "typed"
     assert loaded.turns[0].step_type == "reply"
     assert loaded.turns[0].interviewer_text == "Good start. What is the complexity?"
+    assert "user_hash IS NOT NULL" in pool.cursor.executed[0][0]
     assert "expires_at > %s" in pool.cursor.executed[0][0]
     assert pool.cursor.executed[0][1] == ("sess_abc", fixed_now)
 
@@ -186,11 +225,47 @@ def test_expire_and_delete_hard_delete_rows_and_return_counts():
     store = PostgresSessionStore(pool, clock=lambda: fixed_now)
 
     assert store.expire() == 3
-    assert "DELETE FROM sessions WHERE expires_at <= %s" in pool.cursor.executed[0][0]
+    assert "DELETE FROM sessions WHERE user_hash IS NULL AND expires_at IS NOT NULL AND expires_at <= %s" in pool.cursor.executed[0][0]
     assert store.delete("sess_abc") == {"sessions": 1, "turns": 4}
     assert store.delete_by_user_hash("c" * 64) == 2
     assert "DELETE FROM sessions WHERE user_hash = %s" in pool.cursor.executed[3][0]
     assert pool.cursor.executed[3][1] == ("c" * 64,)
+
+
+def test_list_by_user_hash_hydrates_summaries_with_report_and_turn_counts():
+    bank = load_bank()
+    t1 = datetime(2026, 12, 1, 15, 0, 0, tzinfo=TBILISI)
+    t2 = datetime(2026, 12, 2, 16, 30, 0, tzinfo=TBILISI)
+    pool = FakePool([
+        [
+            ("sess_2", "a" * 64, "completed", ["two-sum"], 1, {}, 30, t2, t2, t2, 4, True, 4.25),
+            ("sess_1", "a" * 64, "in_progress", ["parking-lot"], 0, {}, 30, t1, t1, None, 1, False, None),
+        ],
+    ])
+    store = PostgresSessionStore(pool, bank_loader=lambda: bank, clock=lambda: t2)
+
+    records = store.list_by_user_hash("a" * 64)
+    assert len(records) == 2
+    sql, params = pool.cursor.executed[0]
+    assert "WHERE s.user_hash = %s" in sql
+    assert "ORDER BY s.created_at DESC" in sql
+    assert params == ("a" * 64,)
+
+    first, second = records
+    assert first.session.id == "sess_2"
+    assert first.session.status == "completed"
+    assert [q["title"] for q in first.session.questions] == ["Two Sum"]
+    assert first.turn_count == 4
+    assert first.has_report is True
+    assert first.overall_score == 4.25
+    assert first.session.ended_at is not None
+
+    assert second.session.id == "sess_1"
+    assert second.session.status == "in_progress"
+    assert [q["title"] for q in second.session.questions] == ["Parking Lot"]
+    assert second.turn_count == 1
+    assert second.has_report is False
+    assert second.overall_score is None
 
 
 # ---------------------------------------------------------------- create_store & fail-loud config

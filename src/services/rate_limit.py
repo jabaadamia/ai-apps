@@ -25,6 +25,8 @@ from fastapi import Request
 DEFAULT_WINDOW_SECONDS = 60
 DEFAULT_IP_LIMIT = 20
 DEFAULT_ACCOUNT_LIMIT = 10
+DEFAULT_GUEST_SESSION_WINDOW_SECONDS = 24 * 60 * 60
+DEFAULT_GUEST_SESSION_LIMIT = 1
 DEFAULT_MAX_KEYS = 10_000
 
 
@@ -51,6 +53,22 @@ def auth_rate_limits() -> AuthRateLimits:
         window_seconds=_positive_int("MOCKMATE_AUTH_RATE_LIMIT_WINDOW_S", DEFAULT_WINDOW_SECONDS),
         ip_limit=_positive_int("MOCKMATE_AUTH_RATE_LIMIT_IP", DEFAULT_IP_LIMIT),
         account_limit=_positive_int("MOCKMATE_AUTH_RATE_LIMIT_ACCOUNT", DEFAULT_ACCOUNT_LIMIT),
+    )
+
+
+@dataclass(frozen=True)
+class GuestSessionRateLimits:
+    window_seconds: int
+    ip_limit: int
+
+
+def guest_session_rate_limits() -> GuestSessionRateLimits:
+    """Resolve guest session creation limit from env vars (default: 1 session per 24h per IP)."""
+    return GuestSessionRateLimits(
+        window_seconds=_positive_int(
+            "MOCKMATE_GUEST_SESSION_WINDOW_S", DEFAULT_GUEST_SESSION_WINDOW_SECONDS
+        ),
+        ip_limit=_positive_int("MOCKMATE_GUEST_SESSION_LIMIT", DEFAULT_GUEST_SESSION_LIMIT),
     )
 
 

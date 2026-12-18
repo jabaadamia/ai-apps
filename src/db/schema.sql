@@ -14,12 +14,17 @@ CREATE TABLE IF NOT EXISTS sessions (
     time_budget_minutes INTEGER NOT NULL DEFAULT 30,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
-    expires_at          TIMESTAMPTZ NOT NULL,
+    expires_at          TIMESTAMPTZ,
     ended_at            TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at);
+-- Idempotent migration: signed-in sessions (user_hash IS NOT NULL) persist until deleted,
+-- while anonymous guest sessions (user_hash IS NULL) keep a 24h TTL.
+ALTER TABLE sessions ALTER COLUMN expires_at DROP NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at) WHERE expires_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_sessions_user_hash ON sessions (user_hash) WHERE user_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_sessions_user_hash_created ON sessions (user_hash, created_at DESC) WHERE user_hash IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS turns (
     id                  BIGSERIAL PRIMARY KEY,

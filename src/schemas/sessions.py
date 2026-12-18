@@ -44,6 +44,39 @@ class SessionOut(BaseModel):
     questions: list[QuestionOut]
 
 
+class SessionQuestionSummaryOut(BaseModel):
+    """Safe question preview inside a session list entry (never hints, solutions, or hidden tests)."""
+
+    id: str
+    title: str
+    kind: str
+    difficulty: str
+
+
+class SessionSummaryOut(BaseModel):
+    """One persistent session entry returned by GET /api/v1/sessions."""
+
+    session_id: str
+    status: str
+    created_at: str
+    updated_at: str
+    ended_at: str | None = None
+    time_budget_minutes: int
+    current_index: int
+    question_count: int
+    questions: list[SessionQuestionSummaryOut]
+    turn_count: int
+    has_report: bool
+    overall_score: float | None = None
+
+
+class SessionListOut(BaseModel):
+    """Owner-scoped session & report list returned by GET /api/v1/sessions."""
+
+    sessions: list[SessionSummaryOut]
+    total: int
+
+
 TurnMode = Literal["typed", "voice"]
 VoiceName = Literal["alloy", "echo", "shimmer", "ash", "ballad", "coral", "sage", "verse"]
 
