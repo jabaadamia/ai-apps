@@ -10,6 +10,8 @@ EXPECTED_IDS = [
     "two-sum",
     "valid-parentheses",
     "product-except-self",
+    "merge-intervals",
+    "find-anagrams",
     "parking-lot",
     "rate-limiter",
     "booking-system",
@@ -35,7 +37,7 @@ def test_bank_shape_per_kind() -> None:
     resp = client.post("/api/v1/sessions", json={})
     assert resp.status_code == 201
     by_id = {q["id"]: q for q in resp.json()["questions"]}
-    for qid in ("two-sum", "valid-parentheses", "product-except-self"):
+    for qid in ("two-sum", "valid-parentheses", "product-except-self", "merge-intervals", "find-anagrams"):
         question = by_id[qid]
         assert question["kind"] == "coding"
         assert len(question["examples"]) >= 1

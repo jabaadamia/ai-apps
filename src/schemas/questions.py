@@ -9,3 +9,21 @@ class FindQuestionsOut(BaseModel):
 
     total: int  # every match, before `limit` cut the list
     questions: list[QuestionOut]
+
+
+class BankQuestionOut(QuestionOut):
+    """Candidate-safe bank item for browsing and picking questions (GET /api/v1/questions).
+
+    Inherits QuestionOut and omits private bank fields: reference_solution, hints, hidden tests,
+    entry, and scoring notes never leave the server.
+    """
+
+    estimated_minutes: int
+
+
+class QuestionListOut(BaseModel):
+    """Response shape for GET /api/v1/questions."""
+
+    total: int
+    topics: list[str]
+    questions: list[BankQuestionOut]

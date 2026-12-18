@@ -117,6 +117,83 @@
     "reference_solution": "def product_except_self(nums):\n    n = len(nums)\n    out = [1] * n\n    prefix = 1\n    for i in range(n):\n        out[i] = prefix\n        prefix *= nums[i]\n    suffix = 1\n    for i in range(n - 1, -1, -1):\n        out[i] *= suffix\n        suffix *= nums[i]\n    return out"
   },
   {
+    "id": "merge-intervals",
+    "kind": "coding",
+    "title": "Merge Intervals",
+    "difficulty": "medium",
+    "topics": ["arrays"],
+    "statement": "Implement merge_intervals(intervals). Given a list of intervals where each interval is [start, end], merge all overlapping intervals and return a list of the non-overlapping intervals sorted by start value.",
+    "constraints": [
+      "1 <= len(intervals) <= 10^4",
+      "Each interval is [start, end] with start <= end"
+    ],
+    "examples": [
+      {
+        "input": "intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]",
+        "output": "[[1, 6], [8, 10], [15, 18]]",
+        "explanation": "Intervals [1, 3] and [2, 6] overlap and merge into [1, 6]."
+      },
+      {
+        "input": "intervals = [[1, 4], [4, 5]]",
+        "output": "[[1, 5]]",
+        "explanation": "Touching endpoints count as overlapping."
+      }
+    ],
+    "hints": [
+      "What ordering makes overlapping ranges sit adjacent to one another during a linear scan?",
+      "Arrange the input by opening coordinate first, then inspect only the latest active range.",
+      "When the next opening value does not exceed the active closing value, extend that closing boundary with the larger endpoint."
+    ],
+    "entry": "merge_intervals",
+    "tests": [
+      {"args": [[[1, 3], [2, 6], [8, 10], [15, 18]]], "expect": [[1, 6], [8, 10], [15, 18]]},
+      {"args": [[[1, 4], [4, 5]]], "expect": [[1, 5]]},
+      {"args": [[[5, 7], [1, 3], [2, 4]]], "expect": [[1, 4], [5, 7]]},
+      {"args": [[[1, 10], [2, 5], [3, 7]]], "expect": [[1, 10]]},
+      {"args": [[[-5, -1], [-3, 2], [4, 6]]], "expect": [[-5, 2], [4, 6]]},
+      {"args": [[[7, 9]]], "expect": [[7, 9]]}
+    ],
+    "reference_solution": "def merge_intervals(intervals):\n    ordered = sorted(intervals, key=lambda pair: (pair[0], pair[1]))\n    merged = [list(ordered[0])]\n    for start, end in ordered[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged"
+  },
+  {
+    "id": "find-anagrams",
+    "kind": "coding",
+    "title": "Find All Anagrams in a String",
+    "difficulty": "medium",
+    "topics": ["strings", "hash-map"],
+    "statement": "Implement find_anagrams(s, p). Given two lowercase strings s and p, return a sorted list of all start indices in s where an anagram of p begins.",
+    "constraints": [
+      "1 <= len(s), len(p) <= 3 * 10^4",
+      "s and p consist of lowercase English letters"
+    ],
+    "examples": [
+      {
+        "input": "s = \"cbaebabacd\", p = \"abc\"",
+        "output": "[0, 6]",
+        "explanation": "Substrings 'cba' at index 0 and 'bac' at index 6 are anagrams of 'abc'."
+      },
+      {
+        "input": "s = \"abab\", p = \"ab\"",
+        "output": "[0, 1, 2]"
+      }
+    ],
+    "hints": [
+      "Two equal-length substrings are anagrams when their letter frequencies match.",
+      "Slide a fixed-length frame across s so each step adds one incoming character and drops one outgoing character.",
+      "Maintain the active frame's frequency map and compare it against p's counts in O(1) time per shift."
+    ],
+    "entry": "find_anagrams",
+    "tests": [
+      {"args": ["cbaebabacd", "abc"], "expect": [0, 6]},
+      {"args": ["abab", "ab"], "expect": [0, 1, 2]},
+      {"args": ["xyz", "ab"], "expect": []},
+      {"args": ["ab", "abcd"], "expect": []},
+      {"args": ["aaabaa", "aa"], "expect": [0, 1, 4]},
+      {"args": ["bbaa", "ab"], "expect": [1]}
+    ],
+    "reference_solution": "def find_anagrams(s, p):\n    n, m = len(s), len(p)\n    if m > n:\n        return []\n    need = {}\n    for ch in p:\n        need[ch] = need.get(ch, 0) + 1\n    window = {}\n    result = []\n    for i, ch in enumerate(s):\n        window[ch] = window.get(ch, 0) + 1\n        if i >= m:\n            left = s[i - m]\n            window[left] -= 1\n            if window[left] == 0:\n                del window[left]\n        if window == need:\n            result.append(i - m + 1)\n    return result"
+  },
+  {
     "id": "parking-lot",
     "kind": "oop-design",
     "title": "Parking Lot",
