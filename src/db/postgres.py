@@ -23,7 +23,13 @@ from psycopg_pool import ConnectionPool
 from src import telemetry
 from src.ingest.bank import load_bank
 from src.llm import TBILISI
-from src.services.interview import InMemorySessionStore, Session, SessionStore, Turn
+from src.services.interview import (
+    InMemorySessionStore,
+    Session,
+    SessionStore,
+    SessionSummaryRecord,
+    Turn,
+)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 DEFAULT_TTL_HOURS = 24
@@ -128,9 +134,13 @@ class PostgresSessionStore:
                 return row is not None and row[0] == 1
 
     def save(self, session: Session) -> None:
-        """Atomically upsert the session row and all its turns, refreshing expires_at."""
+        """Atomically upsert the session row and all its turns.
+
+        Signed-in sessions (`user_hash is not None`) persist until deleted (`expires_at = None`).
+        Anonymous guest sessions (`user_hash is None`) keep a rolling 24h TTL (`expires_at`).
+        """
         now_dt = self._clock()
-        expires_at = now_dt + timedelta(hours=self._ttl_hours)
+        expires_at = None if session.user_hash is not None else now_dt + timedelta(hours=self._ttl_hours)
         created_at = session.created_at or now_dt.isoformat(timespec="seconds")
         # Persist question IDs only — never reference_solution, hints, or hidden tests.
         question_ids = [q["id"] for q in session.questions]
@@ -210,7 +220,7 @@ class PostgresSessionStore:
                     SELECT id, user_hash, status, question_ids, current_index, hints_used,
                            time_budget_minutes, created_at, ended_at
                     FROM sessions
-                    WHERE id = %s AND expires_at > %s
+                    WHERE id = %s AND (user_hash IS NOT NULL OR expires_at IS NULL OR expires_at > %s)
                     """,
                     (session_id, now_dt),
                 )
@@ -279,13 +289,103 @@ class PostgresSessionStore:
             user_hash=owner_hash,
         )
 
+    def list_by_user_hash(self, user_hash: str) -> list[SessionSummaryRecord]:
+        """List all persistent sessions owned by `user_hash`, newest first, with turn & report metadata."""
+        with self._pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        s.id,
+                        s.user_hash,
+                        s.status,
+                        s.question_ids,
+                        s.current_index,
+                        s.hints_used,
+                        s.time_budget_minutes,
+                        s.created_at,
+                        s.updated_at,
+                        s.ended_at,
+                        (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id) AS turn_count,
+                        (r.session_id IS NOT NULL) AS has_report,
+                        r.overall_score
+                    FROM sessions s
+                    LEFT JOIN reports r ON r.session_id = s.id
+                    WHERE s.user_hash = %s
+                    ORDER BY s.created_at DESC, s.id DESC
+                    """,
+                    (user_hash,),
+                )
+                rows = cur.fetchall()
+
+        by_id = {q["id"]: q for q in self._bank_loader()}
+        records: list[SessionSummaryRecord] = []
+        for row in rows:
+            (
+                sid,
+                owner_hash,
+                status,
+                question_ids,
+                current_index,
+                hints_used,
+                time_budget_minutes,
+                created_at,
+                updated_at,
+                ended_at,
+                turn_count,
+                has_report,
+                overall_score,
+            ) = row
+            if isinstance(question_ids, str):
+                question_ids = json.loads(question_ids)
+            if isinstance(hints_used, str):
+                hints_used = json.loads(hints_used)
+            questions = [
+                by_id.get(
+                    qid,
+                    {"id": qid, "title": qid, "kind": "unknown", "difficulty": "unknown"},
+                )
+                for qid in (question_ids or [])
+            ]
+            created_str = _format_ts(created_at)
+            updated_str = _format_ts(updated_at) if updated_at is not None else created_str
+            sess = Session(
+                id=sid,
+                status=status,
+                questions=questions,
+                current_index=current_index,
+                turns=[],
+                hints_used=dict(hints_used or {}),
+                created_at=created_str,
+                updated_at=updated_str,
+                time_budget_minutes=time_budget_minutes,
+                ended_at=_format_ts(ended_at) if ended_at is not None else None,
+                user_hash=owner_hash,
+            )
+            records.append(
+                SessionSummaryRecord(
+                    session=sess,
+                    updated_at=updated_str,
+                    turn_count=int(turn_count or 0),
+                    has_report=bool(has_report),
+                    overall_score=float(overall_score) if overall_score is not None else None,
+                )
+            )
+        return records
+
     def expire(self) -> int:
-        """Hard-delete expired sessions (turns and reports cascade). Returns deleted session count."""
+        """Hard-delete expired anonymous guest sessions (turns and reports cascade).
+
+        Signed-in sessions (`user_hash IS NOT NULL`) persist until explicitly deleted.
+        """
         now_dt = self._clock()
         with self._pool.connection() as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute("DELETE FROM sessions WHERE expires_at <= %s", (now_dt,))
+                    cur.execute(
+                        "DELETE FROM sessions WHERE user_hash IS NULL AND expires_at IS NOT NULL AND expires_at <= %s",
+                        (now_dt,),
+                    )
                     return cur.rowcount or 0
 
     def delete(self, session_id: str) -> dict[str, int]:
@@ -340,7 +440,8 @@ class PostgresSessionStore:
                     SELECT r.report_json
                     FROM reports r
                     JOIN sessions s ON s.id = r.session_id
-                    WHERE r.session_id = %s AND s.expires_at > %s
+                    WHERE r.session_id = %s
+                      AND (s.user_hash IS NOT NULL OR s.expires_at IS NULL OR s.expires_at > %s)
                     """,
                     (session_id, now_dt),
                 )

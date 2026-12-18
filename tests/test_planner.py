@@ -75,7 +75,9 @@ def test_planner_topic_filter_is_case_insensitive_and_fails_loudly_on_zero_match
         plan_questions(bank, time_budget_minutes=5)
 
 
-def test_create_session_endpoint_plans_and_validates_filters(client):
+def test_create_session_endpoint_plans_and_validates_filters(client, monkeypatch):
+    # This test fires multiple sequential planner requests from one TestClient IP; rate limiting is tested in test_sessions_list.py.
+    monkeypatch.setenv("MOCKMATE_GUEST_SESSION_LIMIT", "10")
     # Planned coding session via HTTP
     resp = client.post(
         "/api/v1/sessions",

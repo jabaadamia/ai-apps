@@ -35,7 +35,10 @@ from src.schemas.sessions import (
     QuestionOut,
     ServedHintOut,
     SessionDetailOut,
+    SessionListOut,
     SessionOut,
+    SessionQuestionSummaryOut,
+    SessionSummaryOut,
     TranscriptOut,
     TranscriptTurnOut,
     TurnOut,
@@ -105,6 +108,16 @@ class UnknownSessionError(LookupError):
         self.session_id = session_id
 
 
+class SessionCompletedError(ValueError):
+    """Raised when an active/mutating action targets a finished, read-only session."""
+
+    field = "status"
+
+    def __init__(self, session_id: str) -> None:
+        super().__init__("This session is finished and read-only.")
+        self.session_id = session_id
+
+
 class InterviewerUnavailable(RuntimeError):
     """The model could not be reached or did not answer. The turn was not recorded."""
 
@@ -130,14 +143,27 @@ class Session:
     turns: list[Turn] = field(default_factory=list)
     hints_used: dict[str, int] = field(default_factory=dict)
     created_at: str = ""
+    updated_at: str = ""
     time_budget_minutes: int = DEFAULT_TIME_BUDGET_MINUTES
     ended_at: str | None = None
     user_hash: str | None = None
 
 
+@dataclass(frozen=True)
+class SessionSummaryRecord:
+    """Lightweight owner-scoped session summary returned by SessionStore.list_by_user_hash."""
+
+    session: Session
+    updated_at: str
+    turn_count: int
+    has_report: bool
+    overall_score: float | None = None
+
+
 class SessionStore(Protocol):
     def save(self, session: Session) -> None: ...
     def get(self, session_id: str) -> Session | None: ...
+    def list_by_user_hash(self, user_hash: str) -> list[SessionSummaryRecord]: ...
     def delete(self, session_id: str) -> dict[str, int]: ...
     def delete_by_user_hash(self, user_hash: str) -> int: ...
     def save_report(
@@ -154,16 +180,48 @@ class InMemorySessionStore:
     def __init__(self) -> None:
         self._sessions: dict[str, Session] = {}
         self._reports: dict[str, dict[str, Any]] = {}
+        self._order: dict[str, int] = {}
+        self._seq: int = 0
 
     def save(self, session: Session) -> None:
+        if session.id not in self._order:
+            self._seq += 1
+            self._order[session.id] = self._seq
+        session.updated_at = now()
         self._sessions[session.id] = session
 
     def get(self, session_id: str) -> Session | None:
         return self._sessions.get(session_id)
 
+    def list_by_user_hash(self, user_hash: str) -> list[SessionSummaryRecord]:
+        owned = [
+            sess
+            for sess in self._sessions.values()
+            if sess.user_hash is not None and hmac.compare_digest(sess.user_hash, user_hash)
+        ]
+        owned.sort(
+            key=lambda s: (s.created_at or "", self._order.get(s.id, 0)),
+            reverse=True,
+        )
+        records: list[SessionSummaryRecord] = []
+        for sess in owned:
+            report = self._reports.get(sess.id)
+            overall = report.get("overall_score") if isinstance(report, dict) else None
+            records.append(
+                SessionSummaryRecord(
+                    session=sess,
+                    updated_at=sess.updated_at or sess.created_at,
+                    turn_count=len(sess.turns),
+                    has_report=report is not None,
+                    overall_score=float(overall) if overall is not None else None,
+                )
+            )
+        return records
+
     def delete(self, session_id: str) -> dict[str, int]:
         session = self._sessions.pop(session_id, None)
         self._reports.pop(session_id, None)
+        self._order.pop(session_id, None)
         if session is None:
             return {"sessions": 0, "turns": 0}
         return {"sessions": 1, "turns": len(session.turns)}
@@ -177,6 +235,7 @@ class InMemorySessionStore:
         for sid in owned:
             self._sessions.pop(sid, None)
             self._reports.pop(sid, None)
+            self._order.pop(sid, None)
         return len(owned)
 
     def save_report(
@@ -284,6 +343,45 @@ def delete_session(
     if deleted["sessions"] == 0:
         raise UnknownSessionError(session_id)
     return deleted
+
+
+def list_sessions(
+    store: SessionStore,
+    *,
+    owner_hash: str,
+) -> list[SessionSummaryRecord]:
+    """Return all sessions owned by `owner_hash`, newest first."""
+    return store.list_by_user_hash(owner_hash)
+
+
+def to_list_out(records: list[SessionSummaryRecord]) -> SessionListOut:
+    """Serialize owner-scoped session summaries without bank secrets or user identity."""
+    items = [
+        SessionSummaryOut(
+            session_id=rec.session.id,
+            status=rec.session.status,
+            created_at=rec.session.created_at,
+            updated_at=rec.updated_at or rec.session.created_at,
+            ended_at=rec.session.ended_at,
+            time_budget_minutes=rec.session.time_budget_minutes,
+            current_index=rec.session.current_index,
+            question_count=len(rec.session.questions),
+            questions=[
+                SessionQuestionSummaryOut(
+                    id=q["id"],
+                    title=q["title"],
+                    kind=q["kind"],
+                    difficulty=q["difficulty"],
+                )
+                for q in rec.session.questions
+            ],
+            turn_count=rec.turn_count,
+            has_report=rec.has_report,
+            overall_score=rec.overall_score,
+        )
+        for rec in records
+    ]
+    return SessionListOut(sessions=items, total=len(items))
 
 
 def to_out(session: Session) -> SessionOut:
@@ -732,8 +830,10 @@ def submit_turn(
         return _record(store, session, turn, step, audio=audio)
 
     if session.status == "completed":
-        return _complete_without_model(
-            {"type": "complete", "message": "session already completed, request the report"}
+        return TurnResult(
+            session=session,
+            turn=turn,
+            step={"type": "complete", "message": "session already completed, request the report"},
         )
     if question is None:
         return _complete_without_model(_next_question_step(session))
@@ -821,11 +921,10 @@ def _stream_turn(store: SessionStore, session: Session, question: dict | None, t
         }
 
     if session.status == "completed":
-        result = _record(
-            store,
-            session,
-            turn,
-            {"type": "complete", "message": "session already completed, request the report"},
+        result = TurnResult(
+            session=session,
+            turn=turn,
+            step={"type": "complete", "message": "session already completed, request the report"},
         )
         yield "step", to_turn_out(result).model_dump(mode="json")
         yield "done", done()

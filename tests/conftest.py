@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from src import act, llm, telemetry
 from src.app import app
 from src.services import help as help_service
+from src.services.rate_limit import SlidingWindowRateLimiter
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -47,6 +48,8 @@ def logs_in_a_temp_dir(tmp_path_factory):
         "MOCKMATE_AUTH_RATE_LIMIT_WINDOW_S",
         "MOCKMATE_AUTH_RATE_LIMIT_IP",
         "MOCKMATE_AUTH_RATE_LIMIT_ACCOUNT",
+        "MOCKMATE_GUEST_SESSION_LIMIT",
+        "MOCKMATE_GUEST_SESSION_WINDOW_S",
         "MOCKMATE_TRUST_PROXY_HEADERS",
     ):
         patch.delenv(var, raising=False)
@@ -59,6 +62,13 @@ def logs_in_a_temp_dir(tmp_path_factory):
     assert not (logs / "usage.jsonl").exists(), "a test called the real model: no test may spend a key"
 
 
+@pytest.fixture(autouse=True)
+def reset_shared_app_rate_limiters():
+    """Keep tests using the shared module-level `app` isolated from each other's rate-limit state."""
+    app.state.auth_rate_limiter = SlidingWindowRateLimiter()
+    app.state.guest_session_rate_limiter = SlidingWindowRateLimiter()
+
+
 @pytest.fixture()
 def client() -> TestClient:
     return TestClient(app)
@@ -69,6 +79,8 @@ def make_session(client: TestClient):
     """A real session from the bank, so a turn test starts from the same place the app does."""
 
     def _make(question_ids: list[str] | None = None) -> dict:
+        # Allow turn/stream tests (e.g. cross-session isolation) to create multiple fixture sessions.
+        app.state.guest_session_rate_limiter = SlidingWindowRateLimiter()
         payload: dict = {} if question_ids is None else {"question_ids": question_ids}
         resp = client.post("/api/v1/sessions", json=payload)
         assert resp.status_code == 201, resp.text

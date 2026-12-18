@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -13,6 +14,7 @@ from src.schemas.run import ExampleRunOut, RunCodeIn, RunOut
 from src.schemas.sessions import (
     SessionCreate,
     SessionDetailOut,
+    SessionListOut,
     SessionOut,
     TranscribeIn,
     TranscribeOut,
@@ -28,20 +30,29 @@ from src.services.confidence import (
 )
 from src.services.interview import (
     InterviewerUnavailable,
+    SessionCompletedError,
     SessionStore,
     UnknownSessionError,
     current_question,
     delete_session,
     get_session,
+    list_sessions,
     start_session,
     submit_turn,
     submit_turn_stream,
     to_detail_out,
+    to_list_out,
     to_out,
     to_transcript_out,
     to_turn_out,
 )
 from src.services.planner import SessionInputError
+from src.services.rate_limit import (
+    RateLimitDecision,
+    RateLimiter,
+    client_ip,
+    guest_session_rate_limits,
+)
 from src.services.report import (
     ReportNotFoundError,
     ReportUnavailable,
@@ -51,10 +62,28 @@ from src.services.report import (
 from src.tools import ToolFailure, run_tests
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
+logger = logging.getLogger("mockmate.sessions")
 
 
 def get_store(request: Request) -> SessionStore:
     return request.app.state.store
+
+
+def get_guest_session_rate_limiter(request: Request) -> RateLimiter:
+    return request.app.state.guest_session_rate_limiter
+
+
+def _guest_rate_limited(request: Request, decision: RateLimitDecision) -> JSONResponse:
+    # Never log client IP, cookies, or session contents (AGENTS.md).
+    logger.warning("guest_session_rate_limited path=%s", request.url.path)
+    return JSONResponse(
+        status_code=429,
+        content=error_body(
+            "Guest practice is limited to 1 session per 24 hours. Sign in or create a free account to start another session.",
+            field="rate_limit",
+        ),
+        headers={"Retry-After": str(decision.retry_after)},
+    )
 
 
 def get_caller_user_hash(
@@ -105,12 +134,42 @@ def get_voice_llm():
     return complete_voice
 
 
-@router.post("", response_model=SessionOut, status_code=201)
-def create_session(
-    payload: SessionCreate,
+@router.get("", response_model=SessionListOut)
+def list_user_sessions(
     store: SessionStore = Depends(get_store),
     owner_hash: str | None = Depends(get_caller_user_hash),
 ):
+    """List persistent sessions owned by the signed-in caller, newest first."""
+    if owner_hash is None:
+        return JSONResponse(
+            status_code=401,
+            content=error_body("Sign in to view your sessions and reports.", field="session"),
+        )
+    records = list_sessions(store, owner_hash=owner_hash)
+    return to_list_out(records)
+
+
+@router.post("", response_model=SessionOut, status_code=201)
+def create_session(
+    payload: SessionCreate,
+    request: Request,
+    store: SessionStore = Depends(get_store),
+    owner_hash: str | None = Depends(get_caller_user_hash),
+    guest_limiter: RateLimiter = Depends(get_guest_session_rate_limiter),
+):
+    guest_key: str | None = None
+    guest_limits = None
+    if owner_hash is None:
+        guest_limits = guest_session_rate_limits()
+        guest_key = f"guest-session:ip:{client_ip(request)}"
+        decision = guest_limiter.check(
+            guest_key,
+            limit=guest_limits.ip_limit,
+            window_seconds=guest_limits.window_seconds,
+        )
+        if not decision.allowed:
+            return _guest_rate_limited(request, decision)
+
     try:
         session = start_session(
             store,
@@ -123,6 +182,17 @@ def create_session(
         )
     except SessionInputError as exc:
         return JSONResponse(status_code=422, content=error_body(str(exc), field=exc.field))
+
+    if guest_key is not None and guest_limits is not None:
+        hit = guest_limiter.hit(
+            guest_key,
+            limit=guest_limits.ip_limit,
+            window_seconds=guest_limits.window_seconds,
+        )
+        if not hit.allowed:
+            store.delete(session.id)
+            return _guest_rate_limited(request, hit)
+
     return to_out(session)
 
 
@@ -186,6 +256,8 @@ def transcribe_session_audio(
         )
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    except SessionCompletedError as exc:
+        return JSONResponse(status_code=409, content=error_body(str(exc), field=exc.field))
     except AudioInputError as exc:
         return JSONResponse(status_code=422, content=error_body(str(exc), field=exc.field))
     except TranscriptionUnavailable as exc:
@@ -295,6 +367,11 @@ def run_session_code(
         session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    if session.status == "completed":
+        return JSONResponse(
+            status_code=409,
+            content=error_body("This session is finished and read-only.", field="status"),
+        )
 
     session_qids = {q["id"] for q in session.questions}
     if payload.question_id is not None:
@@ -334,6 +411,11 @@ def run_session_example(
         session = get_session(store, session_id, owner_hash=owner_hash)
     except UnknownSessionError as exc:
         return JSONResponse(status_code=404, content=error_body(str(exc), field=exc.field))
+    if session.status == "completed":
+        return JSONResponse(
+            status_code=409,
+            content=error_body("This session is finished and read-only.", field="status"),
+        )
 
     by_id = {q["id"]: q for q in session.questions}
     if payload.question_id is not None:

@@ -20,7 +20,13 @@ from pathlib import Path
 from typing import Callable, Literal
 
 from src.llm import transcribe as llm_transcribe
-from src.services.interview import Session, SessionStore, current_question, get_session
+from src.services.interview import (
+    Session,
+    SessionCompletedError,
+    SessionStore,
+    current_question,
+    get_session,
+)
 
 Route = Literal["accepted", "confirm", "review", "rejected"]
 
@@ -236,6 +242,8 @@ def transcribe_answer(
     confirmed transcript on `POST /api/v1/sessions/{id}/turn` with `mode="voice"`.
     """
     session = get_session(store, session_id, owner_hash=owner_hash)
+    if session.status == "completed":
+        raise SessionCompletedError(session_id)
     safe_name = _sanitize_filename(filename)
     audio_bytes = _decode_audio(audio_b64)
 

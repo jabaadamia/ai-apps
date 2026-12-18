@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
     application.state.store = STORE
     application.state.user_store = USER_STORE
     application.state.auth_rate_limiter = SlidingWindowRateLimiter()
+    application.state.guest_session_rate_limiter = SlidingWindowRateLimiter()
 
     origins = _cors_origins()
     if origins:
