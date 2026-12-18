@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useRouter } from "next/navigation";
 import { passwordStrength } from "@/components/auth/create-account-form";
 import { CodeEditor } from "@/components/code-editor";
+import QuestionBank from "@/app/bank/page";
 import SessionStart from "@/app/page";
 import InterviewRoom from "@/app/session/[id]/page";
 import SessionReport from "@/app/session/[id]/report/page";
@@ -17,7 +18,7 @@ jest.mock("@/components/code-editor", () => {
   return { ...actual, CodeEditor: jest.fn(() => <div data-testid="code-editor" />) };
 });
 
-const PAGES = { SessionStart, InterviewRoom, SessionReport, SignIn, CreateAccount };
+const PAGES = { SessionStart, QuestionBank, InterviewRoom, SessionReport, SignIn, CreateAccount };
 
 describe("every screen", () => {
   it.each(Object.entries(PAGES))("%s has no memory or forget-me feature (ADR 0012)", (_, Page) => {
@@ -155,5 +156,159 @@ describe("CodeEditor (CodeMirror 6)", () => {
     expect(content).toHaveAttribute("contenteditable", "true");
     expect(content).toHaveAttribute("aria-label", "Solution code");
     expect(content?.textContent).toContain("def two_sum(nums, target):");
+  });
+});
+
+describe("06 · Question bank", () => {
+  const SAMPLE_BANK = [
+    {
+      id: "merge-intervals",
+      kind: "coding",
+      title: "Merge Intervals",
+      difficulty: "medium",
+      statement: "Implement merge_intervals(intervals). Merge all overlapping intervals.",
+      topics: ["arrays"],
+      constraints: ["1 <= len(intervals) <= 10^4"],
+      examples: [{ input: "intervals = [[1, 3], [2, 6]]", output: "[[1, 6]]" }],
+      requirements: [],
+      deliverables: [],
+      estimated_minutes: 15,
+    },
+    {
+      id: "parking-lot",
+      kind: "oop-design",
+      title: "Parking Lot",
+      difficulty: "medium",
+      statement: "Design a multi-floor parking lot system.",
+      topics: ["oop", "system-design"],
+      constraints: [],
+      examples: [],
+      requirements: ["Multiple floors with spot types"],
+      deliverables: ["Candidate classes with responsibilities"],
+      estimated_minutes: 25,
+    },
+  ];
+
+  it("links Question bank in the top bar to /bank", () => {
+    render(<SessionStart />);
+    expect(screen.getByRole("link", { name: "Question bank" })).toHaveAttribute("href", "/bank");
+  });
+
+  it("loads questions, filters via /api/v1/questions, and launches a queued custom session", async () => {
+    const requestedUrls: string[] = [];
+    const createdPayloads: unknown[] = [];
+
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("/api/v1/questions")) {
+        const parsed = new URL(url);
+        const roundParam = parsed.searchParams.get("round");
+        const filtered = roundParam ? SAMPLE_BANK.filter((q) => q.kind === roundParam) : SAMPLE_BANK;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            total: filtered.length,
+            topics: ["arrays", "oop", "system-design"],
+            questions: filtered,
+          }),
+        };
+      }
+      if (url.endsWith("/api/v1/sessions")) {
+        createdPayloads.push(JSON.parse(String(init?.body ?? "{}")));
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            session_id: "sess_bank_1",
+            status: "in_progress",
+            current_index: 0,
+            questions: [],
+          }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
+    render(<QuestionBank />);
+
+    // Renders list and initial coding preview with example & constraints
+    const list = await screen.findByRole("list", { name: "Questions" });
+    expect(within(list).getByText("Merge Intervals")).toBeInTheDocument();
+    expect(within(list).getByText("Parking Lot")).toBeInTheDocument();
+    expect(screen.getByText(/1 <= len\(intervals\) <= 10\^4/)).toBeInTheDocument();
+
+    // Filtering by OOP design queries GET /api/v1/questions?round=oop-design
+    fireEvent.click(screen.getByRole("button", { name: "OOP design" }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes("/api/v1/questions?round=oop-design"))).toBe(true);
+    });
+    expect(await screen.findByText(/Multiple floors with spot types/)).toBeInTheDocument();
+
+    // Reset to all rounds, queue both questions, and launch a multi-question custom session
+    fireEvent.click(screen.getByRole("button", { name: "All rounds" }));
+    const fullList = await screen.findByRole("list", { name: "Questions" });
+    await waitFor(() => {
+      expect(within(fullList).getAllByRole("button", { name: "+ Queue" })).toHaveLength(2);
+    });
+    const queueButtons = within(fullList).getAllByRole("button", { name: "+ Queue" });
+    fireEvent.click(queueButtons[0]);
+    fireEvent.click(queueButtons[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Text only" }));
+    fireEvent.click(screen.getByRole("button", { name: /Start custom session \(2\)/ }));
+
+    await waitFor(() => {
+      expect(createdPayloads[0]).toEqual({
+        question_ids: ["merge-intervals", "parking-lot"],
+        time_budget_minutes: 40,
+      });
+      expect(useRouter().push).toHaveBeenCalledWith("/session/sess_bank_1?mode=text");
+    });
+  });
+
+  it("launches a single question directly via Practice this question", async () => {
+    const createdPayloads: unknown[] = [];
+
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/v1/questions")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            total: SAMPLE_BANK.length,
+            topics: ["arrays", "oop", "system-design"],
+            questions: SAMPLE_BANK,
+          }),
+        };
+      }
+      if (url.endsWith("/api/v1/sessions")) {
+        createdPayloads.push(JSON.parse(String(init?.body ?? "{}")));
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            session_id: "sess_single_1",
+            status: "in_progress",
+            current_index: 0,
+            questions: [],
+          }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
+    render(<QuestionBank />);
+    await screen.findByRole("list", { name: "Questions" });
+    fireEvent.click(screen.getByRole("button", { name: /Practice this question/ }));
+
+    await waitFor(() => {
+      expect(createdPayloads[0]).toEqual({
+        question_ids: ["merge-intervals"],
+        time_budget_minutes: 15,
+      });
+      expect(useRouter().push).toHaveBeenCalledWith("/session/sess_single_1?mode=voice");
+    });
   });
 });

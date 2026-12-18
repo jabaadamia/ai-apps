@@ -12,7 +12,7 @@ export type Section = "practice" | "reports" | "bank";
 const SECTIONS: Array<{ key: Section; label: string; href: string | null }> = [
   { key: "practice", label: "Practice", href: "/" },
   { key: "reports", label: "Reports", href: null },
-  { key: "bank", label: "Question bank", href: null },
+  { key: "bank", label: "Question bank", href: "/bank" },
 ];
 
 export function TopBar({ active }: { active?: Section }) {

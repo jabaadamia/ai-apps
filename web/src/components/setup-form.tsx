@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
@@ -207,16 +208,23 @@ export function SetupForm() {
       </Row>
 
       <Row number="05" title="Specific questions" note="optional, never required">
-        <label>
-          <span className="sr-only">Specific question ids</span>
-          <input
-            type="text"
-            value={questionIdsInput}
-            onChange={(e) => setQuestionIdsInput(e.target.value)}
-            placeholder="e.g. two-sum, valid-parentheses, parking-lot"
-            className="w-full rounded-[4px] border border-line-strong bg-transparent px-3.5 py-3 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
-          />
-        </label>
+        <div className="flex flex-col gap-2">
+          <label>
+            <span className="sr-only">Specific question ids</span>
+            <input
+              type="text"
+              value={questionIdsInput}
+              onChange={(e) => setQuestionIdsInput(e.target.value)}
+              placeholder="e.g. two-sum, merge-intervals, parking-lot"
+              className="w-full rounded-[4px] border border-line-strong bg-transparent px-3.5 py-3 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
+            />
+          </label>
+          <div className="flex justify-end">
+            <Link href="/bank" className="text-xs text-fg-muted transition-colors hover:text-ember">
+              Browse question bank →
+            </Link>
+          </div>
+        </div>
       </Row>
 
       {error && (

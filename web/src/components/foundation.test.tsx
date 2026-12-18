@@ -62,11 +62,10 @@ describe("TopBar", () => {
   it("marks the active section and never links to a page that does not exist", () => {
     render(<TopBar active="practice" />);
     expect(screen.getByText("Practice")).toHaveAttribute("aria-current", "page");
-    for (const label of ["Reports", "Question bank"]) {
-      const item = screen.getByText(label);
-      expect(item.tagName).toBe("SPAN");
-      expect(item).toHaveAttribute("aria-disabled", "true");
-    }
+    expect(screen.getByRole("link", { name: "Question bank" })).toHaveAttribute("href", "/bank");
+    const reports = screen.getByText("Reports");
+    expect(reports.tagName).toBe("SPAN");
+    expect(reports).toHaveAttribute("aria-disabled", "true");
   });
 
   it("states practice only, and offers no memory section", () => {
