@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useParams, useRouter } from "next/navigation";
 import { passwordStrength } from "@/components/auth/create-account-form";
 import { CodeEditor } from "@/components/code-editor";
+import AccountPage from "@/app/account/page";
 import QuestionBank from "@/app/bank/page";
 import SessionStart from "@/app/page";
 import ReportsPage from "@/app/reports/page";
@@ -19,7 +20,7 @@ jest.mock("@/components/code-editor", () => {
   return { ...actual, CodeEditor: jest.fn(() => <div data-testid="code-editor" />) };
 });
 
-const PAGES = { SessionStart, QuestionBank, ReportsPage, InterviewRoom, SessionReport, SignIn, CreateAccount };
+const PAGES = { SessionStart, QuestionBank, ReportsPage, AccountPage, InterviewRoom, SessionReport, SignIn, CreateAccount };
 
 describe("every screen", () => {
   it.each(Object.entries(PAGES))("%s has no memory or forget-me feature (ADR 0012)", (_, Page) => {
@@ -88,6 +89,14 @@ describe("01 · Session start", () => {
       expect(useRouter().push).toHaveBeenCalledWith("/session/sess_live_1?mode=voice");
     });
   });
+
+  it("keeps internal cost math off the landing page, states 4 rubric dimensions, and includes a site footer", () => {
+    const { container } = render(<SessionStart />);
+    expect(container.textContent).not.toContain("$0.04");
+    expect(screen.getAllByText("rubric dimensions in the report").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Practice only · never a hiring signal");
+  });
 });
 
 describe("02 · Interview room", () => {
@@ -111,6 +120,16 @@ describe("02 · Interview room", () => {
     expect(within(steps).getByText("Course Schedule").closest("li")).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("link", { name: "End & get report" })).toHaveAttribute("href", "/session/demo/report");
     expect(screen.getByTestId("code-editor")).toBeInTheDocument();
+  });
+
+  it("lets candidates switch between solution.py and the live notes.md scratchpad tab", () => {
+    render(<InterviewRoom />);
+    fireEvent.click(screen.getByRole("tab", { name: "notes.md" }));
+    const notes = screen.getByLabelText("Scratchpad notes");
+    fireEvent.change(notes, { target: { value: "O(V + E) topological sort" } });
+    expect(notes).toHaveValue("O(V + E) topological sort");
+    fireEvent.click(screen.getByRole("tab", { name: "solution.py" }));
+    expect(screen.getByRole("tab", { name: "solution.py" })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -192,7 +211,8 @@ describe("06 · Question bank", () => {
 
   it("links Question bank in the top bar to /bank", () => {
     render(<SessionStart />);
-    expect(screen.getByRole("link", { name: "Question bank" })).toHaveAttribute("href", "/bank");
+    const mainNav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(mainNav).getByRole("link", { name: "Question bank" })).toHaveAttribute("href", "/bank");
   });
 
   it("loads questions, filters via /api/v1/questions, and launches a queued custom session", async () => {
@@ -568,14 +588,13 @@ describe("05 · Sessions & reports (/reports)", () => {
     expect(screen.queryByRole("button", { name: "Run tests" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run example" })).not.toBeInTheDocument();
 
-    // Initially displays the last question's final code in read-only mode
+    // Initially displays the last question (Parking Lot, oop-design) in the read-only OOP design workspace
     const lastProps = () => mockedEditor.mock.calls.at(-1)?.[0];
-    expect(lastProps()).toMatchObject({
-      readOnly: true,
-      initialCode: "class ParkingLot:\n    pass\n",
-    });
+    expect(screen.getByRole("region", { name: "OOP design workspace" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveValue("class ParkingLot:\n    pass");
+    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveAttribute("readonly");
 
-    // Clicking "View code" on turn 1 switches to turn 1's exact code snapshot and Two Sum prompt
+    // Clicking "View code" on turn 1 switches to turn 1's exact code snapshot and Two Sum coding editor
     const viewCodeButtons = screen.getAllByRole("button", { name: "View code" });
     fireEvent.click(viewCodeButtons[0]);
     expect(lastProps()).toMatchObject({
@@ -590,11 +609,9 @@ describe("05 · Sessions & reports (/reports)", () => {
       initialCode: "def two_sum(nums, target):\n    return [0, 1]\n",
     });
 
-    // Clicking Parking Lot chapter tab in SessionBar switches back to Parking Lot's final notes
+    // Clicking Parking Lot chapter tab in SessionBar switches back to Parking Lot's read-only design workspace
     fireEvent.click(screen.getByRole("button", { name: /Parking Lot/ }));
-    expect(lastProps()).toMatchObject({
-      readOnly: true,
-      initialCode: "class ParkingLot:\n    pass\n",
-    });
+    expect(screen.getByRole("region", { name: "OOP design workspace" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveValue("class ParkingLot:\n    pass");
   });
 });

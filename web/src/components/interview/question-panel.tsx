@@ -33,7 +33,7 @@ export function QuestionPanel({
   const used = hints.filter((h) => h.state === "served").length;
   const example = question.examples[0];
   return (
-    <aside aria-label="Question" className="flex min-h-0 flex-col gap-[18px] overflow-y-auto border-r border-line px-8 py-8">
+    <aside aria-label="Question" className="flex min-h-0 flex-col gap-[18px] overflow-y-auto border-b border-line px-6 py-6 lg:border-b-0 lg:border-r xl:px-8 xl:py-8">
       <div className="flex flex-wrap gap-1.5">
         <Tag tone="ember">{position}</Tag>
         <Tag>{question.difficulty}</Tag>
@@ -117,7 +117,7 @@ export function QuestionPanel({
                     onClick={onAskHint}
                     className="w-fit text-[13px] font-medium text-ember hover:underline disabled:opacity-50"
                   >
-                    Ask for this hint →
+                    Ask for this hint
                   </button>
                 )}
               </div>
@@ -125,7 +125,7 @@ export function QuestionPanel({
           ))}
         </ol>
       </section>
-      <p className="text-xs leading-[18px] text-fg-subtle">Each hint served lowers the independence score a little.</p>
+      <p className="text-xs leading-[18px] text-fg-subtle">Hints nudge you forward without revealing the solution.</p>
     </aside>
   );
 }

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { Button } from "@/components/button";
 import { Logo } from "@/components/logo";
+import { SiteFooter } from "@/components/site-footer";
 import { Tag } from "@/components/tag";
 import { TopBar } from "@/components/top-bar";
 
@@ -67,9 +68,21 @@ describe("TopBar", () => {
     expect(container.querySelectorAll("[aria-disabled='true']")).toHaveLength(0);
   });
 
-  it("states practice only, and offers no memory section", () => {
+  it("keeps the header quiet without a memory section or top-bar disclaimer clutter", () => {
     render(<TopBar />);
+    expect(screen.queryByText(/never a hiring signal/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/memory/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("SiteFooter", () => {
+  it("carries the quiet practice-only notice and primary links", () => {
+    render(<SiteFooter />);
     expect(screen.getByText("Practice only · never a hiring signal")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Practice" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Question bank" })).toHaveAttribute("href", "/bank");
+    expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
     expect(screen.queryByText(/memory/i)).not.toBeInTheDocument();
   });
 });

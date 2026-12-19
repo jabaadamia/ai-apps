@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
-import { ApiError, sessionsApi, type SessionCreateIn } from "@/lib/api";
+import { ApiError, questionsApi, sessionsApi, type BankQuestionOut, type SessionCreateIn } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { DIFFICULTIES, ROUNDS } from "@/lib/sample";
 
@@ -16,6 +16,12 @@ const BANK_TOPICS: Array<{ label: string; slug: string }> = [
   { label: "OOP", slug: "oop" },
   { label: "System design", slug: "system-design" },
 ];
+
+const ROUND_LABELS: Record<"coding" | "oop-design" | "mixed", string> = {
+  coding: "Coding",
+  "oop-design": "OOP design",
+  mixed: "Mixed",
+};
 
 function Row({ number, title, note, children }: { number: string; title: string; note?: string; children: ReactNode }) {
   return (
@@ -35,7 +41,7 @@ const choice =
   "rounded-[4px] border text-left transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ember";
 
 /**
- * Figma: "Set up your session". Posts the chosen filters or question ids to POST /api/v1/sessions
+ * Session setup card: posts chosen filters or specific question ids to POST /api/v1/sessions
  * and opens the live interview room at /session/{id}.
  */
 export function SetupForm() {
@@ -46,9 +52,46 @@ export function SetupForm() {
   const [voice, setVoice] = useState(true);
   const [minutes, setMinutes] = useState(30);
   const [questionIdsInput, setQuestionIdsInput] = useState("");
+  const [bankQuestions, setBankQuestions] = useState<BankQuestionOut[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Quietly load bank metadata when available so we can warn about zero-match filter combos upfront.
+  useEffect(() => {
+    let alive = true;
+    questionsApi
+      .list()
+      .then((res) => {
+        if (alive && Array.isArray(res.questions)) setBankQuestions(res.questions);
+      })
+      .catch(() => {
+        // Non-blocking: server validation still enforces filters on submit.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const parsedIds = useMemo(
+    () =>
+      questionIdsInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [questionIdsInput],
+  );
+
+  const filterMatchCount = useMemo(() => {
+    if (!bankQuestions || parsedIds.length > 0) return null;
+    const diff = difficulty === "Surprise me" ? null : difficulty.toLowerCase();
+    return bankQuestions.filter((q) => {
+      if (round !== "mixed" && q.kind !== round) return false;
+      if (diff && q.difficulty !== diff) return false;
+      if (topics.size > 0 && !q.topics.some((t) => topics.has(t))) return false;
+      return true;
+    }).length;
+  }, [bankQuestions, parsedIds.length, round, difficulty, topics]);
 
   const toggleTopic = (slug: string) =>
     setTopics((current) => {
@@ -63,11 +106,6 @@ export function SetupForm() {
     setError(null);
     setRateLimited(false);
     setSubmitting(true);
-
-    const parsedIds = questionIdsInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     const payload: SessionCreateIn =
       parsedIds.length > 0
@@ -96,21 +134,26 @@ export function SetupForm() {
     }
   };
 
+  const summaryText =
+    parsedIds.length > 0
+      ? `${parsedIds.length} selected ${parsedIds.length === 1 ? "question" : "questions"} · ${minutes} min · ${voice ? "Voice + text" : "Text only"}`
+      : `${ROUND_LABELS[round]}${difficulty !== "Surprise me" ? ` · ${difficulty}` : ""} · ${minutes} min · ${voice ? "Voice + text" : "Text only"}`;
+
   return (
     <form
       onSubmit={handleSubmit}
       aria-labelledby="setup-title"
-      className="w-full max-w-[600px] rounded-md border border-line bg-raised p-9"
+      className="w-full max-w-[600px] rounded-md border border-line bg-raised p-6 sm:p-8 lg:p-9"
     >
       <div className="flex flex-col gap-1.5 pb-[22px]">
         <h2 id="setup-title" className="text-[22px] font-medium tracking-[-0.01em]">
           Set up your session
         </h2>
-        <p className="text-sm text-fg-muted">The interviewer picks questions to fit the time.</p>
+        <p className="text-sm text-fg-muted">The interviewer picks questions to fit your time budget.</p>
       </div>
 
       <Row number="01" title="Round">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {ROUNDS.map((r) => {
             const on = r.value === round;
             return (
@@ -119,7 +162,7 @@ export function SetupForm() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setRound(r.value)}
-                className={cn(choice, "flex flex-col gap-1 p-3.5", on ? "border-ember/80" : "border-line-strong hover:bg-hover")}
+                className={cn(choice, "flex flex-col gap-1 p-3.5", on ? "border-ember/80 bg-hover/40" : "border-line-strong hover:bg-hover")}
               >
                 <span className="flex items-center justify-between text-sm font-medium">
                   <span className={on ? "text-fg" : "text-fg-muted"}>{r.title}</span>
@@ -133,7 +176,7 @@ export function SetupForm() {
       </Row>
 
       <Row number="02" title="Difficulty">
-        <div className="flex gap-7">
+        <div className="flex flex-wrap gap-x-7 gap-y-2">
           {DIFFICULTIES.map((d) => {
             const on = d === difficulty;
             return (
@@ -167,7 +210,7 @@ export function SetupForm() {
                 className={cn(
                   choice,
                   "rounded-[3px] px-[11px] py-1.5 text-[13px]",
-                  on ? "border-ember/70 text-fg" : "border-line-strong text-fg-muted hover:bg-hover",
+                  on ? "border-ember/70 bg-hover/40 text-fg" : "border-line-strong text-fg-muted hover:bg-hover",
                 )}
               >
                 {label}
@@ -177,14 +220,14 @@ export function SetupForm() {
         </div>
       </Row>
 
-      <Row number="04" title="Answer by  ·  Length">
-        <div className="flex items-center justify-between gap-12">
-          <div className="flex gap-2">
+      <Row number="04" title="Answer mode & length">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+          <div className="flex shrink-0 gap-2">
             <button
               type="button"
               aria-pressed={voice}
               onClick={() => setVoice(true)}
-              className={cn(choice, "flex items-center gap-2 px-3.5 py-[9px] text-sm", voice ? "border-ember/80 font-medium" : "border-line-strong text-fg-muted")}
+              className={cn(choice, "flex items-center gap-2 px-3.5 py-[9px] text-sm", voice ? "border-ember/80 font-medium text-fg" : "border-line-strong text-fg-muted hover:bg-hover")}
             >
               {voice && <span aria-hidden className="size-1.5 rounded-full bg-ember" />}
               Voice + text
@@ -193,7 +236,7 @@ export function SetupForm() {
               type="button"
               aria-pressed={!voice}
               onClick={() => setVoice(false)}
-              className={cn(choice, "flex items-center gap-2 px-3.5 py-[9px] text-sm", !voice ? "border-ember/80 font-medium" : "border-line-strong text-fg-muted")}
+              className={cn(choice, "flex items-center gap-2 px-3.5 py-[9px] text-sm", !voice ? "border-ember/80 font-medium text-fg" : "border-line-strong text-fg-muted hover:bg-hover")}
             >
               {!voice && <span aria-hidden className="size-1.5 rounded-full bg-ember" />}
               Text only
@@ -210,12 +253,12 @@ export function SetupForm() {
               onChange={(e) => setMinutes(Number(e.target.value))}
               className="h-0.5 flex-1 cursor-pointer accent-ember"
             />
-            <span className="w-12 font-mono text-xs text-fg">{minutes} MIN</span>
+            <span className="w-12 text-right font-mono text-xs text-fg">{minutes} MIN</span>
           </div>
         </div>
       </Row>
 
-      <Row number="05" title="Specific questions" note="optional, never required">
+      <Row number="05" title="Specific questions" note="optional">
         <div className="flex flex-col gap-2">
           <label>
             <span className="sr-only">Specific question ids</span>
@@ -224,24 +267,30 @@ export function SetupForm() {
               value={questionIdsInput}
               onChange={(e) => setQuestionIdsInput(e.target.value)}
               placeholder="e.g. two-sum, merge-intervals, parking-lot"
-              className="w-full rounded-[4px] border border-line-strong bg-transparent px-3.5 py-3 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
+              className="w-full rounded-[4px] border border-line-strong bg-sunken px-3.5 py-2.5 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
             />
           </label>
           <div className="flex justify-end">
             <Link href="/bank" className="text-xs text-fg-muted transition-colors hover:text-ember">
-              Browse question bank →
+              Browse question bank
             </Link>
           </div>
         </div>
       </Row>
 
+      {filterMatchCount === 0 && !error && (
+        <p role="status" className="mb-4 rounded-[4px] border border-ember/40 bg-ember/10 px-3.5 py-2.5 text-xs text-ember">
+          No bank questions currently match this combination. Try &ldquo;Surprise me&rdquo; or clear a focus topic.
+        </p>
+      )}
+
       {error && (
         <div role="alert" className="mb-4 flex flex-col gap-2.5 rounded-[4px] border border-fail/50 bg-fail/10 px-3.5 py-2.5 text-xs text-fail">
           <p>{error}</p>
           {rateLimited && (
-            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-fg">
+            <div className="flex flex-wrap items-center gap-4 pt-0.5 text-fg">
               <Link href="/sign-in" className="underline decoration-ember/70 underline-offset-4 hover:text-ember">
-                Sign in →
+                Sign in
               </Link>
               <Link href="/sign-up" className="underline decoration-line-strong underline-offset-4 hover:text-fg-muted">
                 Create free account
@@ -251,15 +300,10 @@ export function SetupForm() {
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-line pt-[22px]">
-        <div className="flex flex-col gap-1">
-          <span className="font-mono text-xs text-fg-muted">≈ $0.04 per session</span>
-          <span className="text-xs text-fg-subtle">
-            Practice only. Guest sessions last 24h; sign in to save reports until you delete them.
-          </span>
-        </div>
-        <Button type="submit" variant="primary" disabled={submitting}>
-          {submitting ? "Starting…" : "Begin interview →"}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-[22px]">
+        <p className="font-mono text-xs text-fg-subtle">{summaryText}</p>
+        <Button type="submit" variant="primary" disabled={submitting || filterMatchCount === 0}>
+          {submitting ? "Starting…" : "Begin interview"}
         </Button>
       </div>
     </form>
