@@ -2,21 +2,26 @@ import { Label } from "@/components/label";
 import type { TranscriptEntry } from "@/lib/sample";
 
 function candidateLabel(e: Extract<TranscriptEntry, { kind: "candidate" }>): string {
+  const qPart = e.questionTitle ? ` · ${e.questionTitle}` : "";
   if (e.via === "voice") {
     const length = e.seconds ? ` ${Math.floor(e.seconds / 60)}:${String(e.seconds % 60).padStart(2, "0")}` : "";
     const confidence = e.confidence ? ` · ${e.confidence}% confident` : "";
-    return `You · voice${length}${confidence} · ${e.time}`;
+    return `You · voice${length}${confidence}${qPart} · ${e.time}`;
   }
-  return `You · typed · ${e.time}`;
+  return `You · typed${qPart} · ${e.time}`;
 }
 
 /** Right column body: the conversation as a transcript, not chat bubbles. */
 export function Transcript({
   entries,
   onPlayAudio,
+  selectedSnapshotTurn,
+  onInspectCode,
 }: {
   entries: TranscriptEntry[];
   onPlayAudio?: (src: string) => void;
+  selectedSnapshotTurn?: number | null;
+  onInspectCode?: (entry: Extract<TranscriptEntry, { kind: "candidate" }>) => void;
 }) {
   return (
     <ol aria-label="Transcript" aria-live="polite" className="flex flex-col gap-[22px]">
@@ -35,9 +40,27 @@ export function Transcript({
           );
         }
         if (e.kind === "candidate") {
+          const hasCode = Boolean(e.codeSnapshot && e.codeSnapshot.trim().length > 0);
+          const isSelected = selectedSnapshotTurn !== undefined && selectedSnapshotTurn !== null && e.turnIndex === selectedSnapshotTurn;
           return (
             <li key={i} className="flex flex-col gap-[7px]">
-              <Label>{candidateLabel(e)}</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label>{candidateLabel(e)}</Label>
+                {onInspectCode && hasCode && (
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onInspectCode(e)}
+                    className={
+                      isSelected
+                        ? "font-mono text-[10.5px] uppercase tracking-[0.07em] text-ember"
+                        : "font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle hover:text-ember"
+                    }
+                  >
+                    {isSelected ? "Viewing code" : "View code"}
+                  </button>
+                )}
+              </div>
               <p className="border-l-2 border-line-strong pl-3.5 text-[15px] leading-[23px] text-fg-muted">{e.text}</p>
             </li>
           );

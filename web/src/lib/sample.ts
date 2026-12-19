@@ -36,7 +36,18 @@ export type Hint = { title: string; text: string; state: "served" | "available" 
 
 export type TranscriptEntry =
   | { kind: "interviewer"; time: string; text: string; streaming?: boolean; audioSrc?: string }
-  | { kind: "candidate"; time: string; via: "voice" | "typed"; confidence?: number; seconds?: number; text: string }
+  | {
+      kind: "candidate";
+      time: string;
+      via: "voice" | "typed";
+      confidence?: number;
+      seconds?: number;
+      text: string;
+      turnIndex?: number;
+      questionId?: string | null;
+      questionTitle?: string;
+      codeSnapshot?: string | null;
+    }
   | { kind: "tool"; tool: string; summary: string; ok: boolean };
 
 // ---------------------------------------------------------------- the interview room

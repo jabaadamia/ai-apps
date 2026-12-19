@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { passwordStrength } from "@/components/auth/create-account-form";
 import { CodeEditor } from "@/components/code-editor";
 import QuestionBank from "@/app/bank/page";
 import SessionStart from "@/app/page";
+import ReportsPage from "@/app/reports/page";
 import InterviewRoom from "@/app/session/[id]/page";
 import SessionReport from "@/app/session/[id]/report/page";
 import SignIn from "@/app/sign-in/page";
@@ -18,7 +19,7 @@ jest.mock("@/components/code-editor", () => {
   return { ...actual, CodeEditor: jest.fn(() => <div data-testid="code-editor" />) };
 });
 
-const PAGES = { SessionStart, QuestionBank, InterviewRoom, SessionReport, SignIn, CreateAccount };
+const PAGES = { SessionStart, QuestionBank, ReportsPage, InterviewRoom, SessionReport, SignIn, CreateAccount };
 
 describe("every screen", () => {
   it.each(Object.entries(PAGES))("%s has no memory or forget-me feature (ADR 0012)", (_, Page) => {
@@ -309,6 +310,291 @@ describe("06 · Question bank", () => {
         time_budget_minutes: 15,
       });
       expect(useRouter().push).toHaveBeenCalledWith("/session/sess_single_1?mode=voice");
+    });
+  });
+
+  it("shows a sign-in CTA on SetupForm when a guest hits the 429 session limit", async () => {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/sessions")) {
+        return {
+          ok: false,
+          status: 429,
+          json: async () => ({
+            error: "Guest practice is limited to 1 session per 24 hours. Sign in to start another session.",
+            field: "rate_limit",
+          }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
+    render(<SessionStart />);
+    fireEvent.click(screen.getByRole("button", { name: /Begin interview/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/limited to 1 session per 24 hours/i);
+    expect(within(alert).getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/sign-in");
+    expect(within(alert).getByRole("link", { name: /Create free account/ })).toHaveAttribute("href", "/sign-up");
+  });
+});
+
+describe("05 · Sessions & reports (/reports)", () => {
+  const SAMPLE_SESSIONS = [
+    {
+      session_id: "sess_active_1",
+      status: "in_progress",
+      created_at: "2026-12-18T19:00:00+04:00",
+      updated_at: "2026-12-18T19:10:00+04:00",
+      ended_at: null,
+      time_budget_minutes: 30,
+      current_index: 0,
+      question_count: 1,
+      questions: [{ id: "parking-lot", title: "Parking Lot", kind: "oop-design", difficulty: "medium" }],
+      turn_count: 2,
+      has_report: false,
+      overall_score: null,
+    },
+    {
+      session_id: "sess_done_1",
+      status: "completed",
+      created_at: "2026-12-17T14:00:00+04:00",
+      updated_at: "2026-12-17T14:25:00+04:00",
+      ended_at: "2026-12-17T14:25:00+04:00",
+      time_budget_minutes: 30,
+      current_index: 1,
+      question_count: 1,
+      questions: [{ id: "two-sum", title: "Two Sum", kind: "coding", difficulty: "easy" }],
+      turn_count: 5,
+      has_report: true,
+      overall_score: 4.3,
+    },
+  ];
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("prompts guests to sign in when GET /api/v1/sessions returns 401", async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: "Sign in to view your sessions and reports.", field: "session" }),
+    })) as unknown as typeof fetch;
+
+    render(<ReportsPage />);
+    expect(await screen.findByText(/Sign in to view your saved sessions and reports/i)).toBeInTheDocument();
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+    expect(within(main).getByRole("link", { name: "Create free account" })).toHaveAttribute("href", "/sign-up");
+  });
+
+  it("lists sessions, keeps finished sessions read-only with no Resume button, filters, and requires confirmation to delete", async () => {
+    const deletedIds: string[] = [];
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/sessions") && (!init?.method || init.method === "GET")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ sessions: SAMPLE_SESSIONS, total: SAMPLE_SESSIONS.length }),
+        };
+      }
+      if (url.includes("/api/v1/sessions/") && init?.method === "DELETE") {
+        deletedIds.push(url.split("/api/v1/sessions/")[1]);
+        return { ok: true, status: 204, json: async () => null };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
+    render(<ReportsPage />);
+    const list = await screen.findByRole("list", { name: "Sessions" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+
+    // First item: in_progress -> has Resume session and End & report links
+    const activeCard = items[0];
+    expect(within(activeCard).getByText("Parking Lot")).toBeInTheDocument();
+    expect(within(activeCard).getByRole("link", { name: /Resume session/ })).toHaveAttribute(
+      "href",
+      "/session/sess_active_1",
+    );
+    expect(within(activeCard).getByRole("link", { name: /End & report/ })).toHaveAttribute(
+      "href",
+      "/session/sess_active_1/report",
+    );
+
+    // Second item: finished -> strictly read-only, View report + Transcript & code links, NO Resume action
+    const doneCard = items[1];
+    expect(within(doneCard).getByText("Two Sum")).toBeInTheDocument();
+    expect(within(doneCard).getByText("Read-only")).toBeInTheDocument();
+    expect(within(doneCard).getByText("4.3")).toBeInTheDocument();
+    expect(within(doneCard).getByRole("link", { name: /View report/ })).toHaveAttribute(
+      "href",
+      "/session/sess_done_1/report",
+    );
+    expect(within(doneCard).getByRole("link", { name: /Transcript & code/ })).toHaveAttribute(
+      "href",
+      "/session/sess_done_1",
+    );
+    expect(within(doneCard).queryByRole("link", { name: /Resume/i })).not.toBeInTheDocument();
+    expect(within(doneCard).queryByRole("button", { name: /Resume/i })).not.toBeInTheDocument();
+
+    // Filter tabs work
+    fireEvent.click(screen.getByRole("button", { name: "Finished" }));
+    expect(within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "All sessions" }));
+    expect(within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("listitem")).toHaveLength(2);
+
+    // Confirmed delete: clicking Delete does not call DELETE until Confirm delete is clicked
+    const firstCard = within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("listitem")[0];
+    fireEvent.click(within(firstCard).getByRole("button", { name: "Delete" }));
+    expect(deletedIds).toEqual([]);
+    fireEvent.click(within(firstCard).getByRole("button", { name: "Confirm delete" }));
+
+    await waitFor(() => {
+      expect(deletedIds).toEqual(["sess_active_1"]);
+      expect(within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("listitem")).toHaveLength(1);
+    });
+  });
+
+  it("opens finished sessions in read-only review mode with full transcript, final code, turn snapshots, and multi-question switching", async () => {
+    (useParams as jest.Mock).mockReturnValue({ id: "sess_done_1" });
+    const mockedEditor = CodeEditor as unknown as jest.Mock;
+    mockedEditor.mockClear();
+
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/sessions/sess_done_1")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            session_id: "sess_done_1",
+            status: "completed",
+            current_index: 2,
+            created_at: "2026-12-17T14:00:00+04:00",
+            ended_at: "2026-12-17T14:25:00+04:00",
+            time_budget_minutes: 30,
+            estimated_minutes: 35,
+            turn_count: 3,
+            hints_used: {},
+            served_hints: [],
+            questions: [
+              {
+                id: "two-sum",
+                kind: "coding",
+                title: "Two Sum",
+                difficulty: "easy",
+                statement: "Return indices of two numbers adding up to target.",
+                topics: ["arrays"],
+                constraints: [],
+                examples: [],
+                requirements: [],
+                deliverables: [],
+              },
+              {
+                id: "parking-lot",
+                kind: "oop-design",
+                title: "Parking Lot",
+                difficulty: "medium",
+                statement: "Design a multi-floor parking lot.",
+                topics: ["oop"],
+                constraints: [],
+                examples: [],
+                requirements: ["Multiple floors"],
+                deliverables: ["Class hierarchy"],
+              },
+            ],
+          }),
+        };
+      }
+      if (url.endsWith("/api/v1/sessions/sess_done_1/transcript")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            session_id: "sess_done_1",
+            status: "completed",
+            created_at: "2026-12-17T14:00:00+04:00",
+            ended_at: "2026-12-17T14:25:00+04:00",
+            time_budget_minutes: 30,
+            turns: [
+              {
+                turn_index: 0,
+                question_id: "two-sum",
+                mode: "typed",
+                answer: "I will start with a draft hash map.",
+                code_snapshot: "# draft v1\ndef two_sum(nums, target):\n    pass\n",
+                step_type: "reply",
+                interviewer_text: "Go ahead and finish the lookup logic.",
+                created_at: "2026-12-17T14:04:00+04:00",
+              },
+              {
+                turn_index: 1,
+                question_id: "two-sum",
+                mode: "typed",
+                answer: "Here is the final O(n) implementation.",
+                code_snapshot: "def two_sum(nums, target):\n    return [0, 1]\n",
+                step_type: "question",
+                interviewer_text: "Great, moving on to Parking Lot.",
+                created_at: "2026-12-17T14:10:00+04:00",
+              },
+              {
+                turn_index: 2,
+                question_id: "parking-lot",
+                mode: "voice",
+                answer: "I will model Spot, Level, and ParkingLot classes.",
+                code_snapshot: "class ParkingLot:\n    pass\n",
+                step_type: "complete",
+                interviewer_text: "Nice breakdown, that wraps up the session.",
+                created_at: "2026-12-17T14:24:00+04:00",
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: false, status: 401, json: async () => ({ error: "Not signed in.", field: "session" }) };
+    }) as unknown as typeof fetch;
+
+    render(<InterviewRoom />);
+
+    expect(await screen.findByText("Read-only review")).toBeInTheDocument();
+    expect(screen.getByText("Session transcript")).toBeInTheDocument();
+    expect(screen.getByText("Finished session · read-only")).toBeInTheDocument();
+    expect(screen.getByText("I will start with a draft hash map.")).toBeInTheDocument();
+    expect(screen.getByText("Here is the final O(n) implementation.")).toBeInTheDocument();
+    expect(screen.getByText("I will model Spot, Level, and ParkingLot classes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run tests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run example" })).not.toBeInTheDocument();
+
+    // Initially displays the last question's final code in read-only mode
+    const lastProps = () => mockedEditor.mock.calls.at(-1)?.[0];
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      initialCode: "class ParkingLot:\n    pass\n",
+    });
+
+    // Clicking "View code" on turn 1 switches to turn 1's exact code snapshot and Two Sum prompt
+    const viewCodeButtons = screen.getAllByRole("button", { name: "View code" });
+    fireEvent.click(viewCodeButtons[0]);
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      initialCode: "# draft v1\ndef two_sum(nums, target):\n    pass\n",
+    });
+
+    // Clicking "Show final" restores Two Sum's final code snapshot
+    fireEvent.click(screen.getByRole("button", { name: "Show final" }));
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      initialCode: "def two_sum(nums, target):\n    return [0, 1]\n",
+    });
+
+    // Clicking Parking Lot chapter tab in SessionBar switches back to Parking Lot's final notes
+    fireEvent.click(screen.getByRole("button", { name: /Parking Lot/ }));
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      initialCode: "class ParkingLot:\n    pass\n",
     });
   });
 });

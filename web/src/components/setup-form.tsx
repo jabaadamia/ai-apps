@@ -47,6 +47,7 @@ export function SetupForm() {
   const [minutes, setMinutes] = useState(30);
   const [questionIdsInput, setQuestionIdsInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const toggleTopic = (slug: string) =>
@@ -60,6 +61,7 @@ export function SetupForm() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setRateLimited(false);
     setSubmitting(true);
 
     const parsedIds = questionIdsInput
@@ -83,7 +85,13 @@ export function SetupForm() {
       const session = await sessionsApi.create(payload);
       router.push(`/session/${session.session_id}?mode=${voice ? "voice" : "text"}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not start the session. Please try again.");
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setRateLimited(err.status === 429);
+      } else {
+        setError("Could not start the session. Please try again.");
+        setRateLimited(false);
+      }
       setSubmitting(false);
     }
   };
@@ -228,15 +236,27 @@ export function SetupForm() {
       </Row>
 
       {error && (
-        <p role="alert" className="mb-4 rounded-[4px] border border-fail/50 bg-fail/10 px-3.5 py-2.5 text-xs text-fail">
-          {error}
-        </p>
+        <div role="alert" className="mb-4 flex flex-col gap-2.5 rounded-[4px] border border-fail/50 bg-fail/10 px-3.5 py-2.5 text-xs text-fail">
+          <p>{error}</p>
+          {rateLimited && (
+            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-fg">
+              <Link href="/sign-in" className="underline decoration-ember/70 underline-offset-4 hover:text-ember">
+                Sign in →
+              </Link>
+              <Link href="/sign-up" className="underline decoration-line-strong underline-offset-4 hover:text-fg-muted">
+                Create free account
+              </Link>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="flex items-center justify-between border-t border-line pt-[22px]">
         <div className="flex flex-col gap-1">
           <span className="font-mono text-xs text-fg-muted">≈ $0.04 per session</span>
-          <span className="text-xs text-fg-subtle">Practice only. Nothing about you is kept after the session.</span>
+          <span className="text-xs text-fg-subtle">
+            Practice only. Guest sessions last 24h; sign in to save reports until you delete them.
+          </span>
         </div>
         <Button type="submit" variant="primary" disabled={submitting}>
           {submitting ? "Starting…" : "Begin interview →"}

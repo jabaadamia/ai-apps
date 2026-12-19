@@ -2,13 +2,14 @@
 import "@testing-library/jest-dom";
 
 // The App Router is not mounted in unit tests: give components a router they can call.
+const useParamsMock = jest.fn(() => ({ id: "demo" }));
 jest.mock("next/navigation", () => {
   const router = { push: jest.fn(), replace: jest.fn(), refresh: jest.fn(), back: jest.fn(), prefetch: jest.fn() };
   return {
     useRouter: () => router,
     usePathname: () => "/",
     useSearchParams: () => new URLSearchParams(),
-    useParams: () => ({ id: "demo" }),
+    useParams: useParamsMock,
   };
 });
 
@@ -17,6 +18,7 @@ jest.mock("next/navigation", () => {
 beforeEach(() => {
   // Each test starts clean: no router calls or fetch calls left over from the one before.
   jest.clearAllMocks();
+  useParamsMock.mockReturnValue({ id: "demo" });
   global.fetch = jest.fn(async () => ({
     ok: false,
     status: 401,

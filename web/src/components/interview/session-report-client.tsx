@@ -272,6 +272,9 @@ export function SessionReportClient() {
             <Button type="button" variant="ghost" disabled={deleting} onClick={() => void handleDelete()}>
               {deleting ? "Deleting…" : "Delete session"}
             </Button>
+            <Button href={`/session/${report.session_id}`} variant="secondary">
+              Transcript &amp; code
+            </Button>
             <Button type="button" onClick={handleDownload}>
               Download JSON
             </Button>

@@ -134,6 +134,33 @@ export type SessionDetailOut = SessionOut & {
   served_hints: ServedHintOut[];
 };
 
+export type SessionQuestionSummaryOut = {
+  id: string;
+  title: string;
+  kind: string;
+  difficulty: string;
+};
+
+export type SessionSummaryOut = {
+  session_id: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  ended_at: string | null;
+  time_budget_minutes: number;
+  current_index: number;
+  question_count: number;
+  questions: SessionQuestionSummaryOut[];
+  turn_count: number;
+  has_report: boolean;
+  overall_score: number | null;
+};
+
+export type SessionListOut = {
+  sessions: SessionSummaryOut[];
+  total: number;
+};
+
 export type TranscriptTurnOut = {
   turn_index: number;
   question_id: string | null;
@@ -321,6 +348,7 @@ async function consumeSse(response: Response, handlers: StreamHandlers): Promise
 const _inFlightReports = new Map<string, Promise<ReportOut>>();
 
 export const sessionsApi = {
+  list: () => request<SessionListOut>("/api/v1/sessions"),
   create: (input: SessionCreateIn) =>
     request<SessionOut>("/api/v1/sessions", { method: "POST", body: JSON.stringify(input) }),
   get: (sessionId: string) => request<SessionDetailOut>(`/api/v1/sessions/${encodeURIComponent(sessionId)}`),
