@@ -22,6 +22,9 @@ export function SessionBar({
   usedFraction,
   reportHref,
   liveClock,
+  readOnly = false,
+  selectedIndex,
+  onSelectQuestion,
 }: {
   progress: QuestionProgress[];
   elapsed: string;
@@ -29,6 +32,9 @@ export function SessionBar({
   usedFraction: number;
   reportHref: string;
   liveClock?: { createdAt: string; endedAt: string | null; timeBudgetMinutes: number; stopped: boolean };
+  readOnly?: boolean;
+  selectedIndex?: number;
+  onSelectQuestion?: (index: number) => void;
 }) {
   const [liveSec, setLiveSec] = useState<number>(() => {
     if (!liveClock?.createdAt) return 0;
@@ -57,23 +63,30 @@ export function SessionBar({
   return (
     <header className="relative shrink-0">
       <div className="flex h-16 items-center justify-between px-10">
-        <Link href="/" className="flex items-center">
-          <Logo />
-        </Link>
+        <div className="flex items-center gap-5">
+          <Link href="/" className="flex items-center">
+            <Logo />
+          </Link>
+          {readOnly && (
+            <Link href="/reports" className="font-mono text-xs text-fg-subtle transition-colors hover:text-ember">
+              ← Reports
+            </Link>
+          )}
+        </div>
         <ol aria-label="Questions" className="flex items-center gap-4">
-          {progress.map((q, i) => (
-            <Fragment key={q.number}>
-              {i > 0 && <li aria-hidden className="h-px w-7 bg-line-strong" />}
-              <li aria-current={q.state === "now" ? "step" : undefined} className="flex items-center gap-2">
-                <span className={cn("font-mono text-xs", q.state === "now" ? "text-ember" : "text-fg-subtle")}>
+          {progress.map((q, i) => {
+            const isSelected = readOnly ? selectedIndex === i : q.state === "now";
+            const content = (
+              <>
+                <span className={cn("font-mono text-xs", isSelected ? "text-ember" : "text-fg-subtle")}>
                   {String(q.number).padStart(2, "0")}
                 </span>
                 <span
                   className={cn(
                     "text-sm",
-                    q.state === "now" && "font-medium text-fg",
-                    q.state === "done" && "text-fg-muted",
-                    q.state === "next" && "text-fg-subtle",
+                    isSelected && "font-medium text-fg",
+                    !isSelected && q.state === "done" && "text-fg-muted",
+                    !isSelected && q.state !== "done" && "text-fg-subtle",
                   )}
                 >
                   {q.title}
@@ -83,16 +96,39 @@ export function SessionBar({
                     ✓
                   </span>
                 )}
-              </li>
-            </Fragment>
-          ))}
+              </>
+            );
+            return (
+              <Fragment key={q.number}>
+                {i > 0 && <li aria-hidden className="h-px w-7 bg-line-strong" />}
+                <li aria-current={isSelected ? "step" : undefined} className="flex items-center gap-2">
+                  {readOnly && onSelectQuestion ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectQuestion(i)}
+                      className="flex items-center gap-2 rounded-[4px] px-1.5 py-1 transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    content
+                  )}
+                </li>
+              </Fragment>
+            );
+          })}
         </ol>
         <div className="flex items-center gap-5">
+          {readOnly && (
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">
+              Read-only review
+            </span>
+          )}
           <p className="font-mono text-[15px]" aria-label={`${shownElapsed} of ${shownLimit}`}>
             {shownElapsed}
             <span className="ml-2 text-[13px] text-fg-subtle">/ {shownLimit}</span>
           </p>
-          <Button href={reportHref}>End &amp; get report</Button>
+          <Button href={reportHref}>{readOnly ? "View report →" : "End & get report"}</Button>
         </div>
       </div>
       <div

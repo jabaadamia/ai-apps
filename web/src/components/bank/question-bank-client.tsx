@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
@@ -71,6 +72,7 @@ export function QuestionBankClient() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [launchRateLimited, setLaunchRateLimited] = useState(false);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -155,6 +157,7 @@ export function QuestionBankClient() {
   const startWithQuestions = async (ids: string[], estimatedMinutes: number, key: string) => {
     if (ids.length === 0 || launchingId !== null) return;
     setLaunchError(null);
+    setLaunchRateLimited(false);
     setLaunchingId(key);
     try {
       const session = await sessionsApi.create({
@@ -163,7 +166,13 @@ export function QuestionBankClient() {
       });
       router.push(`/session/${session.session_id}?mode=${voice ? "voice" : "text"}`);
     } catch (err) {
-      setLaunchError(err instanceof ApiError ? err.message : "Could not start the session. Please try again.");
+      if (err instanceof ApiError) {
+        setLaunchError(err.message);
+        setLaunchRateLimited(err.status === 429);
+      } else {
+        setLaunchError("Could not start the session. Please try again.");
+        setLaunchRateLimited(false);
+      }
       setLaunchingId(null);
     }
   };
@@ -376,9 +385,19 @@ export function QuestionBankClient() {
       )}
 
       {launchError && (
-        <p role="alert" className="rounded-[4px] border border-fail/50 bg-fail/10 px-4 py-3 text-xs text-fail">
-          {launchError}
-        </p>
+        <div role="alert" className="flex flex-col gap-2 rounded-[4px] border border-fail/50 bg-fail/10 px-4 py-3 text-xs text-fail">
+          <p>{launchError}</p>
+          {launchRateLimited && (
+            <div className="flex flex-wrap items-center gap-3 text-fg">
+              <Link href="/sign-in" className="underline decoration-ember/70 underline-offset-4 hover:text-ember">
+                Sign in →
+              </Link>
+              <Link href="/sign-up" className="underline decoration-line-strong underline-offset-4 hover:text-fg-muted">
+                Create free account
+              </Link>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Main master-detail workspace */}

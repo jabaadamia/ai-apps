@@ -10,6 +10,9 @@ export function EditorPanel({
   run,
   exampleRun = null,
   canRun = true,
+  readOnly = false,
+  snapshotLabel,
+  onResetSnapshot,
   running = false,
   runningExample = false,
   runError = null,
@@ -22,6 +25,9 @@ export function EditorPanel({
   run: RunResult | null;
   exampleRun?: ExampleRunOut | null;
   canRun?: boolean;
+  readOnly?: boolean;
+  snapshotLabel?: string | null;
+  onResetSnapshot?: () => void;
   running?: boolean;
   runningExample?: boolean;
   runError?: string | null;
@@ -38,16 +44,44 @@ export function EditorPanel({
             {canRun ? "solution.py" : "design_notes.py"}
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-ember" />
           </span>
-          <span className="text-fg-subtle">notes.md</span>
+          {!readOnly && <span className="text-fg-subtle">notes.md</span>}
         </div>
-        <span className="text-[11px] text-fg-subtle">Python 3.11 · snapshot sent on turn</span>
+        <div className="flex items-center gap-3">
+          <span className="text-[11px] text-fg-subtle">
+            {readOnly ? (snapshotLabel ?? "Final code · read-only") : "Python 3.11 · snapshot sent on turn"}
+          </span>
+          {readOnly && onResetSnapshot && (
+            <button
+              type="button"
+              onClick={onResetSnapshot}
+              className="text-[11px] text-ember hover:underline"
+            >
+              Show final
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1">
-        <CodeEditor key={editorKey} initialCode={code} onChange={onCodeChange} onRunShortcut={canRun ? onRun : undefined} />
+        <CodeEditor
+          key={editorKey}
+          initialCode={code}
+          readOnly={readOnly}
+          onChange={readOnly ? undefined : onCodeChange}
+          onRunShortcut={canRun && !readOnly ? onRun : undefined}
+        />
       </div>
 
-      <section aria-labelledby="tests-title" className="flex max-h-[42%] shrink-0 flex-col gap-3.5 overflow-y-auto border-t border-line px-6 py-[18px]">
+      {readOnly ? (
+        <section aria-label="Session code review status" className="flex shrink-0 items-center justify-between border-t border-line px-6 py-4">
+          <p className="text-xs text-fg-subtle">
+            {snapshotLabel
+              ? `Viewing ${snapshotLabel}. Select any turn in the transcript to compare snapshots.`
+              : "Finished session — code is read-only. Select any turn with code in the transcript to inspect earlier snapshots."}
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="tests-title" className="flex max-h-[42%] shrink-0 flex-col gap-3.5 overflow-y-auto border-t border-line px-6 py-[18px]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h2 id="tests-title" className="text-sm font-medium">
@@ -148,6 +182,7 @@ export function EditorPanel({
         )}
         <p className="text-xs text-fg-subtle">Hidden tests report counts and reasons only. Use Run example for stdout.</p>
       </section>
+      )}
     </section>
   );
 }

@@ -79,8 +79,11 @@ function hintsForQuestion(detail: SessionDetailOut, q: QuestionOut): Hint[] {
   });
 }
 
-function turnsToEntries(turns: TranscriptTurnOut[], firstQuestion?: QuestionOut): TranscriptEntry[] {
+function turnsToEntries(turns: TranscriptTurnOut[], questions: QuestionOut[]): TranscriptEntry[] {
   const list: TranscriptEntry[] = [];
+  const firstQuestion = questions[0];
+  const titleById = new Map(questions.map((q) => [q.id, q.title]));
+  const showQuestionTitles = questions.length > 1;
   if (firstQuestion) {
     list.push({
       kind: "interviewer",
@@ -95,6 +98,10 @@ function turnsToEntries(turns: TranscriptTurnOut[], firstQuestion?: QuestionOut)
         time: shortTime(t.created_at),
         via: t.mode === "voice" ? "voice" : "typed",
         text: t.answer,
+        turnIndex: t.turn_index,
+        questionId: t.question_id,
+        questionTitle: showQuestionTitles && t.question_id ? titleById.get(t.question_id) : undefined,
+        codeSnapshot: t.code_snapshot,
       });
     }
     if (t.interviewer_text) {
@@ -220,6 +227,12 @@ export function InterviewRoomClient() {
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [reviewQuestionIndex, setReviewQuestionIndex] = useState<number | null>(null);
+  const [selectedSnapshot, setSelectedSnapshot] = useState<{
+    turnIndex: number;
+    code: string;
+    label: string;
+  } | null>(null);
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
 
@@ -243,7 +256,7 @@ export function InterviewRoomClient() {
       .then(([sess, tr]) => {
         if (!alive) return;
         setDetail(sess);
-        setEntries(turnsToEntries(tr.turns, sess.questions[0]));
+        setEntries(turnsToEntries(tr.turns, sess.questions));
         setCompleted(sess.status === "completed" || sess.current_index >= sess.questions.length);
         const initialCodes: Record<string, string> = {};
         for (const q of sess.questions) {
@@ -268,18 +281,43 @@ export function InterviewRoomClient() {
   }, [sessionId]);
 
   useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [entries]);
+    if (!completed) {
+      transcriptEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
+    }
+  }, [entries, completed]);
 
   const playAudioSrc = useCallback((src: string) => {
     setStatusLabel("speaking");
     playSharedAudio(src, () => setStatusLabel("ready"));
   }, []);
 
-  const currentQuestion =
+  const defaultQuestionIndex =
     detail && detail.questions.length > 0
-      ? detail.questions[Math.min(detail.current_index, detail.questions.length - 1)]
-      : null;
+      ? Math.min(detail.current_index, detail.questions.length - 1)
+      : 0;
+  const activeQuestionIndex =
+    completed && reviewQuestionIndex !== null && detail && reviewQuestionIndex < detail.questions.length
+      ? reviewQuestionIndex
+      : defaultQuestionIndex;
+  const currentQuestion =
+    detail && detail.questions.length > 0 ? detail.questions[activeQuestionIndex] : null;
+
+  const handleInspectCode = useCallback(
+    (entry: Extract<TranscriptEntry, { kind: "candidate" }>) => {
+      if (!entry.codeSnapshot) return;
+      if (detail && entry.questionId) {
+        const idx = detail.questions.findIndex((q) => q.id === entry.questionId);
+        if (idx >= 0) setReviewQuestionIndex(idx);
+      }
+      const turnNumber = typeof entry.turnIndex === "number" ? entry.turnIndex + 1 : 1;
+      setSelectedSnapshot({
+        turnIndex: entry.turnIndex ?? 0,
+        code: entry.codeSnapshot,
+        label: `Turn ${turnNumber} snapshot · read-only`,
+      });
+    },
+    [detail],
+  );
 
   const getCurrentCodeSnapshot = useCallback(() => {
     return currentQuestion ? codeRef.current[currentQuestion.id] ?? "" : "";
@@ -571,8 +609,12 @@ export function InterviewRoomClient() {
     state: i < detail.current_index ? "done" : i === detail.current_index && !completed ? "now" : "next",
   }));
 
-  const position = `Q${Math.min(detail.current_index + 1, detail.questions.length)} / ${detail.questions.length}`;
+  const position = `Q${activeQuestionIndex + 1} / ${detail.questions.length}`;
   const hints = hintsForQuestion(detail, currentQuestion);
+  const displayedCode =
+    completed && selectedSnapshot
+      ? selectedSnapshot.code
+      : (codeByQuestion[currentQuestion.id] ?? starterCodeFor(currentQuestion));
 
   return (
     <div className="flex h-dvh min-h-[720px] flex-col">
@@ -582,6 +624,16 @@ export function InterviewRoomClient() {
         limit={`${detail.time_budget_minutes}:00`}
         usedFraction={0}
         reportHref={`/session/${detail.session_id}/report`}
+        readOnly={completed}
+        selectedIndex={activeQuestionIndex}
+        onSelectQuestion={
+          completed
+            ? (idx) => {
+                setReviewQuestionIndex(idx);
+                setSelectedSnapshot(null);
+              }
+            : undefined
+        }
         liveClock={{
           createdAt: detail.created_at,
           endedAt: detail.ended_at,
@@ -606,74 +658,105 @@ export function InterviewRoomClient() {
         />
         <EditorPanel
           editorKey={currentQuestion.id}
-          code={codeByQuestion[currentQuestion.id] ?? starterCodeFor(currentQuestion)}
+          code={displayedCode}
           run={runResult}
           exampleRun={exampleResult}
           canRun={currentQuestion.kind === "coding"}
+          readOnly={completed}
+          snapshotLabel={completed ? (selectedSnapshot?.label ?? null) : null}
+          onResetSnapshot={completed && selectedSnapshot ? () => setSelectedSnapshot(null) : undefined}
           running={runningCode}
           runningExample={runningExample}
           runError={runError}
           onCodeChange={handleCodeChange}
-          onRun={handleRunCode}
-          onRunExample={handleRunExample}
+          onRun={completed ? undefined : handleRunCode}
+          onRunExample={completed ? undefined : handleRunExample}
         />
         <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-5 px-8 pb-8 pt-7">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-medium tracking-[-0.01em]">Interviewer</h2>
-              <span
-                aria-hidden
-                className={cn(
-                  "size-[7px] rounded-full",
-                  statusLabel === "ready" ? "bg-pass" : "animate-pulse bg-ember",
-                )}
-              />
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-ember">{statusLabel}</span>
+              <h2 className="text-xl font-medium tracking-[-0.01em]">
+                {completed ? "Session transcript" : "Interviewer"}
+              </h2>
+              {completed ? (
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">
+                  read-only
+                </span>
+              ) : (
+                <>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-[7px] rounded-full",
+                      statusLabel === "ready" ? "bg-pass" : "animate-pulse bg-ember",
+                    )}
+                  />
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-ember">{statusLabel}</span>
+                </>
+              )}
             </div>
-            <div className="flex items-center gap-4 font-mono text-[10.5px] uppercase tracking-[0.07em]">
-              <button
-                type="button"
-                aria-pressed={mode === "voice"}
-                onClick={() => setMode("voice")}
-                className={mode === "voice" ? "text-fg" : "text-fg-subtle hover:text-fg-muted"}
-              >
-                Voice
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "text"}
-                onClick={() => setMode("text")}
-                className={mode === "text" ? "text-fg" : "text-fg-subtle hover:text-fg-muted"}
-              >
-                Text
-              </button>
-              <button
-                type="button"
-                aria-expanded={helpOpen}
-                onClick={() => setHelpOpen((v) => !v)}
-                className="border-l border-line pl-4 text-fg-subtle hover:text-fg"
-              >
-                Help
-              </button>
-            </div>
+            {!completed && (
+              <div className="flex items-center gap-4 font-mono text-[10.5px] uppercase tracking-[0.07em]">
+                <button
+                  type="button"
+                  aria-pressed={mode === "voice"}
+                  onClick={() => setMode("voice")}
+                  className={mode === "voice" ? "text-fg" : "text-fg-subtle hover:text-fg-muted"}
+                >
+                  Voice
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "text"}
+                  onClick={() => setMode("text")}
+                  className={mode === "text" ? "text-fg" : "text-fg-subtle hover:text-fg-muted"}
+                >
+                  Text
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={helpOpen}
+                  onClick={() => setHelpOpen((v) => !v)}
+                  className="border-l border-line pl-4 text-fg-subtle hover:text-fg"
+                >
+                  Help
+                </button>
+              </div>
+            )}
           </div>
 
-          {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
+          {!completed && helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <Transcript entries={entries} onPlayAudio={playAudioSrc} />
+            <Transcript
+              entries={entries}
+              onPlayAudio={playAudioSrc}
+              selectedSnapshotTurn={completed ? (selectedSnapshot?.turnIndex ?? null) : null}
+              onInspectCode={completed ? handleInspectCode : undefined}
+            />
             <div ref={transcriptEndRef} />
           </div>
 
           {completed ? (
-            <div className="flex items-center justify-between rounded-md border border-ember/60 bg-raised p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ember/60 bg-raised p-4">
               <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">Session complete</span>
-                <span className="text-xs text-fg-subtle">Generate your rubric report now.</span>
+                <span className="text-sm font-medium">
+                  {detail.status === "completed" ? "Finished session · read-only" : "Session complete"}
+                </span>
+                <span className="text-xs text-fg-subtle">
+                  {detail.status === "completed"
+                    ? "Inspect your full transcript and final code, or open the rubric report."
+                    : "Generate your rubric report now."}
+                </span>
               </div>
-              <Button href={`/session/${detail.session_id}/report`} variant="primary">
-                Get report →
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button href="/reports" variant="ghost">
+                  ← Reports
+                </Button>
+                <Button href={`/session/${detail.session_id}/report`} variant="primary">
+                  {detail.status === "completed" ? "View report →" : "Get report →"}
+                </Button>
+              </div>
             </div>
           ) : (
             <AnswerBar

@@ -51,15 +51,18 @@ const quietHighlight = HighlightStyle.define([
 export const CodeEditor = memo(function CodeEditor({
   initialCode,
   label = "Solution code",
+  readOnly = false,
   onChange,
   onRunShortcut,
 }: {
   initialCode: string;
   label?: string;
+  readOnly?: boolean;
   onChange?: (code: string) => void;
   onRunShortcut?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const initialDocRef = useRef(initialCode);
   const onChangeRef = useRef(onChange);
   const onRunRef = useRef(onRunShortcut);
@@ -87,11 +90,12 @@ export const CodeEditor = memo(function CodeEditor({
           python(),
           syntaxHighlighting(quietHighlight),
           quietTheme,
+          ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
           keymap.of([
             {
               key: "Mod-Enter",
               run: () => {
-                if (!onRunRef.current) return false;
+                if (readOnly || !onRunRef.current) return false;
                 onRunRef.current();
                 return true;
               },
@@ -105,12 +109,31 @@ export const CodeEditor = memo(function CodeEditor({
               onChangeRef.current?.(update.state.doc.toString());
             }
           }),
-          EditorView.contentAttributes.of({ "aria-label": label }),
+          EditorView.contentAttributes.of({
+            "aria-label": label,
+            ...(readOnly ? { "aria-readonly": "true" } : {}),
+          }),
         ],
       }),
     });
-    return () => view.destroy();
-  }, [label]);
+    viewRef.current = view;
+    return () => {
+      viewRef.current = null;
+      view.destroy();
+    };
+  }, [label, readOnly]);
+
+  // In read-only review mode, allow switching between saved turn/question snapshots cleanly.
+  useEffect(() => {
+    initialDocRef.current = initialCode;
+    if (!readOnly || !viewRef.current) return;
+    const current = viewRef.current.state.doc.toString();
+    if (current !== initialCode) {
+      viewRef.current.dispatch({
+        changes: { from: 0, to: current.length, insert: initialCode },
+      });
+    }
+  }, [initialCode, readOnly]);
 
   return <div ref={host} data-testid="code-editor" className="h-full min-h-0 overflow-hidden bg-sunken" />;
 });
