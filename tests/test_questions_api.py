@@ -27,7 +27,7 @@ def test_list_questions_returns_full_bank_with_topics_and_estimates():
     assert resp.status_code == 200
     body = resp.json()
 
-    assert body["total"] == len(bank) == 8
+    assert body["total"] == len(bank) == 10
     assert [q["id"] for q in body["questions"]] == [q["id"] for q in bank]
     assert body["topics"] == sorted({t for q in bank for t in q["topics"]})
     assert all(q["estimated_minutes"] >= 10 for q in body["questions"])
@@ -59,14 +59,15 @@ def test_questions_api_never_leaks_private_fields_or_text():
 @pytest.mark.parametrize(
     "params, expected_ids",
     [
-        ({"round": "coding"}, ["two-sum", "valid-parentheses", "product-except-self", "merge-intervals", "find-anagrams"]),
+        ({"round": "coding"}, ["two-sum", "valid-parentheses", "product-except-self", "merge-intervals", "find-anagrams", "backlog-spike", "config-expander"]),
         ({"round": "oop-design"}, ["parking-lot", "rate-limiter", "booking-system"]),
         ({"difficulty": "easy"}, ["two-sum", "valid-parentheses"]),
         ({"difficulty": "medium"}, ["product-except-self", "merge-intervals", "find-anagrams", "parking-lot", "rate-limiter"]),
-        ({"difficulty": "hard"}, ["booking-system"]),
-        ({"topic": "hash-map"}, ["two-sum", "find-anagrams"]),
+        ({"difficulty": "hard"}, ["booking-system", "backlog-spike", "config-expander"]),
+        ({"topic": "hash-map"}, ["two-sum", "find-anagrams", "config-expander"]),
         ({"round": "coding", "difficulty": "medium", "topic": "arrays"}, ["product-except-self", "merge-intervals"]),
-        ({"round": "coding", "difficulty": "hard"}, []),
+        ({"round": "coding", "difficulty": "hard"}, ["backlog-spike", "config-expander"]),
+        ({"round": "oop-design", "difficulty": "easy"}, []),
     ],
 )
 def test_list_questions_filters_combine_as_and(params, expected_ids):
@@ -81,7 +82,7 @@ def test_list_questions_search_matches_public_text_only_never_private_secrets():
     # Matches title/statement/id/topic case-insensitively
     by_title = client.get("/api/v1/questions", params={"q": "INTERVALS"})
     assert by_title.status_code == 200
-    assert [q["id"] for q in by_title.json()["questions"]] == ["merge-intervals"]
+    assert [q["id"] for q in by_title.json()["questions"]] == ["merge-intervals", "backlog-spike"]
 
     by_id = client.get("/api/v1/questions", params={"q": "find-anagrams"})
     assert by_id.status_code == 200
@@ -121,6 +122,11 @@ def test_read_single_question_and_404_on_unknown_id():
     assert body["id"] == "merge-intervals"
     assert body["estimated_minutes"] == 15
     assert len(body["examples"]) == 2
+
+    hard_q = client.get("/api/v1/questions/config-expander")
+    assert hard_q.status_code == 200
+    assert hard_q.json()["difficulty"] == "hard"
+    assert hard_q.json()["estimated_minutes"] == 25
 
     missing = client.get("/api/v1/questions/does-not-exist")
     assert missing.status_code == 404

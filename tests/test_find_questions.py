@@ -21,7 +21,15 @@ from src.tools import tools_for
 
 BANK = load_bank()
 DESIGN = ["parking-lot", "rate-limiter", "booking-system"]
-CODING = ["two-sum", "valid-parentheses", "product-except-self", "merge-intervals", "find-anagrams"]
+CODING = [
+    "two-sum",
+    "valid-parentheses",
+    "product-except-self",
+    "merge-intervals",
+    "find-anagrams",
+    "backlog-spike",
+    "config-expander",
+]
 EASY_CODING = ["two-sum", "valid-parentheses"]
 PRIVATE = {"hints", "tests", "reference_solution", "entry"}
 
@@ -81,16 +89,16 @@ def test_the_two_new_design_questions_are_in_the_bank():
         ({"kind": "oop-design"}, DESIGN),
         ({"difficulty": "easy"}, EASY_CODING),
         ({"difficulty": "medium"}, ["product-except-self", "merge-intervals", "find-anagrams", "parking-lot", "rate-limiter"]),
-        ({"difficulty": "hard"}, ["booking-system"]),
-        ({"topic": "stack"}, ["valid-parentheses"]),
-        ({"topic": "hash-map"}, ["two-sum", "find-anagrams"]),
+        ({"difficulty": "hard"}, ["booking-system", "backlog-spike", "config-expander"]),
+        ({"topic": "stack"}, ["valid-parentheses", "backlog-spike", "config-expander"]),
+        ({"topic": "hash-map"}, ["two-sum", "find-anagrams", "config-expander"]),
         ({"topic": "system-design"}, DESIGN),
     ],
     ids=lambda v: json.dumps(v) if isinstance(v, dict) else "",
 )
 def test_one_filter_on_its_own(arguments, expected):
     out = call({**arguments, "limit": 5})
-    assert ids(out) == expected
+    assert ids(out) == expected[:5]
     assert out["result"]["total"] == len(expected)
 
 
@@ -101,6 +109,7 @@ def test_one_filter_on_its_own(arguments, expected):
         ({"kind": "oop-design", "difficulty": "hard", "topic": "oop"}, ["booking-system"]),
         ({"kind": "coding", "difficulty": "easy", "topic": "strings"}, ["valid-parentheses"]),
         ({"kind": "coding", "difficulty": "medium"}, ["product-except-self", "merge-intervals", "find-anagrams"]),
+        ({"kind": "coding", "difficulty": "hard"}, ["backlog-spike", "config-expander"]),
     ],
 )
 def test_filters_combine_as_and(arguments, expected):
@@ -127,7 +136,7 @@ def test_the_default_limit_is_three():
 
 @pytest.mark.parametrize(
     "arguments",
-    [{"kind": "coding", "topic": "oop"}, {"kind": "coding", "difficulty": "hard"}],
+    [{"kind": "coding", "topic": "oop"}, {"kind": "oop-design", "difficulty": "easy"}],
 )
 def test_no_match_is_an_empty_result_not_a_failure(arguments):
     out = call(arguments)

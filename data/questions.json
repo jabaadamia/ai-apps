@@ -272,5 +272,88 @@
       "When a hold runs out, who notices, and how do its seats become free again?"
     ],
     "reference_solution": "Cinema has Screens; Screen has a SeatMap; Showtime links a Screen, a Movie and a start time and owns a SeatInventory mapping seat to AVAILABLE, HELD or BOOKED. Booking moves HELD -> CONFIRMED -> CANCELLED or HELD -> EXPIRED. BookingService.hold(showtime, seats) flips seats to HELD with an expiry atomically, under a per-showtime lock or a compare-and-set on a seat version; confirm flips HELD to BOOKED after the PaymentGateway succeeds; expired holds are released lazily on read or by a sweeper; a RefundPolicy strategy decides cancellation refunds."
+  },
+  {
+    "id": "backlog-spike",
+    "kind": "coding",
+    "title": "Queue Backlog Spike",
+    "difficulty": "hard",
+    "topics": ["arrays", "stack"],
+    "statement": "Implement shortest_backlog_spike(deltas, threshold). An ingestion service logs its net queue change each second as an integer in deltas (positive for net arrivals, negative for net drains). Return [start, end] (inclusive 0-based indices) for the shortest non-empty contiguous interval whose total net change is at least threshold. If multiple shortest intervals qualify, return the one with the smallest start index. Return [-1, -1] if no interval reaches threshold.",
+    "constraints": [
+      "1 <= len(deltas) <= 10^5",
+      "deltas[i] may be negative, zero, or positive",
+      "threshold >= 1",
+      "Target O(n) time complexity"
+    ],
+    "examples": [
+      {
+        "input": "deltas = [4, -3, 6, 5, -2], threshold = 10",
+        "output": "[2, 3]",
+        "explanation": "deltas[2] + deltas[3] = 6 + 5 = 11 >= 10, length 2 (shorter than [0, 3])."
+      },
+      {
+        "input": "deltas = [2, -1, 2], threshold = 3",
+        "output": "[0, 2]",
+        "explanation": "The full window sums to 3 even with a negative drain in the middle."
+      }
+    ],
+    "hints": [
+      "Because deltas can be negative, a standard two-pointer sliding window can shrink past a valid answer or miss one. Try rewriting interval sums using prefix sums.",
+      "With prefix sums, you want the closest earlier index j < i where prefix[i] - prefix[j] >= threshold. When can an earlier candidate index j1 never beat a later index j2?",
+      "Keep candidate start indices in a deque ordered by strictly increasing prefix sum: pop from the front once a candidate meets threshold, and pop from the back whenever the new prefix sum is less than or equal to the tail."
+    ],
+    "entry": "shortest_backlog_spike",
+    "tests": [
+      {"args": [[4, -3, 6, 5, -2], 10], "expect": [2, 3]},
+      {"args": [[2, -1, 2], 3], "expect": [0, 2]},
+      {"args": [[-5, -2, -1], 1], "expect": [-1, -1]},
+      {"args": [[3, 8, -4, 8, 3], 11], "expect": [0, 1]},
+      {"args": [[84, -37, 32, 40, 95], 167], "expect": [2, 4]},
+      {"args": [[5, -10, 12, -2, 7], 12], "expect": [2, 2]}
+    ],
+    "reference_solution": "from collections import deque\n\ndef shortest_backlog_spike(deltas, threshold):\n    n = len(deltas)\n    prefix = [0] * (n + 1)\n    for i, d in enumerate(deltas):\n        prefix[i + 1] = prefix[i] + d\n    dq = deque()\n    best_len = n + 1\n    best = [-1, -1]\n    for i in range(n + 1):\n        while dq and prefix[i] - prefix[dq[0]] >= threshold:\n            start = dq.popleft()\n            length = i - start\n            if length < best_len or (length == best_len and start < best[0]):\n                best_len = length\n                best = [start, i - 1]\n        while dq and prefix[i] <= prefix[dq[-1]]:\n            dq.pop()\n        dq.append(i)\n    return best"
+  },
+  {
+    "id": "config-expander",
+    "kind": "coding",
+    "title": "Nested Config Macro Expander",
+    "difficulty": "hard",
+    "topics": ["strings", "hash-map", "stack"],
+    "statement": "Implement expand_config(template, env). Given a template string and a dict env mapping variable names to string values, expand all ${...} expressions and return the resolved string. Expressions may nest arbitrarily deep (such as ${${env}_host}) and may define a fallback with :- (such as ${region:-us-east}) used only when the variable is missing from env or maps to an empty string; fallbacks may themselves contain nested ${...} expressions. Missing variables without a fallback resolve to an empty string. Return \"INVALID\" if braces are unbalanced or any expanded variable name is empty.",
+    "constraints": [
+      "0 <= len(template) <= 10^4",
+      "Literal '{' and '}' do not appear outside '${...}' expressions",
+      "Values looked up from env are literal strings and are NOT recursively re-expanded",
+      "Fallback expressions evaluate lazily when the variable is missing or empty, while brace balance is always validated"
+    ],
+    "examples": [
+      {
+        "input": "template = \"https://${${env}_host:-fallback.local}:${port:-8443}/api\", env = {\"env\": \"prod\", \"prod_host\": \"db.prod.io\", \"port\": \"9000\"}",
+        "output": "\"https://db.prod.io:9000/api\"",
+        "explanation": "${env} resolves to 'prod', then ${prod_host} resolves to 'db.prod.io'."
+      },
+      {
+        "input": "template = \"region=${region:-${backup:-eu-central}}\", env = {\"region\": \"\", \"backup\": \"ap-south\"}",
+        "output": "\"region=ap-south\"",
+        "explanation": "Empty string triggers the nested fallback."
+      }
+    ],
+    "hints": [
+      "Because ${...} expressions can nest inside both variable names and fallbacks, a flat regex will break. Model nested scopes with an explicit stack or recursive descent.",
+      "Only split on the first ':-' sitting at the top level of the current expression—a ':-' inside a nested ${...} belongs to the inner expression.",
+      "Resolve the variable name first (rejecting an empty name), look it up in env without re-expanding the returned value, and validate balanced braces even when skipping an unused fallback."
+    ],
+    "entry": "expand_config",
+    "tests": [
+      {"args": ["https://${${env}_host:-fallback.local}:${port:-8443}/api", {"env": "prod", "prod_host": "db.prod.io", "port": "9000"}], "expect": "https://db.prod.io:9000/api"},
+      {"args": ["region=${region:-${backup:-eu-central}}", {"region": "", "backup": "ap-south"}], "expect": "region=ap-south"},
+      {"args": ["token=${secret:-fallback}", {"secret": "${not_expanded}"}], "expect": "token=${not_expanded}"},
+      {"args": ["svc=${${tier}_name:-default-${tier}}", {"tier": "canary"}], "expect": "svc=default-canary"},
+      {"args": ["price=$50 host=${host:-edge.io}", {"mode": "live"}], "expect": "price=$50 host=edge.io"},
+      {"args": ["ok=${primary:-${broken}", {"primary": "live"}], "expect": "INVALID"},
+      {"args": ["bad=${:-fallback}", {"mode": "test"}], "expect": "INVALID"}
+    ],
+    "reference_solution": "def expand_config(template, env):\n    n = len(template)\n    def skip_balanced(pos):\n        depth = 1\n        while pos < n and depth > 0:\n            if template[pos:pos + 2] == '${':\n                depth += 1\n                pos += 2\n            elif template[pos] == '{':\n                return None\n            elif template[pos] == '}':\n                depth -= 1\n                pos += 1\n            else:\n                pos += 1\n        return pos if depth == 0 else None\n    def parse(pos, stop_at_brace):\n        out = []\n        while pos < n:\n            if template[pos] == '}' and stop_at_brace:\n                return ''.join(out), pos + 1\n            if template[pos] == '}':\n                return None, pos\n            if template[pos:pos + 2] == '${':\n                val, pos = parse_expr(pos + 2)\n                if val is None:\n                    return None, pos\n                out.append(val)\n            elif template[pos] == '{':\n                return None, pos\n            else:\n                out.append(template[pos])\n                pos += 1\n        if stop_at_brace:\n            return None, pos\n        return ''.join(out), pos\n    def parse_expr(pos):\n        name_parts = []\n        has_fallback = False\n        while pos < n:\n            if template[pos] == '}':\n                pos += 1\n                break\n            if template[pos:pos + 2] == ':-':\n                has_fallback = True\n                pos += 2\n                break\n            if template[pos:pos + 2] == '${':\n                inner, pos = parse_expr(pos + 2)\n                if inner is None:\n                    return None, pos\n                name_parts.append(inner)\n            elif template[pos] == '{':\n                return None, pos\n            else:\n                name_parts.append(template[pos])\n                pos += 1\n        else:\n            return None, pos\n        name = ''.join(name_parts)\n        if not name:\n            return None, pos\n        val = env.get(name, '')\n        if has_fallback:\n            if val != '':\n                end_pos = skip_balanced(pos)\n                if end_pos is None:\n                    return None, pos\n                return val, end_pos\n            fb, pos = parse(pos, stop_at_brace=True)\n            if fb is None:\n                return None, pos\n            return fb, pos\n        return val, pos\n    res, _ = parse(0, stop_at_brace=False)\n    return 'INVALID' if res is None else res"
   }
 ]
