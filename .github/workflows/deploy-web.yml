@@ -1,0 +1,62 @@
+# Auto-deploy the web (#82, docs/deploy.md): a merge to main that changes web/ deploys it to the
+# Vercel production site. VERCEL_TOKEN is a repository secret (Settings → Secrets → Actions); the
+# org and project ids below are not secret. The site's runtime variables (API origin, proxy
+# secret) live in the Vercel project, not here.
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: team_JVTX9IRUmN0fJp38yIUoMr0f
+  VERCEL_PROJECT_ID: prj_qLthu8X0zXDU13OQxuXPvCWW3SQx
+  SITE_URL: https://mockmate-ruby-theta.vercel.app
+
+jobs:
+  deploy:
+    if: github.repository == 'jabaadamia/ai-apps' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Never ship a web that fails its own checks.
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run typecheck
+
+      - name: Deploy to Vercel production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }} # the CLI reads it from the environment
+        run: npx --yes vercel@52.0.0 deploy --prod --yes
+
+      - name: Check the live site reaches the API
+        working-directory: .
+        run: |
+          for i in $(seq 1 12); do
+            body=$(curl -sS "$SITE_URL/api/v1/auth/me" || true)
+            if echo "$body" | grep -q '"Not signed in."'; then echo "site → API ok"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::the site did not reach the API after the deploy (last answer: ${body:0:200})"; exit 1

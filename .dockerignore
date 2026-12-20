@@ -34,3 +34,6 @@ pytest.ini
 
 # The web UI (docs/decisions/0014) is not part of the API image; skip its node_modules in the build context
 web
+
+# Short-lived Google sign-in config written by the deploy workflow (#82); never in an image
+gha-creds-*.json

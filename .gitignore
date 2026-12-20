@@ -25,3 +25,6 @@ logs/
 .vscode/
 .idea/
 *.swp
+
+# Short-lived Google sign-in config written by the deploy workflow (#82)
+gha-creds-*.json
