@@ -3,7 +3,16 @@
  * (credentials: "include"); the cookie itself is httpOnly, so this code never sees the token.
  * Errors arrive in the team's shape, {"error", "field"}, and become an ApiError.
  */
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+/**
+ * Where the API is. Locally the browser calls it directly (NEXT_PUBLIC_API_URL, default
+ * localhost:8000). In production NEXT_PUBLIC_API_SAME_ORIGIN=true: the browser calls this site's
+ * own /api/v1/*, and src/proxy.ts forwards it to Cloud Run, so the sign-in cookie is first-party
+ * (docs/deploy.md, #80).
+ */
+export const SAME_ORIGIN = process.env.NEXT_PUBLIC_API_SAME_ORIGIN === "true";
+export const API_URL = SAME_ORIGIN
+  ? ""
+  : (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -16,8 +25,13 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = `Can't reach the MockMate API at ${API_URL}. Make sure it's running (make run) and try again.`;
-const NOT_MOCKMATE = `Something other than MockMate answered at ${API_URL}. Check that nothing else is using that port.`;
+// Locally the messages say what to fix; on the live site a visitor cannot run `make`.
+const UNREACHABLE = SAME_ORIGIN
+  ? "Can't reach MockMate right now. Check your connection and try again."
+  : `Can't reach the MockMate API at ${API_URL}. Make sure it's running (make run) and try again.`;
+const NOT_MOCKMATE = SAME_ORIGIN
+  ? "MockMate isn't answering properly right now. Try again in a moment."
+  : `Something other than MockMate answered at ${API_URL}. Check that nothing else is using that port.`;
 
 function isMockMateError(body: unknown): body is { error: string; field?: string } {
   return typeof body === "object" && body !== null && typeof (body as { error?: unknown }).error === "string";
