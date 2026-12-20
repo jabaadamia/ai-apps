@@ -14,16 +14,33 @@ Browser ──► Vercel (web/, Next.js)  ── /api/v1/* forwarded by web/src/
 | API | Cloud Run service `mockmate-api`, Google Cloud project `project-fc284478-bec0-4016-92e`: `https://mockmate-api-747174227322.europe-west3.run.app` | `europe-west3` (Frankfurt), next to Neon |
 | Database | Neon (unchanged) | Frankfurt |
 
-## Ship a new version
+## Ship a new version: automatic (#82)
 
-From the repo root, on `main` after the pull request is merged:
+Merge the pull request into `main`. That is all. GitHub Actions deploys what changed:
+
+| The merge changes | Workflow | What it does | Then checks |
+|---|---|---|---|
+| `src/`, `data/`, `requirements.txt`, `Dockerfile` | `.github/workflows/deploy-api.yml` | runs the tests, builds the image, pushes it to Artifact Registry (`mockmate` repository, tagged with the commit), rolls out Cloud Run `mockmate-api` | `/health/ready` says ready |
+| `web/` | `.github/workflows/deploy-web.yml` | runs the web tests, lint and typecheck, deploys to Vercel production | the site's `/api/v1/auth/me` reaches the API |
+| only docs, homework, evals, tests | nothing | nothing | |
+
+- Results are in the repo's **Actions** tab; a failed run emails the person who merged. A failed deploy changes nothing: the site keeps the previous version.
+- When a merge changes both, both run at the same time. Add new API endpoints before the web uses them (two pull requests), or merge the web change after the API run is green.
+- Run either by hand: **Actions → deploy-api / deploy-web → Run workflow** (from `main` only).
+- **Keyless.** The API workflow signs in to Google Cloud with a short-lived GitHub token (Workload Identity Federation, pool `github`, provider `ai-apps`). Google accepts it only from this repository (id `1397119521`) on `refs/heads/main`. It acts as `mockmate-deployer`, which may push to the `mockmate` image repository, roll out `mockmate-api` and run it as `mockmate-api`, and nothing else: no project-wide role, no access to the app's secrets, no other service.
+- **The Vercel token** is the repository secret `VERCEL_TOKEN` (an account token named `github-actions-ai-apps-deploy`, 90 days, created on 2026-12-20). When it expires, web deploys fail: create a new token in Vercel (Account Settings → Tokens) and replace the secret (only the repository owner can).
+- Images: the `mockmate` repository keeps the 5 most recent and deletes older ones after a day.
+
+### Manual (backup)
+
+From the repo root, on `main`:
 
 ```
 make deploy-api     # builds the Dockerfile in Cloud Build and rolls out a new Cloud Run revision
 make deploy-web     # builds web/ on Vercel and promotes it to production
 ```
 
-Deploy the API first when a change touches both, so the new web never calls an endpoint the API does not have yet.
+**A change to a Cloud Run setting or secret** (the `--set-env-vars` / `--set-secrets` in the `Makefile`) is not picked up by the automatic deploy, which only replaces the image and keeps the service's settings. Run `make deploy-api` once after changing them.
 
 ## How the pieces trust each other
 

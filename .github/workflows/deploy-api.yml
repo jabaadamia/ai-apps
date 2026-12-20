@@ -1,0 +1,71 @@
+# Auto-deploy the API (#82, docs/deploy.md): a merge to main that changes the API rolls it out to
+# Cloud Run. Keyless: GitHub signs in to Google Cloud with a short-lived token (Workload Identity
+# Federation) that Google accepts only from this repository on main, as `mockmate-deployer`, which
+# may push to one image repository and roll out one service, and cannot read the app's secrets.
+# The service keeps its settings and secrets between revisions; to change one, see docs/deploy.md.
+name: deploy-api
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "data/**"
+      - "requirements.txt"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for the token Google checks
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false # never stop a rollout half way; the next one waits
+
+env:
+  PROJECT_ID: project-fc284478-bec0-4016-92e
+  REGION: europe-west3
+  SERVICE: mockmate-api
+  IMAGE: europe-west3-docker.pkg.dev/project-fc284478-bec0-4016-92e/mockmate/mockmate-api
+  API_URL: https://mockmate-api-747174227322.europe-west3.run.app
+
+jobs:
+  deploy:
+    if: github.repository == 'jabaadamia/ai-apps' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same tests as CI, so a red main is never shipped even if a merge skipped the checks.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/747174227322/locations/global/workloadIdentityPools/github/providers/ai-apps
+          service_account: mockmate-deployer@project-fc284478-bec0-4016-92e.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the image (tagged with the commit)
+        run: |
+          gcloud auth configure-docker europe-west3-docker.pkg.dev --quiet
+          docker build -t "$IMAGE:$GITHUB_SHA" .
+          docker push "$IMAGE:$GITHUB_SHA"
+
+      - name: Roll out on Cloud Run
+        run: gcloud run deploy "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE:$GITHUB_SHA" --quiet
+
+      - name: Check the live API answers
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "$API_URL/health/ready" | grep -q '"ready"'; then echo "API ready"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::the API did not report ready after the rollout"; exit 1

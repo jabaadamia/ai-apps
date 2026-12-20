@@ -244,3 +244,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** opened as a pull request for a teammate to review and merge; deploys stay manual (`make deploy-api`, `make deploy-web`); no CI change
 - **AGENTS.md change:** none needed
 - **Cost:** one session; the live checks made two short model calls (one turn, one report) on the team key; Cloud Run scales to zero
+
+### Entry 24 · Auto-deploy on merge to main (#82)
+- **Task:** make a merge to `main` update the live site by itself: the API on Cloud Run when API files change, the web on Vercel when `web/` changes, with no key file and the least access that works
+- **Delegated to:** Claude Code (Opus 5.5), with `docs/deploy.md`, ADR 0016, `.github/workflows/ci.yml` and the Vercel CI/CD guidance as context
+- **Plan check:** the team agreed to the CI change first (AGENTS.md: ask before editing CI). I approved the plan before anything was created: keyless sign-in from GitHub limited to this repository's id on `main`; a separate `mockmate-deployer` with per-resource grants only (one image repository, one service, act-as the API's account); `ci.yml` untouched; each workflow runs its own tests before deploying and checks the live site after. I created the Vercel token (90 days); Jaba, as repository owner, added it as the `VERCEL_TOKEN` secret, turned on branch protection for `main`, and merged #81 first so that `main` already had the proxy before anything deployed it
+- **Came back wrong:** (1) the first permission test ran before Google had applied the new grants, so it proved nothing; caught because the error was "failed to impersonate", not a deploy error, and redone after waiting. (2) The second test deployed the image from the old Cloud Build repository, which the deployer was deliberately not given; the image was copied into its own `mockmate` repository and the deploy then succeeded as the deployer (revision `00003`, settings and secrets kept). (3) The agent added `gha-creds-*.json` to `.dockerignore` and `.gitignore` so the sign-in step's credentials file can never reach an image or a commit
+- **Caught by:** deploying as the deployer by impersonation before writing the workflow (works on `mockmate-api`; refused on the app's secrets and on another service); YAML checks of both workflows; the first real runs after merge (recorded in the pull request)
+- **Decision:** opened as a pull request for a teammate to review and merge; the merge itself is the first live test
+- **AGENTS.md change:** none needed
+- **Cost:** one session; no model calls; GitHub Actions minutes are free for a public repository
