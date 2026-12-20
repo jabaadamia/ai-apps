@@ -44,6 +44,15 @@ def test_planner_packs_coding_design_hard_and_mixed_within_budget():
     assert [q["id"] for q in hard] == ["booking-system"]
     assert total_estimated_minutes(hard) == 30
 
+    # Hard coding round fits one 25-min hard coding question in 30 min, or both in 60 min
+    hard_coding_30 = plan_questions(bank, time_budget_minutes=30, round_kind="coding", difficulty="hard")
+    assert [q["id"] for q in hard_coding_30] == ["backlog-spike"]
+    assert total_estimated_minutes(hard_coding_30) == 25
+
+    hard_coding_60 = plan_questions(bank, time_budget_minutes=60, round_kind="coding", difficulty="hard")
+    assert [q["id"] for q in hard_coding_60] == ["backlog-spike", "config-expander"]
+    assert total_estimated_minutes(hard_coding_60) == 50
+
     # Mixed round with 35-min budget interleaves coding + oop-design (10 + 25 = 35)
     mixed = plan_questions(bank, time_budget_minutes=35, round_kind="mixed")
     assert [q["id"] for q in mixed] == ["two-sum", "parking-lot"]
@@ -63,7 +72,7 @@ def test_planner_topic_filter_is_case_insensitive_and_fails_loudly_on_zero_match
     assert [q["id"] for q in picked] == ["valid-parentheses"]
 
     with pytest.raises(NoMatchingQuestionsError, match="no questions match"):
-        plan_questions(bank, round_kind="coding", difficulty="hard")
+        plan_questions(bank, round_kind="oop-design", difficulty="easy")
 
     with pytest.raises(NoMatchingQuestionsError, match="no questions match"):
         plan_questions(bank, topics=["quantum-computing"])
@@ -87,10 +96,18 @@ def test_create_session_endpoint_plans_and_validates_filters(client, monkeypatch
     body = resp.json()
     assert [q["id"] for q in body["questions"]] == ["parking-lot"]
 
+    # Hard coding round via HTTP works end-to-end
+    hard_coding = client.post(
+        "/api/v1/sessions",
+        json={"round": "coding", "difficulty": "hard", "time_budget_minutes": 30},
+    )
+    assert hard_coding.status_code == 201
+    assert [q["id"] for q in hard_coding.json()["questions"]] == ["backlog-spike"]
+
     # Zero matches -> 422 with MockMate error shape, never silent fallback
     no_match = client.post(
         "/api/v1/sessions",
-        json={"round": "coding", "difficulty": "hard"},
+        json={"round": "oop-design", "difficulty": "easy"},
     )
     assert no_match.status_code == 422
     assert no_match.json()["field"] == "filters"
