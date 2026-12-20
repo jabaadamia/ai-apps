@@ -5,7 +5,7 @@ How MockMate runs on the internet, and how to put a new version there. Why it is
 ```
 Browser ──► Vercel (web/, Next.js)  ── /api/v1/* forwarded by web/src/proxy.ts ──►  Cloud Run "mockmate-api" (Dockerfile, FastAPI)
                                                                                       ├─► Neon Postgres (Frankfurt)
-                                                                                      └─► OpenRouter (models)
+                                                                                      └─► Azure AI Foundry (models: text, voice, transcription)
 ```
 
 | Piece | Where | Region |
@@ -55,14 +55,17 @@ make deploy-web     # builds web/ on Vercel and promotes it to production
 
 | Name | Value | Kind |
 |---|---|---|
-| `OPENROUTER_API_KEY` | the team's OpenRouter key | Secret Manager: `mockmate-openrouter-api-key` |
+| `LLM_PROVIDER` | `azure` | plain |
+| `AZURE_OPENAI_ENDPOINT` | the team's Azure AI Foundry endpoint | Secret Manager: `mockmate-azure-openai-endpoint` |
+| `AZURE_OPENAI_API_KEY` | the team's Azure AI Foundry key | Secret Manager: `mockmate-azure-openai-api-key` |
+| `OPENROUTER_API_KEY` | the team's OpenRouter key (kept so switching back is one setting; unused while `LLM_PROVIDER=azure`) | Secret Manager: `mockmate-openrouter-api-key` |
 | `DATABASE_URL` | the Neon connection string | Secret Manager: `mockmate-database-url` |
 | `MOCKMATE_PROXY_SECRET` | 32 random bytes, also set on Vercel | Secret Manager: `mockmate-proxy-secret` |
 | `MOCKMATE_COOKIE_SECURE` | `true` | plain |
 | `MOCKMATE_TRUST_PROXY_HEADERS` | `true` | plain |
 | `CORS_ORIGINS` | `none` (the browser never calls the API across sites) | plain |
 
-Models use the defaults in `src/llm.py` (OpenRouter). To change one, add it to `--set-env-vars` in the `Makefile`, for example `MODEL_ID=...`.
+Production runs on **Azure AI Foundry** (`LLM_PROVIDER=azure`), the same provider the team uses locally. Models use the Azure defaults in `src/llm.py`: `gpt-6-luna` (typed turns), `gpt-audio-mini` (spoken replies), `gpt-4o-mini-transcribe` (transcription). On OpenRouter the speech models did not work, which is why production moved. To change a model, add it to `--set-env-vars` in the `Makefile`, for example `MODEL_ID=...`.
 
 **Vercel** (Production environment):
 
@@ -74,7 +77,7 @@ Models use the defaults in `src/llm.py` (OpenRouter). To change one, add it to `
 
 ## Least privilege
 
-- The API runs as its own service account, `mockmate-api@<project>.iam.gserviceaccount.com`, not the default compute account. Its only permission is `roles/secretmanager.secretAccessor` **on each of its three secrets**, not on the project.
+- The API runs as its own service account, `mockmate-api@<project>.iam.gserviceaccount.com`, not the default compute account. Its only permission is `roles/secretmanager.secretAccessor` **on each of its five secrets**, not on the project.
 - The container runs as a non-root user (`Dockerfile`), with no `.env` in the image (`.dockerignore`) or in the upload (`.gcloudignore`).
 - No key is in a file or in the repository: Cloud Run reads them from Secret Manager, Vercel keeps its one secret as a Sensitive variable.
 - At most one instance (`--max-instances 1`): the sign-in rate limits are kept in memory, and one instance keeps them exact; it also caps the bill.
@@ -90,14 +93,16 @@ SA=mockmate-api@$PROJECT.iam.gserviceaccount.com
 # 1. The service account the API runs as
 gcloud iam service-accounts create mockmate-api --display-name "MockMate API (Cloud Run)"
 
-# 2. The three secrets. Pipe values in: never type a key into a command line or a file in the repo.
-#    The person who holds the key runs the first two (they read from their own .env).
+# 2. The secrets. Pipe values in: never type a key into a command line or a file in the repo.
+#    The person who holds the keys runs the ones that read .env (they read from their own .env).
+grep '^AZURE_OPENAI_API_KEY=' .env | cut -d= -f2- | tr -d '\r\n' | gcloud secrets create mockmate-azure-openai-api-key --data-file=-
+grep '^AZURE_OPENAI_ENDPOINT=' .env | cut -d= -f2- | tr -d '\r\n' | gcloud secrets create mockmate-azure-openai-endpoint --data-file=-
 grep '^OPENROUTER_API_KEY=' .env | cut -d= -f2- | tr -d '\r\n' | gcloud secrets create mockmate-openrouter-api-key --data-file=-
 grep '^DATABASE_URL=' .env | cut -d= -f2- | tr -d '\r\n' | gcloud secrets create mockmate-database-url --data-file=-
 python -c "import secrets; print(secrets.token_urlsafe(32), end='')" | gcloud secrets create mockmate-proxy-secret --data-file=-
 
-# 3. The API may read exactly these three secrets
-for s in mockmate-openrouter-api-key mockmate-database-url mockmate-proxy-secret; do
+# 3. The API may read exactly these five secrets
+for s in mockmate-azure-openai-api-key mockmate-azure-openai-endpoint mockmate-openrouter-api-key mockmate-database-url mockmate-proxy-secret; do
   gcloud secrets add-iam-policy-binding $s --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
 done
 

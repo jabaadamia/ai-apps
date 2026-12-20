@@ -58,8 +58,8 @@ deploy-api:
 		--service-account $(API_SERVICE_ACCOUNT) --allow-unauthenticated \
 		--port 8000 --cpu 1 --memory 1Gi --timeout 300 --concurrency 40 \
 		--min-instances 0 --max-instances 1 \
-		--set-secrets OPENROUTER_API_KEY=mockmate-openrouter-api-key:latest,DATABASE_URL=mockmate-database-url:latest,MOCKMATE_PROXY_SECRET=mockmate-proxy-secret:latest \
-		--set-env-vars MOCKMATE_COOKIE_SECURE=true,MOCKMATE_TRUST_PROXY_HEADERS=true,CORS_ORIGINS=none
+		--set-secrets AZURE_OPENAI_API_KEY=mockmate-azure-openai-api-key:latest,AZURE_OPENAI_ENDPOINT=mockmate-azure-openai-endpoint:latest,OPENROUTER_API_KEY=mockmate-openrouter-api-key:latest,DATABASE_URL=mockmate-database-url:latest,MOCKMATE_PROXY_SECRET=mockmate-proxy-secret:latest \
+		--set-env-vars LLM_PROVIDER=azure,MOCKMATE_COOKIE_SECURE=true,MOCKMATE_TRUST_PROXY_HEADERS=true,CORS_ORIGINS=none
 
 deploy-web:
 	cd web && vercel deploy --prod
