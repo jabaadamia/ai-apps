@@ -1,0 +1,24 @@
+# What `gcloud run deploy --source .` uploads to Cloud Build (docs/deploy.md, #80).
+# Only what the API image needs (see Dockerfile). Never a secret.
+.gcloudignore
+.git
+.gitignore
+.github
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+logs/
+# Not part of the API image: the web UI (deployed to Vercel), docs, homework, evals and tests
+web/
+docs/
+hw1/
+hw2/
+evals/
+tests/
+opencode.json

@@ -9,7 +9,7 @@ CS6920 capstone · Fall 2026 · StackForge · Jaba Adamia, Jumber Pkhakadze, Gio
 Two or three sentences. Who hurts, and how, today.
 
 ## Demo
-[2-minute narrated video, YouTube Unlisted: link] · [backup demo video, Week 14] · [deployed URL, from Week 12]
+[2-minute narrated video, YouTube Unlisted: link] · [backup demo video, Week 14] · **Live: https://mockmate-ruby-theta.vercel.app** (web on Vercel, API on Cloud Run in Frankfurt; how it is deployed: `docs/deploy.md`)
 
 ## Run it
 ```

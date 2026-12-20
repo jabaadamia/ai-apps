@@ -13,11 +13,12 @@ from src.api.v1.help import router as help_router
 from src.api.v1.questions import router as questions_router
 from src.api.v1.sessions import router as sessions_router
 from src.db.postgres import PostgresSessionStore, create_store
+from src.db.rate_limits import PostgresRateLimiter
 from src.db.users import PostgresUserStore
 from src.schemas.errors import error_body, validation_error_handler
 from src.services.auth import USER_STORE
 from src.services.interview import STORE
-from src.services.rate_limit import SlidingWindowRateLimiter
+from src.services.rate_limit import SlidingWindowRateLimiter, guest_session_rate_limits
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://localhost:8000")
 
@@ -36,6 +37,7 @@ def _cors_origins() -> list[str]:
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     previous = application.state.store
     previous_users = application.state.user_store
+    previous_guest_limiter = application.state.guest_session_rate_limiter
     store = create_store()
     try:
         if isinstance(store, PostgresSessionStore):
@@ -45,6 +47,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             application.state.user_store = users
             # Inside the try: if startup expiry fails, the finally still closes the pool.
             users.expire()
+            # The guest cap (1 session per 24h) must survive restarts: Cloud Run stops an idle API.
+            guest_limiter = PostgresRateLimiter(store.pool)
+            application.state.guest_session_rate_limiter = guest_limiter
+            guest_limiter.expire(guest_session_rate_limits().window_seconds)
         yield
     finally:
         if isinstance(store, PostgresSessionStore):
@@ -52,6 +58,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             store.close()
             application.state.store = previous
             application.state.user_store = previous_users
+            application.state.guest_session_rate_limiter = previous_guest_limiter
 
 
 def create_app() -> FastAPI:

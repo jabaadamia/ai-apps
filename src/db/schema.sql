@@ -109,3 +109,14 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions (expires_at);
+
+-- Guest session cap (#80, docs/decisions/0016-deployment.md): one row per guest session started.
+-- `bucket` is an HMAC of the limiter key, never the visitor's IP. Rows older than the window are
+-- deleted on the next hit to the same bucket and at startup.
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+    bucket              TEXT NOT NULL,
+    hit_at              TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_bucket_hit_at ON rate_limit_hits (bucket, hit_at);
+CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_hit_at ON rate_limit_hits (hit_at);

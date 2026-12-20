@@ -12,6 +12,8 @@ hashing ever runs:
 from __future__ import annotations
 
 import hashlib
+import hmac
+import ipaddress
 import math
 import os
 import threading
@@ -207,19 +209,68 @@ def _trust_proxy_headers() -> bool:
     }
 
 
-def client_ip(request: Request) -> str:
-    """Resolve caller IP safely.
+PROXY_CLIENT_IP_HEADER = "x-mockmate-client-ip"
+PROXY_KEY_HEADER = "x-mockmate-proxy-key"
 
-    By default ignores `X-Forwarded-For` so clients cannot spoof random IPs to bypass rate limits.
-    When `MOCKMATE_TRUST_PROXY_HEADERS=true` (behind a single trusted reverse proxy such as Azure
-    Container Apps Envoy ingress), reads the *rightmost* `X-Forwarded-For` entry appended by that
+
+def proxy_secret() -> str:
+    """MOCKMATE_PROXY_SECRET: shared only by the web's proxy (web/src/proxy.ts) and this API."""
+    return (os.environ.get("MOCKMATE_PROXY_SECRET") or "").strip()
+
+
+def _proxied_client_ip(request: Request) -> str | None:
+    """The visitor's IP as our own web proxy reports it, or None if the request did not come
+    through that proxy: the header counts only next to the right secret, so a caller who reaches
+    the API directly cannot pick their own IP (docs/deploy.md, #80)."""
+    secret = proxy_secret()
+    if not secret:
+        return None
+    given = request.headers.get(PROXY_KEY_HEADER, "")
+    if not hmac.compare_digest(given.encode("utf-8"), secret.encode("utf-8")):
+        return None
+    try:
+        return str(ipaddress.ip_address(request.headers.get(PROXY_CLIENT_IP_HEADER, "").strip()))
+    except ValueError:
+        return None
+
+
+IPV6_VISITOR_PREFIX = 64
+
+
+def visitor_address(ip: str) -> str:
+    """The address a visitor is counted by. IPv4 as is. IPv6 by its /64 network: one home or phone
+    connection gets a whole /64 and its devices rotate addresses inside it, so counting exact IPv6
+    addresses would let anyone start a new guest session from a new address in the same block."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/{IPV6_VISITOR_PREFIX}", strict=False))
+    return str(address)
+
+
+def client_ip(request: Request) -> str:
+    """Resolve the caller's address safely, as counted for rate limits (see `visitor_address`).
+
+    Behind the web's proxy (Vercel → Cloud Run), the visitor's IP arrives in
+    `x-mockmate-client-ip`, trusted only with the matching `x-mockmate-proxy-key`.
+
+    Otherwise ignores `X-Forwarded-For` by default so clients cannot spoof random IPs to bypass
+    rate limits. When `MOCKMATE_TRUST_PROXY_HEADERS=true` (behind a single trusted reverse proxy such
+    as Cloud Run's front end), reads the *rightmost* `X-Forwarded-For` entry appended by that
     proxy rather than the client-controlled leftmost entry.
     """
+    proxied = _proxied_client_ip(request)
+    if proxied is not None:
+        return visitor_address(proxied)
     if _trust_proxy_headers():
         forwarded = request.headers.get("x-forwarded-for", "")
         hops = [part.strip() for part in forwarded.split(",") if part.strip()]
         if hops:
-            return hops[-1]
+            return visitor_address(hops[-1])
     if request.client and request.client.host:
-        return request.client.host
+        return visitor_address(request.client.host)
     return "unknown"

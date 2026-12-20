@@ -51,6 +51,7 @@ def logs_in_a_temp_dir(tmp_path_factory):
         "MOCKMATE_GUEST_SESSION_LIMIT",
         "MOCKMATE_GUEST_SESSION_WINDOW_S",
         "MOCKMATE_TRUST_PROXY_HEADERS",
+        "MOCKMATE_PROXY_SECRET",
     ):
         patch.delenv(var, raising=False)
     llm.reset_clients()

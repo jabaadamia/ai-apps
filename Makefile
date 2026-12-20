@@ -1,4 +1,4 @@
-.PHONY: install run test docker-build docker-run docker-test web-install web-dev web-test
+.PHONY: install run test docker-build docker-run docker-test web-install web-dev web-test deploy-api deploy-web
 
 # Windows sets OS=Windows_NT; its venv puts executables in Scripts/, not bin/.
 ifeq ($(OS),Windows_NT)
@@ -44,3 +44,22 @@ web-dev:
 
 web-test:
 	cd web && npm test && npm run lint && npm run typecheck
+
+# Deployment (docs/deploy.md, docs/decisions/0016-deployment.md): the API on Cloud Run in Frankfurt,
+# next to Neon, as its own service account that can read only its three secrets; the web on Vercel.
+# One-time setup (service account, secrets, Vercel project) is in docs/deploy.md.
+GCP_PROJECT ?= $(shell gcloud config get-value project 2>/dev/null)
+GCP_REGION ?= europe-west3
+API_SERVICE ?= mockmate-api
+API_SERVICE_ACCOUNT = mockmate-api@$(GCP_PROJECT).iam.gserviceaccount.com
+
+deploy-api:
+	gcloud run deploy $(API_SERVICE) --project $(GCP_PROJECT) --region $(GCP_REGION) --source . --quiet \
+		--service-account $(API_SERVICE_ACCOUNT) --allow-unauthenticated \
+		--port 8000 --cpu 1 --memory 1Gi --timeout 300 --concurrency 40 \
+		--min-instances 0 --max-instances 1 \
+		--set-secrets OPENROUTER_API_KEY=mockmate-openrouter-api-key:latest,DATABASE_URL=mockmate-database-url:latest,MOCKMATE_PROXY_SECRET=mockmate-proxy-secret:latest \
+		--set-env-vars MOCKMATE_COOKIE_SECURE=true,MOCKMATE_TRUST_PROXY_HEADERS=true,CORS_ORIGINS=none
+
+deploy-web:
+	cd web && vercel deploy --prod
