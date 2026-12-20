@@ -254,3 +254,13 @@ One entry per delegation that mattered. Two minutes each. Lives at `docs/delegat
 - **Decision:** opened as a pull request for a teammate to review and merge; the merge itself is the first live test
 - **AGENTS.md change:** none needed
 - **Cost:** one session; no model calls; GitHub Actions minutes are free for a public repository
+
+### Entry 25 · Fix the failed web deploy and check the web in CI
+- **Task:** the first `deploy-web` run after #82 failed at `npm run typecheck` with `src/app/layout.tsx(28,50): error TS2304: Cannot find name 'LayoutProps'` (run `50632687676`), so the site kept its previous version while `deploy-api` succeeded. Fix it, and make a pull request able to see web failures before they reach a deploy
+- **Delegated to:** Claude Code (Opus 5.5), with the failed run's log, `.github/workflows/deploy-web.yml` and `ci.yml`, and `web/` as context
+- **Plan check:** the human asked for the cause first, then for the web checks to be added to CI before any pull request, so the fix ships together with the check that would have caught it. `ci.yml` gets a separate `web` job rather than more steps in `test`, so the required `test` check and the golden set gate are untouched
+- **Came back wrong:** nothing, after one wrong lead: `npm run typecheck` passed on the human's machine, because `LayoutProps` is a global type Next 16 generates into `web/.next/types/`, which is gitignored and only exists after `next dev` or `next build`. A fresh checkout reproduced the CI error exactly. `typecheck` now runs `next typegen` first. `ci.yml` had no web steps at all, which is why every PR was green
+- **Caught by:** a clean `git worktree` checkout with no `.next/` and no `node_modules`, running the new `web` job's steps in order: `npm ci`, `npm test` (72 passed), `npm run lint`, `npm run typecheck` (route types generated, then `tsc` clean); `make test` (589 passed, 5 skipped)
+- **Decision:** committed and pushed on `fix-web-typecheck` and opened as a pull request at the human's request, for a teammate to review and merge; merging it re-runs `deploy-web`. The agent did not merge
+- **AGENTS.md change:** none. Editing CI configuration is on the "ask first" list, and the human asked for it in this session
+- **Cost:** one session; no model calls

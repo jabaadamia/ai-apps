@@ -22,3 +22,24 @@ jobs:
           JUDGE_MODEL: Kimi-K2.6
           AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
           AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+
+  # The web's own checks on every pull request, the same four deploy-web runs before it ships
+  # (#82). Without this job a PR could not see a web failure: deploy-web on main was the first
+  # place web/ was checked on a clean checkout (it failed there on LayoutProps, a type Next
+  # generates into the gitignored .next/; `npm run typecheck` now runs `next typegen` first).
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run typecheck
