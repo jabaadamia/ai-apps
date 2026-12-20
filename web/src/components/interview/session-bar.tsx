@@ -62,14 +62,20 @@ export function SessionBar({
 
   return (
     <header className="relative shrink-0">
-      <div className="flex h-16 items-center justify-between px-10">
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-4 px-6 py-2 lg:px-10">
         <div className="flex items-center gap-5">
           <Link href="/" className="flex items-center">
             <Logo />
           </Link>
           {readOnly && (
-            <Link href="/reports" className="font-mono text-xs text-fg-subtle transition-colors hover:text-ember">
-              ← Reports
+            <Link
+              href="/reports"
+              className="inline-flex items-center gap-1 font-mono text-xs text-fg-subtle transition-colors hover:text-ember"
+            >
+              <svg aria-hidden viewBox="0 0 16 16" fill="none" className="size-3.5">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Reports
             </Link>
           )}
         </div>
@@ -128,7 +134,7 @@ export function SessionBar({
             {shownElapsed}
             <span className="ml-2 text-[13px] text-fg-subtle">/ {shownLimit}</span>
           </p>
-          <Button href={reportHref}>{readOnly ? "View report →" : "End & get report"}</Button>
+          <Button href={reportHref}>{readOnly ? "View report" : "End & get report"}</Button>
         </div>
       </div>
       <div

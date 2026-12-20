@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { Label } from "@/components/label";
+import { SiteFooter } from "@/components/site-footer";
 import { Tag, type TagTone } from "@/components/tag";
 import { TopBar } from "@/components/top-bar";
 import { ApiError, sessionsApi, type DimensionName, type ReportOut } from "@/lib/api";
@@ -45,28 +46,28 @@ function DemoSessionReport() {
   return (
     <>
       <TopBar active="reports" />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col px-20 pb-10 pt-11">
-        <header className="flex items-end justify-between">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-6 pb-12 pt-10 sm:px-10 lg:px-16 xl:px-20">
+        <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-2.5">
             <Label>
               Report · {REPORT.date} · {REPORT.minutes} min · {REPORT.round}
             </Label>
-            <h1 className="font-serif text-[64px] leading-[66px]">Session report</h1>
+            <h1 className="font-serif text-[48px] leading-[50px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost">Share</Button>
             <Button>Download JSON</Button>
             <Button href="/" variant="primary">
-              Practise weak spots →
+              Start new session
             </Button>
           </div>
         </header>
 
-        <div className="mt-11 grid grid-cols-[360px_1fr] gap-10">
-          <section aria-label="Score" className="flex flex-col gap-3.5 border-r border-line pr-10">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[340px_1fr]">
+          <section aria-label="Score" className="flex flex-col gap-3.5 border-b border-line pb-8 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-10">
             <p className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[168px] leading-[150px]">{REPORT.average.toFixed(1)}</span>
-              <span className="font-serif text-[40px] text-fg-subtle">/ 5</span>
+              <span className="font-serif text-[120px] leading-[110px] sm:text-[156px] sm:leading-[142px]">{REPORT.average.toFixed(1)}</span>
+              <span className="font-serif text-[34px] text-fg-subtle sm:text-[40px]">/ 5</span>
             </p>
             <Label>Rubric average</Label>
             <p className="text-[13px] text-fg-subtle">Practice feedback for you. Never a hiring signal.</p>
@@ -81,7 +82,7 @@ function DemoSessionReport() {
           </section>
 
           <section aria-labelledby="rubric-title" className="flex flex-col">
-            <div className="flex items-center justify-between pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5">
               <h2 id="rubric-title" className="text-xl font-medium tracking-[-0.01em]">
                 Rubric
               </h2>
@@ -89,7 +90,7 @@ function DemoSessionReport() {
             </div>
             <ul>
               {REPORT.rubric.map((r) => (
-                <li key={r.name} className="grid grid-cols-[150px_160px_36px_1fr] items-center gap-6 border-t border-line py-3.5">
+                <li key={r.name} className="grid grid-cols-1 items-center gap-3 border-t border-line py-3.5 sm:grid-cols-[150px_140px_36px_1fr] sm:gap-5">
                   <span className="text-[15px]">{r.name}</span>
                   <span className="relative h-0.5 bg-line-strong" aria-hidden>
                     <span className={cn("absolute inset-y-0 left-0", meterTone(r.score))} style={{ width: `${(r.score / 5) * 100}%` }} />
@@ -102,7 +103,7 @@ function DemoSessionReport() {
           </section>
         </div>
 
-        <div className="mt-8 grid grid-cols-[760px_1fr] gap-20">
+        <div className="mt-8 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
           <section aria-labelledby="timeline-title" className="flex flex-col gap-[18px] border-t border-line pt-6">
             <div className="flex items-center justify-between">
               <h2 id="timeline-title" className="text-xl font-medium tracking-[-0.01em]">
@@ -151,6 +152,7 @@ function DemoSessionReport() {
 
         <p className="mt-10 font-mono text-[11px] text-fg-subtle">{REPORT.usage}</p>
       </main>
+      <SiteFooter />
     </>
   );
 }
@@ -163,6 +165,7 @@ export function SessionReportClient() {
   const [report, setReport] = useState<ReportOut | null>(null);
   const [loading, setLoading] = useState(sessionId !== "demo");
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -192,9 +195,10 @@ export function SessionReportClient() {
     return (
       <>
         <TopBar active="reports" />
-        <main className="grid min-h-[70vh] place-items-center text-sm text-fg-muted">
+        <main className="grid min-h-[70vh] flex-1 place-items-center text-sm text-fg-muted">
           Grading your session against the rubric…
         </main>
+        <SiteFooter />
       </>
     );
   }
@@ -203,15 +207,16 @@ export function SessionReportClient() {
     return (
       <>
         <TopBar active="reports" />
-        <main className="grid min-h-[70vh] place-items-center px-6">
+        <main className="grid min-h-[70vh] flex-1 place-items-center px-6">
           <div className="flex max-w-md flex-col items-start gap-4 rounded-md border border-line bg-raised p-8">
             <h1 className="text-xl font-medium">Report unavailable</h1>
             <p className="text-sm text-fg-muted">{error ?? "Could not load this session report."}</p>
             <Button href="/" variant="primary">
-              Start a new session →
+              Start a new session
             </Button>
           </div>
         </main>
+        <SiteFooter />
       </>
     );
   }
@@ -260,18 +265,15 @@ export function SessionReportClient() {
   return (
     <>
       <TopBar active="reports" />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col px-20 pb-10 pt-11">
-        <header className="flex items-end justify-between">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-6 pb-14 pt-10 sm:px-10 lg:px-16 xl:px-20">
+        <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-2.5">
             <Label>
               Report · {report.generated_at} · {report.elapsed_minutes.toFixed(1)} min · {report.ended_reason.replace("_", " ")}
             </Label>
-            <h1 className="font-serif text-[64px] leading-[66px]">Session report</h1>
+            <h1 className="font-serif text-[48px] leading-[50px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
           </div>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" disabled={deleting} onClick={() => void handleDelete()}>
-              {deleting ? "Deleting…" : "Delete session"}
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
             <Button href={`/session/${report.session_id}`} variant="secondary">
               Transcript &amp; code
             </Button>
@@ -279,16 +281,16 @@ export function SessionReportClient() {
               Download JSON
             </Button>
             <Button href="/" variant="primary">
-              Practise weak spots →
+              Start new session
             </Button>
           </div>
         </header>
 
-        <div className="mt-11 grid grid-cols-[360px_1fr] gap-10">
-          <section aria-label="Score" className="flex flex-col gap-3.5 border-r border-line pr-10">
+        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[340px_1fr]">
+          <section aria-label="Score" className="flex flex-col gap-3.5 border-b border-line pb-8 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-10">
             <p className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[168px] leading-[150px]">{report.overall_score.toFixed(1)}</span>
-              <span className="font-serif text-[40px] text-fg-subtle">/ 5</span>
+              <span className="font-serif text-[120px] leading-[110px] sm:text-[156px] sm:leading-[142px]">{report.overall_score.toFixed(1)}</span>
+              <span className="font-serif text-[34px] text-fg-subtle sm:text-[40px]">/ 5</span>
             </p>
             <Label>Rubric average</Label>
             <p className="text-[13px] text-fg-subtle">Practice feedback for you. Never a hiring signal.</p>
@@ -308,7 +310,7 @@ export function SessionReportClient() {
           </section>
 
           <section aria-labelledby="rubric-title" className="flex flex-col">
-            <div className="flex items-center justify-between pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5">
               <h2 id="rubric-title" className="text-xl font-medium tracking-[-0.01em]">
                 Rubric
               </h2>
@@ -318,7 +320,7 @@ export function SessionReportClient() {
             </div>
             <ul>
               {aggregatedRubric.map((r) => (
-                <li key={r.dimension} className="grid grid-cols-[165px_160px_36px_1fr] items-center gap-6 border-t border-line py-3.5">
+                <li key={r.dimension} className="grid grid-cols-1 items-center gap-3 border-t border-line py-3.5 sm:grid-cols-[160px_140px_36px_1fr] sm:gap-5">
                   <span className="text-[15px]">{r.name}</span>
                   <span className="relative h-0.5 bg-line-strong" aria-hidden>
                     <span className={cn("absolute inset-y-0 left-0", meterTone(r.score))} style={{ width: `${(r.score / 5) * 100}%` }} />
@@ -332,9 +334,9 @@ export function SessionReportClient() {
           </section>
         </div>
 
-        <div className="mt-8 grid grid-cols-[760px_1fr] gap-20">
+        <div className="mt-8 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
           <section aria-labelledby="timeline-title" className="flex flex-col gap-[18px] border-t border-line pt-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="timeline-title" className="text-xl font-medium tracking-[-0.01em]">
                 Question breakdown
               </h2>
@@ -349,7 +351,7 @@ export function SessionReportClient() {
             </div>
             <ol>
               {report.questions.map((q, idx) => (
-                <li key={q.question_id} className="flex items-center justify-between border-t border-line py-[11px]">
+                <li key={q.question_id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-[11px]">
                   <div className="flex items-center gap-4">
                     <span className="w-[26px] font-mono text-xs text-fg-subtle">{String(idx + 1).padStart(2, "0")}</span>
                     <div className="flex flex-col gap-[3px]">
@@ -379,7 +381,41 @@ export function SessionReportClient() {
             </ol>
           </section>
         </div>
+
+        {/* Separated, confirmed session deletion at the bottom instead of an accidental top-bar click */}
+        <section
+          aria-label="Session management"
+          className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6"
+        >
+          <p className="text-xs text-fg-subtle">
+            Need to remove this record? Deleting permanently erases this session, transcript, and report.
+          </p>
+          {!confirmingDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="rounded-[4px] border border-line-strong px-3.5 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-fail/60 hover:text-fail"
+            >
+              Delete session
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(false)}>
+                Cancel
+              </Button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDelete()}
+                className="rounded-[4px] border border-fail/60 bg-fail/15 px-3.5 py-2 text-xs font-medium text-fail transition-colors hover:bg-fail/25 disabled:opacity-50"
+              >
+                {deleting ? "Deleting…" : "Confirm delete"}
+              </button>
+            </div>
+          )}
+        </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

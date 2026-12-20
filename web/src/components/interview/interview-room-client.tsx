@@ -50,7 +50,7 @@ function starterCodeFor(q: QuestionOut): string {
     }
     return `# ${q.title}\n# Write your Python solution below.\n\n`;
   }
-  return `# ${q.title} (OOP Design)\n# Sketch your classes, interfaces, and key methods here.\n\n`;
+  return "";
 }
 
 function hintsForQuestion(detail: SessionDetailOut, q: QuestionOut): Hint[] {
@@ -126,7 +126,7 @@ function DemoInterviewRoom() {
         usedFraction={SESSION.usedFraction}
         reportHref={`/session/${SESSION.id}/report`}
       />
-      <main className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)_460px]">
+      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] lg:overflow-hidden xl:grid-cols-[360px_minmax(0,1fr)_440px]">
         <QuestionPanel question={QUESTION} entry={QUESTION.entry} position={position} hints={HINTS} />
         <EditorPanel code={CODE} run={RUN} />
         <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-6 px-8 pb-8 pt-7">
@@ -214,6 +214,7 @@ export function InterviewRoomClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [codeByQuestion, setCodeByQuestion] = useState<Record<string, string>>({});
+  const [notesByQuestion, setNotesByQuestion] = useState<Record<string, string>>({});
   const codeRef = useRef<Record<string, string>>({});
   const [runResult, setRunResult] = useState<RunResult | null>(null);
   const [exampleResult, setExampleResult] = useState<ExampleRunOut | null>(null);
@@ -577,6 +578,15 @@ export function InterviewRoomClient() {
     [currentQuestion],
   );
 
+  const handleNotesChange = useCallback(
+    (nextNotes: string) => {
+      if (currentQuestion) {
+        setNotesByQuestion((prev) => ({ ...prev, [currentQuestion.id]: nextNotes }));
+      }
+    },
+    [currentQuestion],
+  );
+
   if (sessionId === "demo") {
     return <DemoInterviewRoom />;
   }
@@ -596,7 +606,7 @@ export function InterviewRoomClient() {
           <h1 className="text-xl font-medium">Session unavailable</h1>
           <p className="text-sm text-fg-muted">{loadError ?? "This interview session could not be found."}</p>
           <Button href="/" variant="primary">
-            Start a new session →
+            Start a new session
           </Button>
         </div>
       </div>
@@ -641,7 +651,7 @@ export function InterviewRoomClient() {
           stopped: completed,
         }}
       />
-      <main className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)_460px]">
+      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] lg:overflow-hidden xl:grid-cols-[360px_minmax(0,1fr)_440px]">
         <QuestionPanel
           question={currentQuestion}
           position={position}
@@ -659,6 +669,7 @@ export function InterviewRoomClient() {
         <EditorPanel
           editorKey={currentQuestion.id}
           code={displayedCode}
+          notes={notesByQuestion[currentQuestion.id] ?? ""}
           run={runResult}
           exampleRun={exampleResult}
           canRun={currentQuestion.kind === "coding"}
@@ -669,10 +680,11 @@ export function InterviewRoomClient() {
           runningExample={runningExample}
           runError={runError}
           onCodeChange={handleCodeChange}
+          onNotesChange={handleNotesChange}
           onRun={completed ? undefined : handleRunCode}
           onRunExample={completed ? undefined : handleRunExample}
         />
-        <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-5 px-8 pb-8 pt-7">
+        <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-5 px-6 pb-8 pt-6 xl:px-8 xl:pt-7">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <h2 className="text-xl font-medium tracking-[-0.01em]">
@@ -751,10 +763,10 @@ export function InterviewRoomClient() {
               </div>
               <div className="flex items-center gap-2">
                 <Button href="/reports" variant="ghost">
-                  ← Reports
+                  Reports
                 </Button>
                 <Button href={`/session/${detail.session_id}/report`} variant="primary">
-                  {detail.status === "completed" ? "View report →" : "Get report →"}
+                  {detail.status === "completed" ? "View report" : "Get report"}
                 </Button>
               </div>
             </div>
@@ -762,6 +774,7 @@ export function InterviewRoomClient() {
             <AnswerBar
               mode={mode}
               busy={busy}
+              statusLabel={statusLabel}
               disabled={completed}
               pendingConfirm={pendingConfirm}
               voiceNotice={voiceNotice}

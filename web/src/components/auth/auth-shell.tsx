@@ -8,19 +8,24 @@ import { Logo } from "@/components/logo";
  */
 export function AuthShell({ headline, excerpt, children }: { headline: ReactNode; excerpt: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh grid-cols-[640px_1fr]">
-      <aside className="relative flex flex-col justify-between border-r border-line bg-raised px-14 pb-10 pt-10">
-        <Link href="/" className="flex w-fit items-center">
+    <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(420px,560px)_1fr]">
+      <aside className="relative hidden flex-col justify-between border-r border-line bg-raised px-12 pb-10 pt-10 lg:flex xl:px-14">
+        <Link href="/" className="flex w-fit items-center rounded-[4px] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ember">
           <Logo />
         </Link>
         <div className="flex flex-col gap-10">
-          <p className="max-w-[500px] font-serif text-[60px] leading-[62px] tracking-[-0.01em]">{headline}</p>
+          <p className="max-w-[480px] font-serif text-[52px] leading-[54px] tracking-[-0.01em] xl:text-[60px] xl:leading-[62px]">{headline}</p>
           {excerpt}
           <p className="font-mono text-[11px] text-fg-subtle">Practice only · never a hiring signal</p>
         </div>
       </aside>
-      <main className="flex items-center justify-center px-10 py-16">
-        <div className="flex w-full max-w-[400px] flex-col gap-[22px]">{children}</div>
+      <main className="flex flex-col items-center justify-center px-6 py-12 sm:px-10 lg:py-16">
+        <div className="flex w-full max-w-[400px] flex-col gap-[22px]">
+          <Link href="/" className="mb-2 flex w-fit items-center lg:hidden">
+            <Logo />
+          </Link>
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -110,7 +115,7 @@ export function ReportExcerpt() {
         <span className="text-[58px] font-light leading-[60px] tracking-[-0.02em]">3.4</span>
         <span className="text-xl font-light text-fg-subtle">/ 5</span>
       </p>
-      <p className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Rubric average · five dimensions</p>
+      <p className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Rubric average · four dimensions</p>
       <q className="text-[15px] leading-[23px] text-fg-muted">Named cycle detection before writing any code.</q>
     </div>
   );

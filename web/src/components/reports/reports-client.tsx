@@ -141,7 +141,7 @@ export function ReportsClient() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-6 pb-20 pt-10 lg:px-20">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-8 px-6 pb-20 pt-10 sm:px-10 lg:px-16 xl:px-20">
       <section className="flex flex-wrap items-end justify-between gap-6">
         <div className="flex max-w-[680px] flex-col gap-3">
           <div className="flex items-center gap-2.5">
@@ -158,7 +158,7 @@ export function ReportsClient() {
         </div>
 
         <Button href="/" variant="primary">
-          New session →
+          New session
         </Button>
       </section>
 
@@ -196,7 +196,7 @@ export function ReportsClient() {
               Create free account
             </Button>
             <Link href="/" className="ml-2 text-xs text-fg-muted transition-colors hover:text-ember">
-              Back to practice setup →
+              Back to practice
             </Link>
           </div>
         </section>
@@ -288,7 +288,7 @@ export function ReportsClient() {
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Button href="/" variant="primary">
-                  Start a session →
+                  Start a session
                 </Button>
                 <Button href="/bank" variant="secondary">
                   Browse question bank
@@ -368,7 +368,7 @@ export function ReportsClient() {
                           {isFinished ? (
                             <>
                               <Button href={`/session/${s.session_id}/report`} variant="primary">
-                                {s.has_report ? "View report →" : "Generate report →"}
+                                {s.has_report ? "View report" : "Generate report"}
                               </Button>
                               <Button href={`/session/${s.session_id}`} variant="secondary">
                                 Transcript &amp; code
@@ -377,7 +377,7 @@ export function ReportsClient() {
                           ) : (
                             <>
                               <Button href={`/session/${s.session_id}`} variant="primary">
-                                Resume session →
+                                Resume session
                               </Button>
                               <Button href={`/session/${s.session_id}/report`} variant="secondary">
                                 End &amp; report

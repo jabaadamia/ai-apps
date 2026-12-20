@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
-import { FieldError } from "@/components/auth/auth-shell";
-import { ApiError, authApi, type User } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { authApi, type User } from "@/lib/api";
+import { cn } from "@/lib/cn";
 
 export function initials(name: string): string {
   return name
@@ -18,16 +18,15 @@ export function initials(name: string): string {
 type State = { status: "loading" } | { status: "signed-out" } | { status: "signed-in"; user: User };
 
 /**
- * The top bar's right edge: "Sign in" when signed out; when signed in, the person's initials,
- * opening a menu with "Sign out" and "Delete account". Deleting asks for the password and an
- * explicit second click before anything is sent (AGENTS.md: nothing is deleted without a person
- * confirming it), then the person is signed out and taken home.
+ * Top bar right edge: "Sign in" when signed out; when signed in, an initials avatar opening
+ * a focused menu (Profile & settings, Reports, Sign out). Destructive account deletion lives
+ * inside the separated Danger Zone on /account so it can never be misclicked here.
  */
-export function AccountMenu() {
+export function AccountMenu({ active = false }: { active?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -40,26 +39,32 @@ export function AccountMenu() {
     };
   }, []);
 
-  function close() {
-    setOpen(false);
-    setConfirming(false);
-  }
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   async function signOut() {
-    close();
+    setOpen(false);
     try {
       await authApi.logout();
     } finally {
       setState({ status: "signed-out" });
       router.refresh();
     }
-  }
-
-  function deleted() {
-    close();
-    setState({ status: "signed-out" });
-    router.push("/");
-    router.refresh();
   }
 
   if (state.status === "loading") {
@@ -70,7 +75,7 @@ export function AccountMenu() {
     return (
       <Link
         href="/sign-in"
-        className="rounded-[4px] border border-line-strong px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-hover"
+        className="rounded-[4px] border border-line-strong px-3.5 py-1.5 text-[13px] font-medium text-fg transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ember"
       >
         Sign in
       </Link>
@@ -79,116 +84,61 @@ export function AccountMenu() {
 
   const { user } = state;
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         aria-label={`Account: ${user.name}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
-        className="grid size-8 place-items-center rounded-full border border-line-strong font-mono text-[11px] font-medium text-fg-muted transition-colors hover:border-fg-subtle focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ember"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "grid size-8 place-items-center rounded-full border font-mono text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ember",
+          open || active
+            ? "border-ember/80 bg-hover text-fg"
+            : "border-line-strong text-fg-muted hover:border-fg-subtle hover:text-fg",
+        )}
       >
         {initials(user.name)}
       </button>
-      {open && !confirming && (
+      {open && (
         <div
           role="menu"
-          onKeyDown={(e) => e.key === "Escape" && close()}
-          className="absolute right-0 top-10 z-10 flex w-60 flex-col rounded-md border border-line bg-raised py-2"
+          className="absolute right-0 top-10 z-40 flex w-64 flex-col rounded-md border border-line bg-raised py-1.5 shadow-xl shadow-black/40"
         >
-          <div className="border-b border-line px-4 pb-2.5 pt-1">
-            <p className="truncate text-sm font-medium">{user.name}</p>
+          <div className="border-b border-line px-4 py-2.5">
+            <p className="truncate text-sm font-medium text-fg">{user.name}</p>
             <p className="truncate font-mono text-[11px] text-fg-subtle">{user.email}</p>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={signOut}
-            className="px-4 pt-2.5 text-left text-sm text-fg-muted transition-colors hover:text-fg"
-          >
-            Sign out
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => setConfirming(true)}
-            className="px-4 pt-2 text-left text-sm text-fail/85 transition-colors hover:text-fail"
-          >
-            Delete account
-          </button>
+          <div className="flex flex-col py-1">
+            <Link
+              href="/account"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="px-4 py-2 text-left text-sm text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+            >
+              Profile &amp; settings
+            </Link>
+            <Link
+              href="/reports"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="px-4 py-2 text-left text-sm text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+            >
+              Sessions &amp; reports
+            </Link>
+          </div>
+          <div className="border-t border-line pt-1">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={signOut}
+              className="w-full px-4 py-2 text-left text-sm text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       )}
-      {open && confirming && <DeleteAccountPanel onCancel={close} onDeleted={deleted} />}
     </div>
-  );
-}
-
-/** The confirmation step: the password, then an explicit "Delete account" click. Cancel sends nothing. */
-function DeleteAccountPanel({ onCancel, onDeleted }: { onCancel: () => void; onDeleted: () => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string>();
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!password || pending) return;
-    setPending(true);
-    setError(undefined);
-    try {
-      await authApi.deleteAccount(password);
-      setPassword("");
-      onDeleted();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Your account could not be deleted. Try again.");
-      setPending(false);
-    }
-  }
-
-  return (
-    <form
-      role="dialog"
-      aria-label="Delete account"
-      onSubmit={onSubmit}
-      onKeyDown={(e) => e.key === "Escape" && onCancel()}
-      noValidate
-      className="absolute right-0 top-10 z-10 flex w-72 flex-col gap-3 rounded-md border border-line bg-raised p-4"
-    >
-      <p className="text-sm font-medium">Delete your account?</p>
-      <p className="text-[13px] leading-5 text-fg-muted">
-        This removes your account and signs you out everywhere. It can&apos;t be undone. Enter your password to confirm.
-      </p>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="delete-password" className="text-[13px] text-fg-muted">
-          Password
-        </label>
-        <input
-          id="delete-password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "delete-password-error" : undefined}
-          className="rounded-[4px] border border-line-strong bg-sunken px-3 py-2.5 text-sm text-fg focus:border-ember/85 focus:outline-none aria-invalid:border-fail/80"
-        />
-        <FieldError id="delete-password-error" message={error} />
-      </div>
-      <div className="flex justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-[4px] px-3 py-1.5 text-[13px] text-fg-muted transition-colors hover:text-fg"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={!password || pending}
-          className="rounded-[4px] border border-fail/70 px-3 py-1.5 text-[13px] font-medium text-fail transition-colors hover:bg-fail/10 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {pending ? "Deleting…" : "Delete account"}
-        </button>
-      </div>
-    </form>
   );
 }

@@ -46,7 +46,7 @@ export default function DesignPage() {
         <section className="flex flex-col gap-5 border-t border-line pt-8">
           <Label>Buttons</Label>
           <div className="flex items-center gap-3">
-            <Button variant="primary">Begin interview →</Button>
+            <Button variant="primary">Begin interview</Button>
             <Button variant="secondary">Download JSON</Button>
             <Button variant="ghost">Share</Button>
             <Button variant="primary" disabled>

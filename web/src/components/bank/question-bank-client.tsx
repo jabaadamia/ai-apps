@@ -178,7 +178,7 @@ export function QuestionBankClient() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-8 pb-20 pt-10 lg:px-20">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-7 px-6 pb-20 pt-10 sm:px-10 lg:px-16 xl:px-20">
       {/* Header */}
       <section className="flex flex-wrap items-end justify-between gap-6">
         <div className="flex max-w-[680px] flex-col gap-3">
@@ -378,7 +378,7 @@ export function QuestionBankClient() {
             >
               {launchingId === "queue"
                 ? "Starting…"
-                : `Start custom session (${queuedQuestions.length}) →`}
+                : `Start custom session (${queuedQuestions.length})`}
             </Button>
           </div>
         </section>
@@ -388,9 +388,9 @@ export function QuestionBankClient() {
         <div role="alert" className="flex flex-col gap-2 rounded-[4px] border border-fail/50 bg-fail/10 px-4 py-3 text-xs text-fail">
           <p>{launchError}</p>
           {launchRateLimited && (
-            <div className="flex flex-wrap items-center gap-3 text-fg">
+            <div className="flex flex-wrap items-center gap-4 text-fg">
               <Link href="/sign-in" className="underline decoration-ember/70 underline-offset-4 hover:text-ember">
-                Sign in →
+                Sign in
               </Link>
               <Link href="/sign-up" className="underline decoration-line-strong underline-offset-4 hover:text-fg-muted">
                 Create free account
@@ -587,7 +587,7 @@ export function QuestionBankClient() {
                     void startWithQuestions([selected.id], selected.estimated_minutes, selected.id)
                   }
                 >
-                  {launchingId === selected.id ? "Starting…" : "Practice this question →"}
+                  {launchingId === selected.id ? "Starting…" : "Practice this question"}
                 </Button>
               </div>
             </article>

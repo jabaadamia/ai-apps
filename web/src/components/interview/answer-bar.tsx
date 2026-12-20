@@ -39,6 +39,7 @@ function extensionForMime(mime: string): string {
 export function AnswerBar({
   mode = "voice",
   busy = false,
+  statusLabel,
   disabled = false,
   pendingConfirm = null,
   voiceNotice = null,
@@ -50,6 +51,7 @@ export function AnswerBar({
 }: {
   mode?: "voice" | "text";
   busy?: boolean;
+  statusLabel?: string;
   disabled?: boolean;
   pendingConfirm?: PendingConfirm | null;
   voiceNotice?: string | null;
@@ -223,9 +225,21 @@ export function AnswerBar({
       )}
 
       {(voiceNotice || micError) && (
-        <p role="alert" className="rounded-[4px] border border-fail/50 bg-fail/10 px-3 py-2 text-xs text-fail">
-          {micError || voiceNotice}
-        </p>
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-[4px] border border-fail/50 bg-fail/10 px-3 py-2 text-xs text-fail"
+        >
+          <p className="leading-5">{micError || voiceNotice}</p>
+          {micError && (
+            <button
+              type="button"
+              onClick={() => setMicError(null)}
+              className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.07em] text-fail/80 hover:text-fail"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
       )}
 
       {mode === "voice" && (
@@ -249,11 +263,19 @@ export function AnswerBar({
               recording ? "border-ember bg-ember/15" : "border-ember/60",
             )}
           >
-            <span className={cn("size-3 rounded-full bg-ember", recording && "animate-pulse")} />
+            <span className={cn("size-3 rounded-full bg-ember", (recording || busy) && "animate-pulse")} />
           </span>
           <span className="flex flex-1 flex-col gap-[3px]">
             <span className="text-sm font-medium">
-              {recording ? "Listening… release to send" : busy ? "Thinking…" : "Hold Space to talk"}
+              {recording
+                ? "Listening… release to send"
+                : statusLabel === "transcribing"
+                  ? "Transcribing your answer…"
+                  : statusLabel === "speaking"
+                    ? "Interviewer is speaking…"
+                    : busy
+                      ? "Thinking…"
+                      : "Hold Space to talk"}
             </span>
             <span className="text-xs text-fg-subtle">Transcribed in memory. Audio is never saved.</span>
           </span>

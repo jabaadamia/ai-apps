@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ReportsClient } from "@/components/reports/reports-client";
+import { SiteFooter } from "@/components/site-footer";
 import { TopBar } from "@/components/top-bar";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export default function ReportsPage() {
     <>
       <TopBar active="reports" />
       <ReportsClient />
+      <SiteFooter />
     </>
   );
 }
