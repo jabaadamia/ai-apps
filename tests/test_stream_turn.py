@@ -159,6 +159,24 @@ def test_a_tool_event_carries_the_name_and_ok_never_the_result(client, use_strea
     assert [data for kind, data in evs if kind == "tool"] == [{"tool": "get_policy", "ok": True}]
 
 
+def test_stream_gate_resets_after_a_tool_round(client, use_stream, make_session):
+    """Pre-tool narration must not cause the post-tool reply to be dropped or skip fallback."""
+    use_stream(
+        stream_llm(
+            FakeStream(words("Let me check the hint policy for you."), tool_calls=[call("get_policy", '{"topic": "hint-policy"}')]),
+            FakeStream(words("Let me check the hint policy for you. Hints are served one rung at a time.")),
+        )
+    )
+    session = make_session(["two-sum"])
+    evs = stream_turn(client, session["session_id"], "how do hints work?")
+    tool_idx = next(i for i, (kind, _) in enumerate(evs) if kind == "tool")
+    post_tool_sentences = [data["text"] for kind, data in evs[tool_idx + 1 :] if kind == "sentence"]
+    assert post_tool_sentences == [
+        "Let me check the hint policy for you.",
+        "Hints are served one rung at a time.",
+    ]
+
+
 def test_an_advance_sends_the_next_question_as_the_step(client, use_stream, make_session):
     use_stream(stream_llm(FakeStream(tool_calls=[call("advance_question")]),
                           FakeStream(["Good, next one."])))

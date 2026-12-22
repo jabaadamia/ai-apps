@@ -53,18 +53,57 @@ def trim_unfinished(text: str) -> str:
     return text[:ends[-1].end()] if ends else ""
 
 
-def _is_duplicate_sentence(sentence: str, prior_tokens: list[list[str]]) -> bool:
-    """True when `sentence` repeats or closely paraphrases an earlier sentence in the same reply."""
+_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "could", "do", "does",
+    "each", "for", "from", "had", "has", "have", "how", "i", "if", "in", "into",
+    "is", "it", "its", "may", "might", "of", "on", "or", "s", "should", "so",
+    "that", "the", "their", "them", "then", "there", "these", "they", "this",
+    "those", "through", "to", "was", "we", "were", "what", "when", "where",
+    "which", "who", "will", "with", "would", "you", "your",
+})
+
+
+def _stem(token: str) -> str:
+    """Light suffix normalization so plural/tense rewrites ('spot'/'spots', 'receive'/'receives') match."""
+    if len(token) > 5 and token.endswith("ing"):
+        return token[:-3]
+    if len(token) > 4 and token.endswith("es") and not token.endswith(("ies", "ses")):
+        return token[:-2]
+    if len(token) > 4 and token.endswith("ed"):
+        return token[:-2]
+    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
+def _content_tokens(tokens: list[str]) -> set[str]:
+    return {_stem(tok) for tok in tokens if tok not in _STOPWORDS and len(tok) > 1}
+
+
+def _sentence_signature(sentence: str) -> tuple[list[str], set[str], set[str]]:
     tokens = _tokens(sentence)
+    return tokens, _content_tokens(tokens), shingles(sentence)
+
+
+def _is_duplicate_sentence(
+    signature: tuple[list[str], set[str], set[str]],
+    prior: list[tuple[list[str], set[str], set[str]]],
+) -> bool:
+    """True when `sentence` repeats or closely paraphrases an earlier sentence in the same reply."""
+    tokens, content, sent_shingles = signature
     if len(tokens) < 4:
         return False
     tok_set = set(tokens)
-    for prev in prior_tokens:
-        if prev == tokens:
+    for prev_tokens, prev_content, prev_shingles in prior:
+        if prev_tokens == tokens:
             return True
-        prev_set = set(prev)
-        overlap = len(tok_set & prev_set) / max(len(tok_set), len(prev_set))
-        if overlap >= 0.72:
+        prev_set = set(prev_tokens)
+        if len(tok_set & prev_set) / max(len(tok_set), len(prev_set)) >= 0.72:
+            return True
+        if sent_shingles and prev_shingles and (sent_shingles & prev_shingles):
+            return True
+        smaller = min(len(content), len(prev_content))
+        if smaller >= 4 and len(content & prev_content) / smaller >= 0.65:
             return True
     return False
 
@@ -78,17 +117,18 @@ def safe_reply(text: str, forbidden: Iterable[str] = ()) -> str:
     for passage in forbidden:
         blocked |= shingles(passage)
     kept: list[str] = []
-    seen_tokens: list[list[str]] = []
+    seen: list[tuple[list[str], set[str], set[str]]] = []
     for sentence in _SENTENCE.split(text):
         sentence = sentence.strip()
         if not sentence or "```" in sentence:
             continue
         if blocked and shingles(sentence) & blocked:
             continue
-        if _is_duplicate_sentence(sentence, seen_tokens):
+        sig = _sentence_signature(sentence)
+        if _is_duplicate_sentence(sig, seen):
             continue
         kept.append(sentence)
-        seen_tokens.append(_tokens(sentence))
+        seen.append(sig)
     return " ".join(kept) or FALLBACK
 
 
@@ -111,7 +151,13 @@ class SentenceGate:
         for passage in forbidden:
             self._blocked |= shingles(passage)
         self._buffer = ""
-        self._seen_tokens: list[list[str]] = []
+        self._seen: list[tuple[list[str], set[str], set[str]]] = []
+        self.kept = 0
+
+    def reset(self) -> None:
+        """Clear partial buffer and kept-sentence state between streamed tool rounds."""
+        self._buffer = ""
+        self._seen = []
         self.kept = 0
 
     def _check(self, sentence: str) -> list[str]:
@@ -120,9 +166,10 @@ class SentenceGate:
             return []
         if self._blocked and shingles(sentence) & self._blocked:
             return []
-        if _is_duplicate_sentence(sentence, self._seen_tokens):
+        sig = _sentence_signature(sentence)
+        if _is_duplicate_sentence(sig, self._seen):
             return []
-        self._seen_tokens.append(_tokens(sentence))
+        self._seen.append(sig)
         self.kept += 1
         return [sentence]
 

@@ -970,6 +970,8 @@ def _stream_turn(store: SessionStore, session: Session, question: dict | None, t
                 for sentence in gate.feed(data["text"]):
                     yield "sentence", {"text": sentence}
             elif kind == "tool":
+                # A tool round supersedes any pre-tool narration; start the next round cleanly.
+                gate.reset()
                 yield "tool", data
             elif kind == "round":
                 rounds.append(data)

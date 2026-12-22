@@ -132,3 +132,39 @@ def test_safe_reply_and_sentence_gate_deduplicate_repeated_sentences():
         streamed.extend(gate.feed(ch))
     streamed.extend(gate.close())
     assert " ".join(streamed) == cleaned
+
+
+def test_dedup_catches_paraphrased_redrafts_while_keeping_distinct_followups():
+    """Live regressions: model paraphrases its own question or opening statement in the same reply."""
+    quote_one = (
+        "That's a reasonable starting point for representing vehicles and spot categories. "
+        "What other classes would you introduce to model floors, spots, and the lot, and how would they relate? "
+        "What other classes would you introduce for floors, spots, and the overall lot, and how would you define their relationships?"
+    )
+    expected_one = (
+        "That's a reasonable starting point for representing vehicles and spot categories. "
+        "What other classes would you introduce to model floors, spots, and the lot, and how would they relate?"
+    )
+    assert safe_reply(quote_one) == expected_one
+    assert " ".join(fed(SentenceGate(), quote_one, 5)) == expected_one
+
+    quote_two = (
+        "Yes—assume each floor's layout is supplied through configuration, with its spots individually identified "
+        "and assigned a type; the lot can receive the configured floors when it is created. "
+        "How would you divide the responsibilities for finding and reserving a suitable spot, tracking parked vehicles by plate, and calculating the fee? "
+        "Yes—assume each floor's layout is supplied as configuration, with each spot assigned an ID and type; "
+        "the lot receives those configured floors when it is created."
+    )
+    expected_two = (
+        "Yes—assume each floor's layout is supplied through configuration, with its spots individually identified "
+        "and assigned a type; the lot can receive the configured floors when it is created. "
+        "How would you divide the responsibilities for finding and reserving a suitable spot, tracking parked vehicles by plate, and calculating the fee?"
+    )
+    assert safe_reply(quote_two) == expected_two
+    assert " ".join(fed(SentenceGate(), quote_two, 7)) == expected_two
+
+    distinct = (
+        "Good catch on handling duplicate values in the hash map. "
+        "How would you trace an example where the same number appears twice?"
+    )
+    assert safe_reply(distinct) == distinct
