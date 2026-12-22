@@ -294,6 +294,25 @@ def test_the_prompt_carries_the_question_never_a_hint_or_the_solution(client, us
     assert two_sum["reference_solution"] not in brief
 
 
+def test_brief_labels_starter_only_coding_and_oop_workspaces_distinctly(client, use_llm, make_session):
+    fake = use_llm(fake_llm(turn(content="Walk me through your idea.")))
+    coding_sess = make_session(["two-sum"])
+    starter = "def two_sum(nums, target):\n    # Write your solution here\n    pass\n"
+    answer(client, coding_sess["session_id"], "Thinking about sorting vs a hash map.", code_snapshot=starter)
+    coding_brief = fake.seen[0]["messages"][1]["content"]
+    assert "starter template only" in coding_brief
+    assert "run_tests is how you run it" not in coding_brief
+
+    fake_oop = use_llm(fake_llm(turn(content="How would spots be allocated?")))
+    oop_sess = make_session(["parking-lot"])
+    oop_snap = "## Code (Java)\npublic class ParkingLot {}\n\n## Design Notes\nPer-floor locks"
+    answer(client, oop_sess["session_id"], "Here is my initial class layout.", code_snapshot=oop_snap)
+    oop_brief = fake_oop.seen[0]["messages"][1]["content"]
+    assert "OOP design workspace" in oop_brief
+    assert "never call run_tests" in oop_brief
+    assert "public class ParkingLot {}" in oop_brief
+
+
 def test_a_grounded_help_turn_reads_the_policy_document(client, use_llm, make_session):
     fake = use_llm(fake_llm(turn(calls=[tool_call("get_policy", '{"topic": "rubric"}')]),
                             turn(content="Scoring covers correctness and communication; see "

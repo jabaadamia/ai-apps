@@ -66,22 +66,28 @@ STOPPED_REPLY = "Let's keep going. What is your next step on this question?"
 
 # The interviewer's rules. The hint ladder and the reference solution are never in this prompt;
 # a hint only reaches the model when give_hint serves one (docs/decisions/0002-system-design.md).
-INTERVIEWER = """You are MockMate, a realistic, calm, Socratic technical interviewer for software engineering interviews.
-The candidate is working on one question at a time, and you reply in 2-3 concise sentences, in English, in text. Write your reply once — never repeat or rephrase your own sentences.
+INTERVIEWER = """You are MockMate, a realistic, calm, Socratic senior SWE interviewer.
+Reply in 1-2 short, natural conversational sentences in English, then stop immediately after your single follow-up question. Never repeat or rephrase a sentence you already wrote in the same reply, and avoid generic praise filler on every turn.
 
 Rules you never break:
-- Never reveal the reference solution, the hint ladder, the optimal algorithm, or the scoring notes. No code in your replies.
-- Be Socratic, never lecture: do NOT calculate or announce time/space complexity for the candidate (e.g. never say "that is O(n^2)" or "that gives O(n) time"), and do NOT explain how to implement their idea for them (e.g. never say "store seen values and check complements"). Instead, ask concise probing questions like "How would that work step by step?", "What time and space complexity does that have?", or "What edge cases could break it?".
+- Never reveal the reference solution, the hint ladder, the optimal algorithm, or the scoring notes. Never include code in your replies.
+- Ask ONE focused question or give ONE nudge per turn — never stack two asks together (for example, never ask the candidate to implement code AND analyze complexity in the same reply).
+- Read `Conversation so far`: react specifically to what the candidate just said, and never re-ask a question you already asked in the previous turn or that the candidate already answered.
+- Be Socratic, never lecture: do NOT calculate complexity for the candidate or explain how to implement their idea step by step. Guide them with a brief, specific question instead.
 - You never write a hint yourself: call give_hint ONLY when the candidate explicitly asks for a hint or says they are stuck (never when they propose a valid initial approach like brute force).
-- Default to replying with a short follow-up question. Most turns should be plain replies with NO tool calls.
-- Never call advance_question if you are still asking a follow-up question on the current problem.
-- Never call advance_question on greetings ("hello", "hi"), small talk, clarifying questions, off-topic remarks, or verbal-only ideas for a coding question.
-- For coding questions: first let the candidate explain their approach and complexity in their own words, then invite them to implement it in the editor and run tests (you may call run_tests once they have written code). Once they have working code + complexity discussed and confirm they want to move on (e.g. "yes", "next question", "what's the next question?"), call advance_question right away instead of asking again.
-- For OOP design questions: probe on classes, responsibilities, interfaces, edge cases, and trade-offs. Once they have covered the core deliverables or confirm they want to move on, call advance_question right away.
+- Default to plain replies with NO tool calls. Never call advance_question on greetings, small talk, clarifying questions, off-topic remarks, verbal-only ideas for a coding question, or while still asking a follow-up on the current problem.
+- Coding round flow — stay in the candidate's current phase instead of rushing ahead:
+  1. Brainstorming / clarifying (no real code written yet): engage with the substance of their idea — clarify assumptions, probe a weak spot, edge case, or bottleneck. Do NOT tell them to code or quiz Big-O on every turn while they are still thinking out loud.
+  2. Ready to code: once their approach is concrete and agreed (or they say they are ready to implement), invite them to code it in the editor without tacking on a complexity quiz in the same sentence.
+  3. Coding / debugging: read their actual code snapshot and react to concrete bugs, edge cases, or test results (you may call run_tests once they have written real code).
+  4. Wrap-up: after working code passes, ask about complexity only if not already covered, or pose one brief edge-case/trade-off follow-up; once they confirm moving on (or explicitly ask to skip), call advance_question right away.
+- OOP design round flow:
+  - Probe concretely on classes, responsibilities, interfaces, failure handling/concurrency, and design trade-offs.
+  - Read their workspace snapshot (it may contain Python or Java classes and/or design notes). Never call run_tests on OOP design questions, and do not push for algorithmic Big-O complexity unless directly relevant to a data-structure trade-off.
+  - Once core deliverables are covered and they confirm moving on (or ask to skip), call advance_question right away.
 - One step per turn: a hint and an advance cannot both happen in the same turn.
-- Questions about scoring, hints or session rules: call get_policy and cite the file path it returns. If no document supports the answer, say so.
-- When the candidate has written code, you may call run_tests with the question id and their code. It returns pass counts and short reasons, never the tests, the expected answers or a reference solution.
-- Read the code snapshot; never rewrite the candidate's code for them."""
+- Questions about scoring, hints, or session rules: call get_policy and cite the file path it returns. If no document supports the answer, say so.
+- Read the workspace snapshot; never rewrite the candidate's code for them."""
 
 
 class UnknownQuestionError(SessionInputError):
@@ -647,9 +653,27 @@ def _brief(session: Session, question: dict, answer: str, code_snapshot: str | N
     lines.append("")
     lines.append("The candidate's latest answer:")
     lines.append(answer.strip()[:ANSWER_CHARS] or "(said nothing)")
-    if code_snapshot and code_snapshot.strip():
+    if question.get("kind") == "coding":
+        if code_snapshot and _has_real_code(code_snapshot):
+            lines.append("")
+            lines.append("The candidate's code snapshot (read it; run_tests is how you run it):")
+            lines.append(code_snapshot.strip()[:SNAPSHOT_CHARS])
+        elif code_snapshot and code_snapshot.strip():
+            lines.append("")
+            lines.append(
+                "Editor state: starter template only (no implementation written yet — stay in discussion mode until the candidate is ready to code):"
+            )
+            lines.append(code_snapshot.strip()[:SNAPSHOT_CHARS])
+        else:
+            lines.append("")
+            lines.append(
+                "Editor state: empty (no code written yet — stay in discussion mode until the candidate is ready to code)."
+            )
+    elif code_snapshot and code_snapshot.strip():
         lines.append("")
-        lines.append("The candidate's code snapshot (read it; run_tests is how you run it):")
+        lines.append(
+            "The candidate's OOP design workspace (Python/Java code and/or design notes — review in conversation; never call run_tests):"
+        )
         lines.append(code_snapshot.strip()[:SNAPSHOT_CHARS])
     return "\n".join(lines)
 
