@@ -164,6 +164,8 @@ export function QuestionBankClient() {
         question_ids: ids,
         time_budget_minutes: clampBudget(estimatedMinutes),
       });
+      // Reset before navigating: Next.js 16 <Activity> preserves this page when returning to /bank.
+      setLaunchingId(null);
       router.push(`/session/${session.session_id}?mode=${voice ? "voice" : "text"}`);
     } catch (err) {
       if (err instanceof ApiError) {

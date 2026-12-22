@@ -236,6 +236,7 @@ export function SessionReportClient() {
     setDeleting(true);
     try {
       await sessionsApi.delete(report.session_id);
+      setDeleting(false);
       router.push("/");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete this session.");
