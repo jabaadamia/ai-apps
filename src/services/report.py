@@ -17,13 +17,13 @@ from src.llm import complete, now
 from src.schemas.report import (
     PRACTICE_ONLY_NOTICE,
     REPORT_LLM_SCHEMA,
-    RUBRIC_DIMENSIONS,
     RUBRIC_VERSION,
     DimensionScore,
     EndedReason,
     QuestionOutcome,
     QuestionReport,
     ReportOut,
+    dimensions_for_kind,
 )
 from src.services.guard import FALLBACK as GUARD_FALLBACK
 from src.services.guard import safe_reply
@@ -45,19 +45,22 @@ GRADER_SYSTEM = """You are MockMate's rubric grader for software engineering moc
 Grade the candidate's session strictly and honestly according to the rubric below and return valid JSON matching the schema.
 
 Rules you never break:
-- Score every question on all four dimensions: correctness, communication, complexity_analysis, edge_cases (integer 1 to 5).
+- Score every question on its exact four dimensions (integer 1 to 5):
+  - Coding questions (`coding`): `correctness`, `communication`, `complexity_analysis`, `edge_cases`.
+  - OOP design questions (`oop-design`): `correctness` (requirements & domain modeling), `communication`, `design_tradeoffs` (class responsibilities, interfaces/abstractions, extensibility, and named trade-offs), `edge_cases` (invalid states, failure handling, and concurrency).
 - Strict calibration anchors:
   - 1 = missing, unattempted, or no meaningful technical substance.
-  - 2 = partial verbal idea only, or incomplete/broken code, or major gaps.
-  - 3 = working implementation or solid end-to-end design with minor gaps.
-  - 4 = clean working implementation/design with accurate complexity and most edge cases handled.
-  - 5 = complete, optimal, verified solution with clear communication, exact complexity, and edge cases covered.
-- For a coding question where the candidate wrote NO working code (only starter comments or empty editor): cap `correctness` at 2 (or 1 if only greetings/trivial remarks) and cap `edge_cases` at 2; do not award 3+ without actual code.
-- Grade `correctness` primarily on the candidate's FINAL implementation: normal iterative debugging (fixing an initial indexing bug or typo yourself and passing all hidden tests) should NOT drop a final passing solution down to 3.
-- Respect the problem's stated Constraints: NEVER penalize the candidate for not handling inputs that the Constraints explicitly rule out (for example, do not penalize empty or single-element lists when `2 <= len(nums)` is stated).
-- Accept plain-English complexity terms as equivalent to Big-O notation, especially in spoken answers ("linear" = O(n), "constant" = O(1), "quadratic" = O(n^2), "logarithmic" = O(log n)). Only cap `complexity_analysis` at 2 if time or space complexity is actually missing or wrong.
+  - 2 = partial verbal idea only, or incomplete/broken code, or major design gaps.
+  - 3 = working brute-force/suboptimal implementation or solid basic end-to-end design with minor gaps.
+  - 4 = clean optimal working implementation or well-structured extensible design with minor gaps.
+  - 5 = complete, optimal, verified solution or cohesive extensible design with clear communication, exact analysis/trade-offs, and edge cases covered.
+- Coding questions only: if the candidate wrote NO working code (only starter comments or empty editor), cap `correctness` at 2 (or 1 if only greetings/trivial remarks) and cap `edge_cases` at 2; do not award 3+ without actual code.
+- Coding questions: grade `correctness` primarily on the candidate's FINAL implementation: normal iterative debugging (fixing an initial indexing bug or typo yourself and passing all hidden tests) should NOT drop a final passing solution down to 3.
+- Coding questions: respect the problem's stated Constraints — NEVER penalize the candidate for not handling inputs that the Constraints explicitly rule out (for example, do not penalize empty or single-element lists when `2 <= len(nums)` is stated).
+- Coding questions: accept plain-English complexity terms as equivalent to Big-O notation, especially in spoken answers ("linear" = O(n), "constant" = O(1), "quadratic" = O(n^2), "logarithmic" = O(log n)). Only cap `complexity_analysis` at 2 if time or space complexity is actually missing or wrong.
+- OOP design questions: evaluate BOTH the conversation AND any Python/Java classes or `## Design Notes` in `code_snapshot`. Never require hidden test execution or algorithmic Big-O complexity unless directly relevant to a data-structure trade-off.
 - For each dimension, write one concise line in `note` explaining the score, and quote or cite the candidate's actual answer/code in `evidence`.
-- For ANY score below 5, `note` MUST explicitly state the specific gap or reason point(s) were deducted (for example: an initial typo/bug, extra pass, missing proof, or unverified edge case). Never write a purely positive note for a 4/5 or lower; if there is no real gap on that dimension, award 5.
+- For ANY score below 5, `note` MUST explicitly state the specific gap or reason point(s) were deducted (for example: an initial typo/bug, extra pass, missing abstraction, or unverified edge case). Never write a purely positive note for a 4/5 or lower; if there is no real gap on that dimension, award 5.
 - Never score grammar, accent, typing speed, or answer length.
 - If a question has outcome "partial" (session ended early or at time budget), grade only what the candidate actually demonstrated — never extrapolate unshown skill.
 - If a question has outcome "unattempted", score each dimension 1, explain that the question was not reached before the session ended, and use "(not attempted)" as evidence.
@@ -152,6 +155,7 @@ def _grading_messages(
             f"=== Question {qid}: {question['title']} "
             f"({question['kind']}, {question['difficulty']}) ==="
         )
+        lines.append("Required dimensions: " + ", ".join(dimensions_for_kind(question["kind"])))
         lines.append(f"Outcome: {outcomes[qid]}")
         lines.append(f"Hints served: {session.hints_used.get(qid, 0)}")
         lines.append(f"Statement: {question['statement']}")
@@ -197,7 +201,7 @@ def _extract_payload(resp: Any) -> dict[str, Any]:
     raise ValueError("grader response did not contain a JSON object")
 
 
-def _default_unattempted_dimensions() -> list[DimensionScore]:
+def _default_unattempted_dimensions(kind: str) -> list[DimensionScore]:
     return [
         DimensionScore(
             dimension=dim,
@@ -205,7 +209,7 @@ def _default_unattempted_dimensions() -> list[DimensionScore]:
             note="Question was not reached before the session ended.",
             evidence="(not attempted)",
         )
-        for dim in RUBRIC_DIMENSIONS
+        for dim in dimensions_for_kind(kind)
     ]
 
 
@@ -237,7 +241,7 @@ def _build_report(
         item = by_qid.get(qid)
         if item is None:
             if outcome == "unattempted":
-                dims = _default_unattempted_dimensions()
+                dims = _default_unattempted_dimensions(question["kind"])
                 q_summary = "Not reached before the session ended."
             else:
                 raise ValueError(f"grader omitted question {qid!r}")
@@ -245,6 +249,7 @@ def _build_report(
             raw_dims = item.get("dimensions")
             if not isinstance(raw_dims, list):
                 raise ValueError(f"grader missing dimensions for {qid!r}")
+            expected_dims = dimensions_for_kind(question["kind"])
             dims = [
                 DimensionScore(
                     dimension=d["dimension"],
@@ -254,6 +259,12 @@ def _build_report(
                 )
                 for d in raw_dims
             ]
+            seen_dims = [d.dimension for d in dims]
+            if len(seen_dims) != len(expected_dims) or set(seen_dims) != set(expected_dims):
+                raise ValueError(
+                    f"grader returned wrong dimensions for {qid!r} ({question['kind']}): "
+                    f"expected {', '.join(expected_dims)}"
+                )
             q_summary = _guard_text(str(item.get("summary") or ""), forbidden, max_len=600)
 
         q_report = QuestionReport(

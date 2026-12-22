@@ -1,7 +1,8 @@
 """Rubric report schemas and strict LLM JSON schema (AC3).
 
 Matches `data/corpus/rubric/rubric.md`:
-- Four dimensions: correctness, communication, complexity_analysis, edge_cases.
+- Coding rounds: correctness, communication, complexity_analysis, edge_cases.
+- OOP design rounds: correctness, communication, design_tradeoffs, edge_cases.
 - Score 1 to 5 per dimension with a one-line note and quoted candidate evidence.
 - Explicit practice-only notice; never a hiring decision.
 """
@@ -21,14 +22,35 @@ RUBRIC_DIMENSIONS: tuple[str, ...] = (
     "edge_cases",
 )
 
+OOP_RUBRIC_DIMENSIONS: tuple[str, ...] = (
+    "correctness",
+    "communication",
+    "design_tradeoffs",
+    "edge_cases",
+)
+
+ALL_RUBRIC_DIMENSIONS: tuple[str, ...] = (
+    "correctness",
+    "communication",
+    "complexity_analysis",
+    "design_tradeoffs",
+    "edge_cases",
+)
+
 DimensionName = Literal[
     "correctness",
     "communication",
     "complexity_analysis",
+    "design_tradeoffs",
     "edge_cases",
 ]
 QuestionOutcome = Literal["completed", "partial", "unattempted"]
 EndedReason = Literal["completed", "time_budget", "ended_early"]
+
+
+def dimensions_for_kind(kind: str) -> tuple[str, ...]:
+    """Canonical four rubric dimensions for a question kind."""
+    return OOP_RUBRIC_DIMENSIONS if kind == "oop-design" else RUBRIC_DIMENSIONS
 
 
 class DimensionScore(BaseModel):
@@ -54,11 +76,22 @@ class QuestionReport(BaseModel):
     @model_validator(mode="after")
     def _validate_dimensions(self) -> QuestionReport:
         seen = [d.dimension for d in self.dimensions]
-        if set(seen) != set(RUBRIC_DIMENSIONS) or len(seen) != len(RUBRIC_DIMENSIONS):
+        allowed_sets: tuple[tuple[str, ...], ...] = (
+            # Accept legacy saved OOP reports (complexity_analysis) on read alongside design_tradeoffs.
+            (OOP_RUBRIC_DIMENSIONS, RUBRIC_DIMENSIONS)
+            if self.kind == "oop-design"
+            else (RUBRIC_DIMENSIONS,)
+        )
+        matched = next(
+            (expected for expected in allowed_sets if len(seen) == len(expected) and set(seen) == set(expected)),
+            None,
+        )
+        if matched is None:
+            expected = dimensions_for_kind(self.kind)
             raise ValueError(
-                f"dimensions must contain each of {', '.join(RUBRIC_DIMENSIONS)} exactly once"
+                f"dimensions for {self.kind!r} must contain each of {', '.join(expected)} exactly once"
             )
-        order = {name: i for i, name in enumerate(RUBRIC_DIMENSIONS)}
+        order = {name: i for i, name in enumerate(matched)}
         self.dimensions = sorted(self.dimensions, key=lambda d: order[d.dimension])
         return self
 
@@ -105,7 +138,7 @@ REPORT_LLM_SCHEMA: dict = {
                             "properties": {
                                 "dimension": {
                                     "type": "string",
-                                    "enum": list(RUBRIC_DIMENSIONS),
+                                    "enum": list(ALL_RUBRIC_DIMENSIONS),
                                 },
                                 "score": {"type": "integer", "minimum": 1, "maximum": 5},
                                 "note": {"type": "string"},

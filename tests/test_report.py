@@ -14,12 +14,16 @@ from src.app import app
 from src.db.postgres import PostgresSessionStore
 from src.ingest.bank import load_bank
 from src.llm import TBILISI
-from src.schemas.report import RUBRIC_DIMENSIONS, ReportOut
+from src.schemas.report import OOP_RUBRIC_DIMENSIONS, RUBRIC_DIMENSIONS, ReportOut
 from src.services.report import REPORT_GUARD_FALLBACK
 from tests.test_postgres_store import FakePool
 
 
-def _dims(scores: tuple[int, int, int, int] = (4, 4, 3, 4), note: str = "Solid approach.") -> list[dict]:
+def _dims(
+    scores: tuple[int, int, int, int] = (4, 4, 3, 4),
+    note: str = "Solid approach.",
+    names: tuple[str, ...] = RUBRIC_DIMENSIONS,
+) -> list[dict]:
     return [
         {
             "dimension": name,
@@ -27,7 +31,7 @@ def _dims(scores: tuple[int, int, int, int] = (4, 4, 3, 4), note: str = "Solid a
             "note": note,
             "evidence": "Candidate said: 'use a hash map for O(1) lookup'.",
         }
-        for name, score in zip(RUBRIC_DIMENSIONS, scores)
+        for name, score in zip(names, scores)
     ]
 
 
@@ -311,3 +315,110 @@ def test_postgres_store_save_and_get_report():
     assert "INSERT INTO reports" in pool.cursor.executed[0][0]
     assert "FROM reports r" in pool.cursor.executed[1][0]
     assert "s.expires_at > %s" in pool.cursor.executed[1][0]
+
+
+# ---------------------------------------------------------------- OOP design_tradeoffs & backward compatibility
+
+
+def test_oop_and_mixed_session_reports_use_design_tradeoffs_for_oop_and_complexity_for_coding(
+    client, make_session, use_turn_llm, use_grader
+):
+    session = make_session(["two-sum", "parking-lot"])
+    sid = session["session_id"]
+
+    use_turn_llm(lambda messages, schemas: {"content": "Good breakdown.", "tool_calls": []})
+    client.post(
+        f"/api/v1/sessions/{sid}/turn",
+        json={"answer": "Use a hash map for O(n) time.", "code_snapshot": "def two_sum(nums, target):\n    return [0, 1]"},
+    )
+
+    payload = {
+        "questions": [
+            {
+                "question_id": "two-sum",
+                "dimensions": _dims((4, 4, 5, 4), names=RUBRIC_DIMENSIONS),
+                "summary": "Clean O(n) hash-map solution.",
+            },
+            # Omit unattempted OOP question to verify server fills OOP_RUBRIC_DIMENSIONS defaults
+        ],
+        "summary": "Strong coding round; OOP question not reached.",
+        "next_steps": ["Practice pacing across mixed rounds."],
+    }
+    grader = use_grader(_fake_grader({"content": "", "data": payload}))
+    resp = client.post(f"/api/v1/sessions/{sid}/report")
+    assert resp.status_code == 200, resp.text
+    report = ReportOut.model_validate(resp.json())
+
+    by_qid = {q.question_id: q for q in report.questions}
+    assert [d.dimension for d in by_qid["two-sum"].dimensions] == list(RUBRIC_DIMENSIONS)
+    assert [d.dimension for d in by_qid["parking-lot"].dimensions] == list(OOP_RUBRIC_DIMENSIONS)
+
+    prompt_text = "\n".join(m["content"] for m in grader.seen[0]["messages"])
+    assert "Required dimensions: correctness, communication, complexity_analysis, edge_cases" in prompt_text
+    assert "Required dimensions: correctness, communication, design_tradeoffs, edge_cases" in prompt_text
+
+
+def test_new_oop_report_requires_design_tradeoffs_while_legacy_saved_oop_report_still_loads(
+    client, make_session, use_turn_llm, use_grader
+):
+    session = make_session(["parking-lot"])
+    sid = session["session_id"]
+
+    use_turn_llm(lambda messages, schemas: {"content": "How would spots lock under concurrency?", "tool_calls": []})
+    client.post(
+        f"/api/v1/sessions/{sid}/turn",
+        json={
+            "answer": "I separated ParkingLot, Floor, Spot, and PricingStrategy.",
+            "code_snapshot": "## Code (Java)\npublic class ParkingLot {}\n\n## Design Notes\nPer-floor locks",
+        },
+    )
+
+    # New OOP grading payload using old complexity_analysis is rejected as 503
+    wrong_oop = {
+        "questions": [
+            {
+                "question_id": "parking-lot",
+                "dimensions": _dims((4, 4, 4, 4), names=RUBRIC_DIMENSIONS),
+                "summary": "Good OOP model.",
+            }
+        ],
+        "summary": "Solid design.",
+        "next_steps": ["Detail concurrent reservation locking."],
+    }
+    use_grader(_fake_grader({"content": "", "data": wrong_oop}))
+    assert client.post(f"/api/v1/sessions/{sid}/report").status_code == 503
+
+    # New OOP grading payload using design_tradeoffs succeeds
+    good_oop = {
+        "questions": [
+            {
+                "question_id": "parking-lot",
+                "dimensions": _dims((4, 5, 4, 3), names=OOP_RUBRIC_DIMENSIONS),
+                "summary": "Clear class boundaries and strategy pattern.",
+            }
+        ],
+        "summary": "Strong OOP modeling with minor concurrency gaps.",
+        "next_steps": ["Add explicit locking strategy for multi-gate entry."],
+    }
+    use_grader(_fake_grader({"content": "", "data": good_oop}))
+    ok_resp = client.post(f"/api/v1/sessions/{sid}/report")
+    assert ok_resp.status_code == 200, ok_resp.text
+    assert [d["dimension"] for d in ok_resp.json()["questions"][0]["dimensions"]] == list(OOP_RUBRIC_DIMENSIONS)
+
+    # Legacy saved OOP report (with complexity_analysis from before this change) still validates on GET
+    legacy_session = make_session(["parking-lot"])
+    legacy_sid = legacy_session["session_id"]
+    legacy_report = {
+        **ok_resp.json(),
+        "session_id": legacy_sid,
+        "questions": [
+            {
+                **ok_resp.json()["questions"][0],
+                "dimensions": _dims((4, 4, 4, 4), names=RUBRIC_DIMENSIONS),
+            }
+        ],
+    }
+    app.state.store.save_report(legacy_sid, legacy_report, 4.0, legacy_report["generated_at"])
+    loaded = client.get(f"/api/v1/sessions/{legacy_sid}/report")
+    assert loaded.status_code == 200
+    assert [d["dimension"] for d in loaded.json()["questions"][0]["dimensions"]] == list(RUBRIC_DIMENSIONS)
