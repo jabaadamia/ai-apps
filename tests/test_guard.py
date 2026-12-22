@@ -168,3 +168,18 @@ def test_dedup_catches_paraphrased_redrafts_while_keeping_distinct_followups():
         "How would you trace an example where the same number appears twice?"
     )
     assert safe_reply(distinct) == distinct
+
+    # Live regression: 3rd sentence stitches together content already said in S1 + S2
+    combined_redraft = (
+        "Both are valid concerns: duplicate values may form the pair at different indices, "
+        "and negative numbers still work with the same sum condition. "
+        "How would your dictionary approach ensure it uses two distinct indices? "
+        "Duplicates and negative numbers are both valid; what matters is finding two distinct indices whose values sum to the target."
+    )
+    expected_combined = (
+        "Both are valid concerns: duplicate values may form the pair at different indices, "
+        "and negative numbers still work with the same sum condition. "
+        "How would your dictionary approach ensure it uses two distinct indices?"
+    )
+    assert safe_reply(combined_redraft) == expected_combined
+    assert " ".join(fed(SentenceGate(), combined_redraft, 6)) == expected_combined

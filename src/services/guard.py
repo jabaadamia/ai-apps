@@ -59,7 +59,7 @@ _STOPWORDS = frozenset({
     "is", "it", "its", "may", "might", "of", "on", "or", "s", "should", "so",
     "that", "the", "their", "them", "then", "there", "these", "they", "this",
     "those", "through", "to", "was", "we", "were", "what", "when", "where",
-    "which", "who", "will", "with", "would", "you", "your",
+    "which", "who", "whose", "will", "with", "would", "you", "your",
 })
 
 
@@ -104,6 +104,13 @@ def _is_duplicate_sentence(
             return True
         smaller = min(len(content), len(prev_content))
         if smaller >= 4 and len(content & prev_content) / smaller >= 0.65:
+            return True
+    # Catch a trailing re-draft that stitches together phrases already said across 2+ earlier sentences.
+    if len(prior) >= 2 and len(content) >= 5:
+        all_prior_content: set[str] = set()
+        for _, prev_content, _ in prior:
+            all_prior_content |= prev_content
+        if len(content & all_prior_content) / len(content) >= 0.65:
             return True
     return False
 

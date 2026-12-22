@@ -300,8 +300,20 @@ def test_brief_labels_starter_only_coding_and_oop_workspaces_distinctly(client, 
     starter = "def two_sum(nums, target):\n    # Write your solution here\n    pass\n"
     answer(client, coding_sess["session_id"], "Thinking about sorting vs a hash map.", code_snapshot=starter)
     coding_brief = fake.seen[0]["messages"][1]["content"]
+    assert "Question 1 of 1 (FINAL question" in coding_brief
     assert "starter template only" in coding_brief
-    assert "run_tests is how you run it" not in coding_brief
+    assert "call run_tests now" not in coding_brief
+
+    fake_coded = use_llm(fake_llm(turn(content="Let me run the hidden tests.")))
+    code_v1 = "def two_sum(nums, target):\n    return [0, 1]\n"
+    answer(client, coding_sess["session_id"], "Done coding.", code_snapshot=code_v1)
+    coded_brief = fake_coded.seen[0]["messages"][1]["content"]
+    assert "NEW or UPDATED code — call run_tests now" in coded_brief
+
+    fake_same = use_llm(fake_llm(turn(content="Got it, O(n) time and space.")))
+    answer(client, coding_sess["session_id"], "Time and space are both O(n).", code_snapshot=code_v1)
+    same_brief = fake_same.seen[0]["messages"][1]["content"]
+    assert "unchanged from the previous turn" in same_brief
 
     fake_oop = use_llm(fake_llm(turn(content="How would spots be allocated?")))
     oop_sess = make_session(["parking-lot"])
