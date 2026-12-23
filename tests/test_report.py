@@ -244,6 +244,8 @@ def test_grader_prompt_and_report_never_leak_reference_solutions_or_unserved_hin
     # and never contains reference_solution, unserved hints, or hidden tests
     prompt_text = "\n".join(m["content"] for m in grader.seen[0]["messages"])
     assert "Constraints: 2 <= len(nums) <= 10^4" in prompt_text
+    assert "Fair grading on unasked details" in prompt_text
+    assert "No double-penalizing" in prompt_text
     assert bank_q["reference_solution"] not in prompt_text
     for hint in bank_q["hints"]:
         assert hint not in prompt_text
