@@ -390,8 +390,10 @@ def summarise(question_id: str, entry: str, outcomes: list[Outcome], call_expire
                    "edge case and trace their code on it by hand")
     else:
         status = "passed"
-        message = (f"all {total} hidden tests passed; ask the candidate for the time and space "
-                   "complexity next")
+        message = (f"all {total} hidden tests passed; tell the candidate their code passed and ask "
+                   "for both time and space complexity if they have not explicitly stated both yet "
+                   "— otherwise ask if they are ready to move on or wrap up (matching Session progress; "
+                   "do not call advance_question yet)")
 
     return RunOut(question_id=question_id, status=status, passed=passed, failed=total - passed,
                   total=total, failures=failures, message=message)

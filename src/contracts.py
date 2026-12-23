@@ -85,7 +85,7 @@ class GiveHint(Contract):
 
 
 class AdvanceQuestion(Contract):
-    """Move the session to the next question ONLY after the current question is fully finished: for a coding question, the candidate must have implemented Python code in the editor (not just described an approach) and discussed complexity, OR explicitly asked to skip/move on. Never call this if you are still asking a follow-up question."""
+    """Move the session to the next question (or end the session on the final question) ONLY after the current question is finished AND the candidate confirms moving on / wrapping up (or explicitly asks to skip). For coding: you MUST have verified their Python code with run_tests and discussed both time and space complexity first. For OOP design: NEVER call this when the candidate submits an initial sketch or asks for feedback; probe missing deliverables and trade-offs first and wait for confirmation. Never call this if you are still asking a follow-up question."""
 
 
 class FindQuestions(Contract):
