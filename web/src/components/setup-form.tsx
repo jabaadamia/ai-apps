@@ -121,6 +121,8 @@ export function SetupForm() {
 
     try {
       const session = await sessionsApi.create(payload);
+      // Reset before navigating: Next.js 16 <Activity> preserves this form when returning to /.
+      setSubmitting(false);
       router.push(`/session/${session.session_id}?mode=${voice ? "voice" : "text"}`);
     } catch (err) {
       if (err instanceof ApiError) {

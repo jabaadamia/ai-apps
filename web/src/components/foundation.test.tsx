@@ -9,15 +9,18 @@ describe("Logo", () => {
   it("is one accessible image named MockMate, with a two-tone wordmark", () => {
     render(<Logo />);
     const logo = screen.getByRole("img", { name: "MockMate" });
-    expect(logo).toHaveTextContent("›mockmate");
+    expect(logo).toHaveTextContent("mockmate");
     expect(logo.querySelector(".text-fg-muted")).toHaveTextContent("mate");
   });
 
-  it("has no dot after the wordmark: the only ember element is the cursor inside the mark", () => {
+  it("renders the MockMate brand mark image with no stray dot after the wordmark", () => {
     render(<Logo />);
-    const ember = screen.getByRole("img", { name: "MockMate" }).querySelectorAll(".bg-ember");
-    expect(ember).toHaveLength(1);
-    expect(ember[0].parentElement).toHaveClass("bg-fg");
+    const logo = screen.getByRole("img", { name: "MockMate" });
+    const mark = logo.querySelector("img");
+    expect(mark).not.toBeNull();
+    expect(mark).toHaveAttribute("src", "/mockmate-mark.png");
+    expect(mark).toHaveAttribute("alt", "");
+    expect(logo.querySelectorAll(".bg-ember")).toHaveLength(0);
   });
 });
 

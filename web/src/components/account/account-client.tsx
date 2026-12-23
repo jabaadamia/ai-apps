@@ -82,6 +82,7 @@ export function AccountClient() {
       await authApi.deleteAccount(password);
       setPassword("");
       setConfirmingDelete(false);
+      setDeleting(false);
       setState({ kind: "signed-out" });
       router.push("/");
       router.refresh();
