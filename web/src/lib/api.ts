@@ -265,7 +265,12 @@ export type ExampleRunOut = {
   message: string;
 };
 
-export type DimensionName = "correctness" | "communication" | "complexity_analysis" | "edge_cases";
+export type DimensionName =
+  | "correctness"
+  | "communication"
+  | "complexity_analysis"
+  | "design_tradeoffs"
+  | "edge_cases";
 
 export type DimensionScoreOut = {
   dimension: DimensionName;
