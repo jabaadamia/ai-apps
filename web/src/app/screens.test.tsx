@@ -177,6 +177,22 @@ describe("CodeEditor (CodeMirror 6)", () => {
     expect(content).toHaveAttribute("aria-label", "Solution code");
     expect(content?.textContent).toContain("def two_sum(nums, target):");
   });
+
+  it("mounts an editable Java editor with syntax highlighting and custom aria-label", () => {
+    const { CodeEditor: RealEditor } = jest.requireActual("@/components/code-editor") as { CodeEditor: typeof CodeEditor };
+    const { container } = render(
+      <RealEditor
+        language="java"
+        label="OOP design Java code"
+        initialCode={"public class ParkingLot {\n    private final int floors;\n}"}
+      />,
+    );
+    const content = container.querySelector(".cm-content");
+    expect(content).not.toBeNull();
+    expect(content).toHaveAttribute("contenteditable", "true");
+    expect(content).toHaveAttribute("aria-label", "OOP design Java code");
+    expect(content?.textContent).toContain("public class ParkingLot");
+  });
 });
 
 describe("06 · Question bank", () => {
@@ -591,8 +607,13 @@ describe("05 · Sessions & reports (/reports)", () => {
     // Initially displays the last question (Parking Lot, oop-design) in the read-only OOP design workspace
     const lastProps = () => mockedEditor.mock.calls.at(-1)?.[0];
     expect(screen.getByRole("region", { name: "OOP design workspace" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveValue("class ParkingLot:\n    pass");
-    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveAttribute("readonly");
+    expect(screen.getByRole("tab", { name: "design.py" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "design_notes.md" })).toBeInTheDocument();
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      language: "python",
+      initialCode: "class ParkingLot:\n    pass\n",
+    });
 
     // Clicking "View code" on turn 1 switches to turn 1's exact code snapshot and Two Sum coding editor
     const viewCodeButtons = screen.getAllByRole("button", { name: "View code" });
@@ -612,6 +633,10 @@ describe("05 · Sessions & reports (/reports)", () => {
     // Clicking Parking Lot chapter tab in SessionBar switches back to Parking Lot's read-only design workspace
     fireEvent.click(screen.getByRole("button", { name: /Parking Lot/ }));
     expect(screen.getByRole("region", { name: "OOP design workspace" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Classes & Responsibilities")).toHaveValue("class ParkingLot:\n    pass");
+    expect(lastProps()).toMatchObject({
+      readOnly: true,
+      language: "python",
+      initialCode: "class ParkingLot:\n    pass\n",
+    });
   });
 });
