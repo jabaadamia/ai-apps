@@ -193,6 +193,21 @@ describe("CodeEditor (CodeMirror 6)", () => {
     expect(content).toHaveAttribute("aria-label", "OOP design Java code");
     expect(content?.textContent).toContain("public class ParkingLot");
   });
+
+  it("uses 4-space Tab indentation for both Python and Java", () => {
+    const { CodeEditor: RealEditor } = jest.requireActual("@/components/code-editor") as { CodeEditor: typeof CodeEditor };
+    for (const language of ["python", "java"] as const) {
+      let latest = "";
+      const { container, unmount } = render(
+        <RealEditor language={language} initialCode="" onChange={(next) => { latest = next; }} />,
+      );
+      const content = container.querySelector(".cm-content");
+      expect(content).not.toBeNull();
+      fireEvent.keyDown(content!, { key: "Tab", code: "Tab", keyCode: 9 });
+      expect(latest).toBe("    ");
+      unmount();
+    }
+  });
 });
 
 describe("06 · Question bank", () => {
