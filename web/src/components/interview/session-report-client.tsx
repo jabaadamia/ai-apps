@@ -48,13 +48,13 @@ function DemoSessionReport() {
   return (
     <>
       <TopBar active="reports" />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-6 pb-12 pt-10 sm:px-10 lg:px-16 xl:px-20">
-        <header className="flex flex-wrap items-end justify-between gap-6">
-          <div className="flex flex-col gap-2.5">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-12 pt-8 sm:px-10 sm:pt-10 lg:px-16 xl:px-20">
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div className="flex flex-col gap-2">
             <Label>
               Report · {REPORT.date} · {REPORT.minutes} min · {REPORT.round}
             </Label>
-            <h1 className="font-serif text-[48px] leading-[50px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
+            <h1 className="font-serif text-[38px] leading-[42px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost">Share</Button>
@@ -65,19 +65,19 @@ function DemoSessionReport() {
           </div>
         </header>
 
-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[340px_1fr]">
+        <div className="mt-8 grid grid-cols-1 gap-8 sm:mt-10 sm:gap-10 lg:grid-cols-[340px_1fr]">
           <section aria-label="Score" className="flex flex-col gap-3.5 border-b border-line pb-8 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-10">
             <p className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[120px] leading-[110px] sm:text-[156px] sm:leading-[142px]">{REPORT.average.toFixed(1)}</span>
-              <span className="font-serif text-[34px] text-fg-subtle sm:text-[40px]">/ 5</span>
+              <span className="font-serif text-[88px] leading-[84px] sm:text-[132px] sm:leading-[124px] lg:text-[156px] lg:leading-[142px]">{REPORT.average.toFixed(1)}</span>
+              <span className="font-serif text-[28px] text-fg-subtle sm:text-[40px]">/ 5</span>
             </p>
             <Label>Rubric average</Label>
             <p className="text-[13px] text-fg-subtle">Practice feedback for you. Never a hiring signal.</p>
-            <dl className="grid grid-cols-4 border-t border-line pt-[18px]">
+            <dl className="grid grid-cols-2 gap-y-4 border-t border-line pt-[18px] sm:grid-cols-4">
               {REPORT.stats.map((s) => (
                 <div key={s.label} className="flex flex-col-reverse gap-0.5">
                   <dt className="text-xs text-fg-subtle">{s.label}</dt>
-                  <dd className="text-[27px] font-light leading-[30px] tracking-[-0.02em]">{s.value}</dd>
+                  <dd className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[27px] sm:leading-[30px]">{s.value}</dd>
                 </div>
               ))}
             </dl>
@@ -92,13 +92,13 @@ function DemoSessionReport() {
             </div>
             <ul>
               {REPORT.rubric.map((r) => (
-                <li key={r.name} className="grid grid-cols-1 items-center gap-3 border-t border-line py-3.5 sm:grid-cols-[150px_140px_36px_1fr] sm:gap-5">
+                <li key={r.name} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-t border-line py-3.5 sm:grid-cols-[150px_140px_36px_1fr] sm:gap-5">
                   <span className="text-[15px]">{r.name}</span>
-                  <span className="relative h-0.5 bg-line-strong" aria-hidden>
+                  <span className="relative col-span-2 order-3 h-0.5 bg-line-strong sm:col-span-1 sm:order-none" aria-hidden>
                     <span className={cn("absolute inset-y-0 left-0", meterTone(r.score))} style={{ width: `${(r.score / 5) * 100}%` }} />
                   </span>
-                  <span className="font-mono text-sm">{r.score.toFixed(1)}</span>
-                  <q className="text-sm leading-[21px] text-fg-muted">{r.evidence}</q>
+                  <span className="order-2 font-mono text-sm sm:order-none">{r.score.toFixed(1)}</span>
+                  <q className="col-span-2 order-4 text-sm leading-[21px] text-fg-muted sm:col-span-1 sm:order-none">{r.evidence}</q>
                 </li>
               ))}
             </ul>
@@ -271,13 +271,13 @@ export function SessionReportClient() {
   return (
     <>
       <TopBar active="reports" />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-6 pb-14 pt-10 sm:px-10 lg:px-16 xl:px-20">
-        <header className="flex flex-wrap items-end justify-between gap-6">
-          <div className="flex flex-col gap-2.5">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-14 pt-8 sm:px-10 sm:pt-10 lg:px-16 xl:px-20">
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div className="flex flex-col gap-2">
             <Label>
               Report · {report.generated_at} · {report.elapsed_minutes.toFixed(1)} min · {report.ended_reason.replace("_", " ")}
             </Label>
-            <h1 className="font-serif text-[48px] leading-[50px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
+            <h1 className="font-serif text-[38px] leading-[42px] sm:text-[64px] sm:leading-[66px]">Session report</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button href={`/session/${report.session_id}`} variant="secondary">
@@ -292,15 +292,15 @@ export function SessionReportClient() {
           </div>
         </header>
 
-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[340px_1fr]">
+        <div className="mt-8 grid grid-cols-1 gap-8 sm:mt-10 sm:gap-10 lg:grid-cols-[340px_1fr]">
           <section aria-label="Score" className="flex flex-col gap-3.5 border-b border-line pb-8 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-10">
             <p className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[120px] leading-[110px] sm:text-[156px] sm:leading-[142px]">{report.overall_score.toFixed(1)}</span>
-              <span className="font-serif text-[34px] text-fg-subtle sm:text-[40px]">/ 5</span>
+              <span className="font-serif text-[88px] leading-[84px] sm:text-[132px] sm:leading-[124px] lg:text-[156px] lg:leading-[142px]">{report.overall_score.toFixed(1)}</span>
+              <span className="font-serif text-[28px] text-fg-subtle sm:text-[40px]">/ 5</span>
             </p>
             <Label>Rubric average</Label>
             <p className="text-[13px] text-fg-subtle">Practice feedback for you. Never a hiring signal.</p>
-            <dl className="grid grid-cols-4 border-t border-line pt-[18px]">
+            <dl className="grid grid-cols-2 gap-y-4 border-t border-line pt-[18px] sm:grid-cols-4">
               {[
                 { label: "questions", value: String(report.questions.length) },
                 { label: "completed", value: String(completedCount) },
@@ -309,7 +309,7 @@ export function SessionReportClient() {
               ].map((s) => (
                 <div key={s.label} className="flex flex-col-reverse gap-0.5">
                   <dt className="text-xs text-fg-subtle">{s.label}</dt>
-                  <dd className="text-[27px] font-light leading-[30px] tracking-[-0.02em]">{s.value}</dd>
+                  <dd className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[27px] sm:leading-[30px]">{s.value}</dd>
                 </div>
               ))}
             </dl>
@@ -326,13 +326,13 @@ export function SessionReportClient() {
             </div>
             <ul>
               {aggregatedRubric.map((r) => (
-                <li key={r.dimension} className="grid grid-cols-1 items-center gap-3 border-t border-line py-3.5 sm:grid-cols-[160px_140px_36px_1fr] sm:gap-5">
+                <li key={r.dimension} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-t border-line py-3.5 sm:grid-cols-[160px_140px_36px_1fr] sm:gap-5">
                   <span className="text-[15px]">{r.name}</span>
-                  <span className="relative h-0.5 bg-line-strong" aria-hidden>
+                  <span className="relative col-span-2 order-3 h-0.5 bg-line-strong sm:col-span-1 sm:order-none" aria-hidden>
                     <span className={cn("absolute inset-y-0 left-0", meterTone(r.score))} style={{ width: `${(r.score / 5) * 100}%` }} />
                   </span>
-                  <span className="font-mono text-sm">{r.score.toFixed(1)}</span>
-                  <q className="text-sm leading-[21px] text-fg-muted">{r.evidence}</q>
+                  <span className="order-2 font-mono text-sm sm:order-none">{r.score.toFixed(1)}</span>
+                  <q className="col-span-2 order-4 text-sm leading-[21px] text-fg-muted sm:col-span-1 sm:order-none">{r.evidence}</q>
                 </li>
               ))}
             </ul>
@@ -357,10 +357,10 @@ export function SessionReportClient() {
             </div>
             <ol>
               {report.questions.map((q, idx) => (
-                <li key={q.question_id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-[11px]">
-                  <div className="flex items-center gap-4">
-                    <span className="w-[26px] font-mono text-xs text-fg-subtle">{String(idx + 1).padStart(2, "0")}</span>
-                    <div className="flex flex-col gap-[3px]">
+                <li key={q.question_id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-[11px] sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                    <span className="w-[24px] shrink-0 font-mono text-xs text-fg-subtle sm:w-[26px]">{String(idx + 1).padStart(2, "0")}</span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-[15px] font-medium">{q.title}</span>
                       <span className="text-[13px] text-fg-subtle">
                         {q.summary} · {q.hints_used} hint{q.hints_used === 1 ? "" : "s"}

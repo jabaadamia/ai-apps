@@ -33,7 +33,7 @@ export function QuestionPanel({
   const used = hints.filter((h) => h.state === "served").length;
   const example = question.examples[0];
   return (
-    <aside aria-label="Question" className="flex min-h-0 flex-col gap-[18px] overflow-y-auto border-b border-line px-6 py-6 lg:border-b-0 lg:border-r xl:px-8 xl:py-8">
+    <aside aria-label="Question" className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:border-r lg:border-line xl:px-8 xl:py-8">
       <div className="flex flex-wrap gap-1.5">
         <Tag tone="ember">{position}</Tag>
         <Tag>{question.difficulty}</Tag>
@@ -41,14 +41,14 @@ export function QuestionPanel({
           <Tag key={t}>{t}</Tag>
         ))}
       </div>
-      <h1 className="text-[30px] font-medium leading-9 tracking-[-0.02em]">{question.title}</h1>
+      <h1 className="text-[24px] font-medium leading-8 tracking-[-0.02em] sm:text-[30px] sm:leading-9">{question.title}</h1>
       <p className="text-[15px] leading-6 text-fg-muted">{question.statement}</p>
       {entry && <p className="font-mono text-xs text-fg-muted">Implement {entry}</p>}
       {example && (
-        <div className="flex flex-col gap-1.5 rounded-[4px] border border-line bg-sunken p-3.5 font-mono text-xs">
+        <div className="flex flex-col gap-1.5 overflow-x-auto rounded-[4px] border border-line bg-sunken p-3.5 font-mono text-xs">
           <span className="text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Example</span>
-          <span>{example.input}</span>
-          <span className="text-fg-muted">
+          <span className="break-words">{example.input}</span>
+          <span className="break-words text-fg-muted">
             → {example.output}
             {example.explanation && <span className="ml-3">{example.explanation}</span>}
           </span>

@@ -6,17 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Label } from "@/components/label";
 import { Tag, type TagTone } from "@/components/tag";
-import {
-  ApiError,
-  questionsApi,
-  sessionsApi,
-  type BankQuestionOut,
-  type QuestionListFilters,
-} from "@/lib/api";
+import { ApiError, questionsApi, sessionsApi, type BankQuestionOut, type QuestionListFilters } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { formatTopic } from "@/lib/topics";
 
 type RoundFilter = "all" | "coding" | "oop-design";
 type DifficultyFilter = "all" | "easy" | "medium" | "hard";
+type SortOption = "default" | "difficulty-asc" | "difficulty-desc" | "title";
 
 const ROUND_OPTIONS: Array<{ value: RoundFilter; label: string }> = [
   { value: "all", label: "All rounds" },
@@ -31,18 +27,11 @@ const DIFFICULTY_OPTIONS: Array<{ value: DifficultyFilter; label: string }> = [
   { value: "hard", label: "Hard" },
 ];
 
-const TOPIC_LABELS: Record<string, string> = {
-  arrays: "Arrays",
-  "hash-map": "Hash map",
-  oop: "OOP",
-  stack: "Stack",
-  strings: "Strings",
-  "system-design": "System design",
+const DIFFICULTY_RANK: Record<BankQuestionOut["difficulty"], number> = {
+  easy: 0,
+  medium: 1,
+  hard: 2,
 };
-
-function formatTopic(slug: string): string {
-  return TOPIC_LABELS[slug] ?? slug.replace(/-/g, " ");
-}
 
 function difficultyTone(difficulty: BankQuestionOut["difficulty"]): TagTone {
   if (difficulty === "easy") return "pass";
@@ -54,17 +43,23 @@ function clampBudget(estimatedMinutes: number): number {
   return Math.min(90, Math.max(15, estimatedMinutes));
 }
 
+function matchesSearch(q: BankQuestionOut, needle: string): boolean {
+  if (!needle) return true;
+  const hay = `${q.id} ${q.title} ${q.statement} ${q.topics.join(" ")}`.toLowerCase();
+  return hay.includes(needle);
+}
+
 export function QuestionBankClient() {
   const router = useRouter();
   const [round, setRound] = useState<RoundFilter>("all");
   const [difficulty, setDifficulty] = useState<DifficultyFilter>("all");
   const [topic, setTopic] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [questions, setQuestions] = useState<BankQuestionOut[]>([]);
-  const [allTopics, setAllTopics] = useState<string[]>([]);
-  const [knownById, setKnownById] = useState<Record<string, BankQuestionOut>>({});
+  const [catalog, setCatalog] = useState<BankQuestionOut[]>([]);
+  const [fetchedQuestions, setFetchedQuestions] = useState<BankQuestionOut[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
 
@@ -88,6 +83,7 @@ export function QuestionBankClient() {
 
   useEffect(() => {
     const seq = ++requestSeq.current;
+    const isUnfiltered = round === "all" && difficulty === "all" && topic === null && !searchQuery;
     const filters: QuestionListFilters = {
       ...(round !== "all" ? { round } : {}),
       ...(difficulty !== "all" ? { difficulty } : {}),
@@ -99,14 +95,9 @@ export function QuestionBankClient() {
       .list(filters)
       .then((res) => {
         if (seq !== requestSeq.current) return;
-        setQuestions(res.questions);
-        setAllTopics(res.topics);
+        setFetchedQuestions(res.questions);
+        if (isUnfiltered) setCatalog(res.questions);
         setLoadError(null);
-        setKnownById((prev) => {
-          const next = { ...prev };
-          for (const q of res.questions) next[q.id] = q;
-          return next;
-        });
         setSelectedId((prev) => {
           if (prev && res.questions.some((q) => q.id === prev)) return prev;
           return res.questions[0]?.id ?? null;
@@ -121,14 +112,119 @@ export function QuestionBankClient() {
       });
   }, [round, difficulty, topic, searchQuery, reloadNonce]);
 
+  const catalogById = useMemo(() => {
+    const map: Record<string, BankQuestionOut> = {};
+    for (const q of catalog) map[q.id] = q;
+    for (const q of fetchedQuestions) map[q.id] = q;
+    return map;
+  }, [catalog, fetchedQuestions]);
+
+  const roundCounts = useMemo(() => {
+    const source = catalog.length > 0 ? catalog : fetchedQuestions;
+    let coding = 0;
+    let oop = 0;
+    for (const q of source) {
+      if (q.kind === "coding") coding += 1;
+      else oop += 1;
+    }
+    return { all: source.length, coding, "oop-design": oop };
+  }, [catalog, fetchedQuestions]);
+
+  const roundScoped = useMemo(() => {
+    const source = catalog.length > 0 ? catalog : fetchedQuestions;
+    return round === "all" ? source : source.filter((q) => q.kind === round);
+  }, [catalog, fetchedQuestions, round]);
+
+  const difficultyCounts = useMemo(() => {
+    const counts: Record<DifficultyFilter, number> = { all: roundScoped.length, easy: 0, medium: 0, hard: 0 };
+    for (const q of roundScoped) counts[q.difficulty] += 1;
+    return counts;
+  }, [roundScoped]);
+
+  // If the current difficulty has 0 items under the selected round, fall back cleanly to "all".
+  const effectiveDifficulty: DifficultyFilter =
+    difficulty !== "all" && difficultyCounts[difficulty] === 0 ? "all" : difficulty;
+
+  const difficultyScoped = useMemo(
+    () =>
+      effectiveDifficulty === "all"
+        ? roundScoped
+        : roundScoped.filter((q) => q.difficulty === effectiveDifficulty),
+    [roundScoped, effectiveDifficulty],
+  );
+
+  // Contextual topics: only list topics that actually exist in the current round + difficulty slice.
+  const availableTopics = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const q of difficultyScoped) {
+      for (const t of q.topics) {
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort(([a], [b]) => formatTopic(a).localeCompare(formatTopic(b)))
+      .map(([slug, count]) => ({ slug, count }));
+  }, [difficultyScoped]);
+
+  const effectiveTopic = useMemo(
+    () => (topic && availableTopics.some((t) => t.slug === topic) ? topic : null),
+    [topic, availableTopics],
+  );
+
+  const searchNeedle = searchInput.trim().toLowerCase();
+
+  const questions = useMemo(() => {
+    const base = catalog.length > 0 ? difficultyScoped : fetchedQuestions;
+    const filtered = base.filter(
+      (q) =>
+        (round === "all" || q.kind === round) &&
+        (effectiveDifficulty === "all" || q.difficulty === effectiveDifficulty) &&
+        (effectiveTopic === null || q.topics.includes(effectiveTopic)) &&
+        matchesSearch(q, searchNeedle),
+    );
+    if (sortBy === "default") return filtered;
+    const copy = [...filtered];
+    if (sortBy === "difficulty-asc") {
+      copy.sort((a, b) => DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty] || a.title.localeCompare(b.title));
+    } else if (sortBy === "difficulty-desc") {
+      copy.sort((a, b) => DIFFICULTY_RANK[b.difficulty] - DIFFICULTY_RANK[a.difficulty] || a.title.localeCompare(b.title));
+    } else if (sortBy === "title") {
+      copy.sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return copy;
+  }, [catalog.length, difficultyScoped, fetchedQuestions, round, effectiveDifficulty, effectiveTopic, searchNeedle, sortBy]);
+
+  const handleRoundChange = (next: RoundFilter) => {
+    setRound(next);
+    const nextRoundItems = next === "all" ? catalog : catalog.filter((q) => q.kind === next);
+    const nextDiff =
+      difficulty !== "all" && !nextRoundItems.some((q) => q.difficulty === difficulty)
+        ? "all"
+        : difficulty;
+    if (nextDiff !== difficulty) setDifficulty(nextDiff);
+    const nextSlice =
+      nextDiff === "all" ? nextRoundItems : nextRoundItems.filter((q) => q.difficulty === nextDiff);
+    if (topic && !nextSlice.some((q) => q.topics.includes(topic))) {
+      setTopic(null);
+    }
+  };
+
+  const handleDifficultyChange = (next: DifficultyFilter) => {
+    setDifficulty(next);
+    const nextSlice = next === "all" ? roundScoped : roundScoped.filter((q) => q.difficulty === next);
+    if (topic && !nextSlice.some((q) => q.topics.includes(topic))) {
+      setTopic(null);
+    }
+  };
+
   const selected = useMemo(
     () => questions.find((q) => q.id === selectedId) ?? questions[0] ?? null,
     [questions, selectedId],
   );
 
   const queuedQuestions = useMemo(
-    () => queue.map((id) => knownById[id]).filter((q): q is BankQuestionOut => Boolean(q)),
-    [queue, knownById],
+    () => queue.map((id) => catalogById[id]).filter((q): q is BankQuestionOut => Boolean(q)),
+    [queue, catalogById],
   );
 
   const queuedMinutes = useMemo(
@@ -136,7 +232,11 @@ export function QuestionBankClient() {
     [queuedQuestions],
   );
 
-  const hasFilters = round !== "all" || difficulty !== "all" || topic !== null || searchInput.trim().length > 0;
+  const hasFilters =
+    round !== "all" ||
+    effectiveDifficulty !== "all" ||
+    effectiveTopic !== null ||
+    searchInput.trim().length > 0;
 
   const resetFilters = () => {
     setRound("all");
@@ -180,15 +280,15 @@ export function QuestionBankClient() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-7 px-6 pb-20 pt-10 sm:px-10 lg:px-16 xl:px-20">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-4 pb-16 pt-6 sm:px-10 sm:pt-8 lg:px-16 xl:px-20">
       {/* Header */}
-      <section className="flex flex-wrap items-end justify-between gap-6">
-        <div className="flex max-w-[680px] flex-col gap-3">
+      <section className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex max-w-[680px] flex-col gap-2.5">
           <div className="flex items-center gap-2.5">
             <span aria-hidden className="size-1.5 rounded-full bg-ember" />
             <Label tone="muted">Question bank · coding &amp; OOP design</Label>
           </div>
-          <h1 className="font-serif text-[48px] leading-[52px] tracking-[-0.01em] sm:text-[56px] sm:leading-[60px]">
+          <h1 className="font-serif text-[36px] leading-[40px] tracking-[-0.01em] sm:text-[52px] sm:leading-[56px]">
             Curated problems, ready for <em>practice</em>.
           </h1>
           <p className="text-[15px] leading-6 text-fg-muted">
@@ -197,7 +297,7 @@ export function QuestionBankClient() {
         </div>
 
         {/* Mode selector for launched sessions */}
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-col items-start gap-2 sm:items-end">
           <Label>Reply mode on launch</Label>
           <div className="flex gap-2">
             <button
@@ -231,27 +331,29 @@ export function QuestionBankClient() {
       {/* Filter toolbar */}
       <section
         aria-label="Filter questions"
-        className="flex flex-col gap-4 rounded-md border border-line bg-raised px-6 py-5"
+        className="flex flex-col gap-3.5 rounded-md border border-line bg-raised px-5 py-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           {/* Round */}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Round">
             {ROUND_OPTIONS.map((opt) => {
               const active = round === opt.value;
+              const count = roundCounts[opt.value];
               return (
                 <button
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setRound(opt.value)}
+                  onClick={() => handleRoundChange(opt.value)}
                   className={cn(
-                    "rounded-[4px] border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
+                    "inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
                     active
                       ? "border-ember/80 bg-hover text-fg"
                       : "border-line-strong text-fg-muted hover:bg-hover hover:text-fg",
                   )}
                 >
-                  {opt.label}
+                  <span>{opt.label}</span>
+                  {!loading && <span aria-hidden className="font-mono text-[10.5px] text-fg-subtle">{count}</span>}
                 </button>
               );
             })}
@@ -259,20 +361,26 @@ export function QuestionBankClient() {
 
           {/* Difficulty */}
           <div className="flex items-center gap-5" role="group" aria-label="Difficulty">
-            {DIFFICULTY_OPTIONS.map((opt) => {
-              const active = difficulty === opt.value;
+            {DIFFICULTY_OPTIONS.filter(
+              (opt) => opt.value === "all" || loading || difficultyCounts[opt.value] > 0,
+            ).map((opt) => {
+              const active = effectiveDifficulty === opt.value;
+              const count = difficultyCounts[opt.value];
               return (
                 <button
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setDifficulty(opt.value)}
+                  onClick={() => handleDifficultyChange(opt.value)}
                   className={cn(
-                    "border-b pb-1 text-sm transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
+                    "inline-flex items-baseline gap-1.5 border-b pb-1 text-sm transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
                     active ? "border-ember font-medium text-fg" : "border-transparent text-fg-subtle hover:text-fg-muted",
                   )}
                 >
-                  {opt.label}
+                  <span>{opt.label}</span>
+                  {!loading && opt.value !== "all" && (
+                    <span aria-hidden className="font-mono text-[10.5px] text-fg-subtle">{count}</span>
+                  )}
                 </button>
               );
             })}
@@ -286,60 +394,58 @@ export function QuestionBankClient() {
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search title, statement, or id…"
-                className="w-full rounded-[4px] border border-line-strong bg-sunken px-3 py-2 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
+                placeholder="Search title, statement, or topic…"
+                className="w-full rounded-[4px] border border-line-strong bg-sunken px-3 py-1.5 font-mono text-xs text-fg placeholder:text-fg-subtle focus:border-ember/80 focus:outline-none"
               />
             </label>
           </div>
         </div>
 
-        {/* Topics + status */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-3.5">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Topics">
-            <span className="mr-1 font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Topics</span>
-            {allTopics.map((slug) => {
-              const active = topic === slug;
-              return (
-                <button
-                  key={slug}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setTopic((cur) => (cur === slug ? null : slug))}
-                  className={cn(
-                    "rounded-[3px] border px-2.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
-                    active
-                      ? "border-ember/80 bg-hover text-fg"
-                      : "border-line-strong text-fg-muted hover:bg-hover",
-                  )}
-                >
-                  {formatTopic(slug)}
-                </button>
-              );
-            })}
-          </div>
+        {/* Contextual topics + status */}
+        {availableTopics.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Topics">
+              <span className="mr-1 font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">Topics</span>
+              {availableTopics.map(({ slug, count }) => {
+                const active = effectiveTopic === slug;
+                return (
+                  <button
+                    key={slug}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setTopic((cur) => (cur === slug ? null : slug))}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
+                      active
+                        ? "border-ember/80 bg-hover text-fg"
+                        : "border-line-strong text-fg-muted hover:bg-hover",
+                    )}
+                  >
+                    <span>{formatTopic(slug)}</span>
+                    <span aria-hidden className="font-mono text-[10px] text-fg-subtle">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex items-center gap-3 font-mono text-xs text-fg-subtle">
-            <span>
-              {loading ? "Loading…" : `${questions.length} ${questions.length === 1 ? "question" : "questions"}`}
-            </span>
             {hasFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-ember hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember"
+                className="shrink-0 font-mono text-xs text-ember hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember"
               >
                 Reset filters
               </button>
             )}
           </div>
-        </div>
+        )}
       </section>
 
       {/* Queue bar when 1+ questions are queued */}
       {queuedQuestions.length > 0 && (
         <section
           aria-label="Custom session queue"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-ember/50 bg-raised px-6 py-4"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-ember/50 bg-raised px-5 py-3.5"
         >
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-ember">
@@ -422,10 +528,10 @@ export function QuestionBankClient() {
           </Button>
         </section>
       ) : loading ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[420px_1fr]" aria-busy="true">
-          <div className="flex flex-col gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-24 animate-pulse rounded-md border border-line bg-raised" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[440px_1fr]" aria-busy="true">
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-md border border-line bg-raised" />
             ))}
           </div>
           <div className="h-[420px] animate-pulse rounded-md border border-line bg-raised" />
@@ -434,43 +540,81 @@ export function QuestionBankClient() {
         <section className="flex flex-col items-start gap-3 rounded-md border border-line bg-raised p-10">
           <h2 className="text-lg font-medium">No matching questions</h2>
           <p className="text-sm text-fg-muted">
-            No bank items match the current combination of filters. Clear one or more filters to browse the rest of the bank.
+            No bank items match your search. Clear the search query or reset filters to browse the rest of the bank.
           </p>
           <Button variant="secondary" onClick={resetFilters}>
             Reset filters
           </Button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[420px_1fr]">
-          {/* Left: Question list */}
-          <ul aria-label="Questions" className="flex flex-col gap-2.5">
-            {questions.map((q) => {
-              const isSelected = selected?.id === q.id;
-              const isQueued = queue.includes(q.id);
-              return (
-                <li key={q.id}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-current={isSelected ? "true" : undefined}
-                    onClick={() => setSelectedId(q.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedId(q.id);
-                      }
-                    }}
-                    className={cn(
-                      "flex cursor-pointer flex-col gap-2.5 rounded-md border p-4 transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
-                      isSelected
-                        ? "border-ember/75 bg-raised"
-                        : "border-line bg-raised/50 hover:border-line-strong hover:bg-hover/60",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[15px] font-medium text-fg">{q.title}</span>
-                        <span className="font-mono text-[11px] text-fg-subtle">{q.id}</span>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[440px_1fr]">
+          {/* Left: Compact scrollable catalog */}
+          <section
+            aria-label="Question catalog"
+            className="flex flex-col overflow-hidden rounded-md border border-line bg-raised"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-sunken/60 px-4 py-2.5">
+              <span className="font-mono text-[11px] text-fg-subtle">
+                {questions.length} of {catalog.length}{" "}
+                {questions.length === 1 ? "question" : "questions"}
+              </span>
+              <label className="flex items-center gap-2 font-mono text-[11px] text-fg-subtle">
+                <span>Sort</span>
+                <select
+                  aria-label="Sort questions"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="rounded-[3px] border border-line-strong bg-raised px-2 py-1 font-mono text-[11px] text-fg focus:border-ember/80 focus:outline-none"
+                >
+                  <option value="default">Curated</option>
+                  <option value="difficulty-asc">Easy → Hard</option>
+                  <option value="difficulty-desc">Hard → Easy</option>
+                  <option value="title">Title A–Z</option>
+                </select>
+              </label>
+            </div>
+
+            <ul
+              aria-label="Questions"
+              className="max-h-[380px] divide-y divide-line overflow-y-auto lg:max-h-[calc(100vh-240px)]"
+            >
+              {questions.map((q) => {
+                const isSelected = selected?.id === q.id;
+                const isQueued = queue.includes(q.id);
+                return (
+                  <li key={q.id}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-current={isSelected ? "true" : undefined}
+                      onClick={() => setSelectedId(q.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(q.id);
+                        }
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-3 border-l-2 px-4 py-2.5 transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
+                        isSelected
+                          ? "border-l-ember bg-hover/70"
+                          : "border-l-transparent hover:bg-hover/40",
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium text-fg">{q.title}</span>
+                          <Tag tone={difficultyTone(q.difficulty)}>{q.difficulty}</Tag>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-fg-subtle">
+                          {round === "all" && (
+                            <span>{q.kind === "oop-design" ? "OOP" : "Coding"}</span>
+                          )}
+                          <span className="truncate">
+                            {q.topics.slice(0, 2).map(formatTopic).join(" · ")}
+                          </span>
+                          <span>~{q.estimated_minutes}m</span>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -480,31 +624,26 @@ export function QuestionBankClient() {
                           toggleQueue(q.id);
                         }}
                         className={cn(
-                          "shrink-0 rounded-[3px] border px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] transition-colors",
+                          "shrink-0 rounded-[3px] border px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.05em] transition-colors",
                           isQueued
                             ? "border-ember/70 bg-ember/10 text-ember"
                             : "border-line-strong text-fg-muted hover:border-fg-muted hover:text-fg",
                         )}
                       >
-                        {isQueued ? "Queued ✓" : "+ Queue"}
+                        {isQueued ? "✓" : "+ Queue"}
                       </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Tag tone={difficultyTone(q.difficulty)}>{q.difficulty}</Tag>
-                      <Tag>{q.kind === "oop-design" ? "OOP design" : "Coding"}</Tag>
-                      <span className="ml-auto font-mono text-[11px] text-fg-subtle">~{q.estimated_minutes} min</span>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-          {/* Right: Selected question detail & launch */}
+          {/* Right: Sticky selected question detail & launch */}
           {selected && (
             <article
               aria-label={`Preview: ${selected.title}`}
-              className="flex flex-col gap-5 rounded-md border border-line bg-raised p-8"
+              className="flex flex-col gap-5 rounded-md border border-line bg-raised p-5 sm:p-7 lg:sticky lg:top-6 lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Tag tone={difficultyTone(selected.difficulty)}>{selected.difficulty}</Tag>
@@ -517,7 +656,7 @@ export function QuestionBankClient() {
                 </span>
               </div>
 
-              <h2 className="text-[28px] font-medium leading-9 tracking-[-0.02em]">{selected.title}</h2>
+              <h2 className="text-[26px] font-medium leading-8 tracking-[-0.02em]">{selected.title}</h2>
 
               <p className="text-[15px] leading-6 text-fg-muted">{selected.statement}</p>
 
@@ -528,10 +667,10 @@ export function QuestionBankClient() {
                     {selected.examples.map((ex, i) => (
                       <div
                         key={`${ex.input}-${i}`}
-                        className="flex flex-col gap-1 rounded-[4px] border border-line bg-sunken p-3.5 font-mono text-xs"
+                        className="flex flex-col gap-1 overflow-x-auto rounded-[4px] border border-line bg-sunken p-3.5 font-mono text-xs"
                       >
-                        <span className="text-fg">{ex.input}</span>
-                        <span className="text-fg-muted">
+                        <span className="break-words text-fg">{ex.input}</span>
+                        <span className="break-words text-fg-muted">
                           → {ex.output}
                           {ex.explanation && <span className="ml-3 text-fg-subtle">{ex.explanation}</span>}
                         </span>

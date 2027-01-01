@@ -279,7 +279,7 @@ export function AnswerBar({
             </span>
             <span className="text-xs text-fg-subtle">Transcribed in memory. Audio is never saved.</span>
           </span>
-          <span aria-hidden className="flex items-center gap-[3px]">
+          <span aria-hidden className="hidden items-center gap-[3px] sm:flex">
             {WAVE.map((h, i) => (
               <span
                 key={i}
@@ -293,9 +293,9 @@ export function AnswerBar({
 
       <form
         onSubmit={handleSubmitTyped}
-        className="flex items-center justify-between rounded-md border border-line px-4 py-[13px] focus-within:border-ember/70"
+        className="flex items-center justify-between gap-2 rounded-md border border-line px-3.5 py-3 focus-within:border-ember/70 sm:px-4 sm:py-[13px]"
       >
-        <label className="flex flex-1 items-center">
+        <label className="flex min-w-0 flex-1 items-center">
           <span className="sr-only">Type your answer</span>
           <input
             type="text"
@@ -303,7 +303,7 @@ export function AnswerBar({
             disabled={busy || disabled}
             onChange={(e) => setTyped(e.target.value)}
             placeholder={mode === "voice" ? "…or type your answer" : "Type your answer and press Enter"}
-            className="flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-50"
+            className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-50"
           />
         </label>
         <button

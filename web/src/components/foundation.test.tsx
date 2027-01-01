@@ -76,6 +76,15 @@ describe("TopBar", () => {
     expect(screen.queryByText(/never a hiring signal/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/memory/i)).not.toBeInTheDocument();
   });
+
+  it("wraps navigation onto its own mobile row so narrow viewports do not overflow", () => {
+    render(<TopBar active="bank" />);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav.className).toContain("w-full");
+    expect(nav.className).toContain("sm:w-auto");
+    expect(nav.parentElement?.className).toContain("flex-wrap");
+    expect(nav.parentElement?.className).toContain("sm:flex-nowrap");
+  });
 });
 
 describe("SiteFooter", () => {

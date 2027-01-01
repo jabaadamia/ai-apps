@@ -170,8 +170,8 @@ function DesignWorkspace({
       : `${OOP_LANGUAGE_LABEL[displayedLanguage]} · ${snapshotLabel ?? "Final snapshot · read-only"}`;
 
   return (
-    <section aria-label="OOP design workspace" className="flex min-h-0 flex-col border-r border-line">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-6 font-mono text-xs">
+    <section aria-label="OOP design workspace" className="flex min-h-0 flex-1 flex-col lg:border-r lg:border-line">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line px-4 font-mono text-xs sm:gap-3 sm:px-6">
         <div className="flex h-full items-center gap-5" role="tablist" aria-label="OOP workspace tabs">
           <button
             type="button"
@@ -276,7 +276,7 @@ function DesignWorkspace({
         </div>
       )}
 
-      <div className="flex shrink-0 items-center justify-between border-t border-line px-6 py-3.5">
+      <div className="flex shrink-0 items-center justify-between border-t border-line px-4 py-3 sm:px-6 sm:py-3.5">
         <p className="text-xs text-fg-subtle">
           {readOnly
             ? snapshotLabel
@@ -350,8 +350,8 @@ export function EditorPanel({
 
   const cases = run ? Array.from({ length: run.total }, (_, i) => i < run.passed) : [];
   return (
-    <section aria-label="Editor" className="flex min-h-0 flex-col border-r border-line">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-line px-6 font-mono text-xs">
+    <section aria-label="Editor" className="flex min-h-0 flex-1 flex-col lg:border-r lg:border-line">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line px-4 font-mono text-xs sm:px-6">
         <div className="flex h-full items-center gap-5" role="tablist" aria-label="Editor tabs">
           <button
             type="button"
@@ -383,7 +383,7 @@ export function EditorPanel({
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[11px] text-fg-subtle">
+          <span className="hidden text-[11px] text-fg-subtle sm:inline">
             {readOnly
               ? (snapshotLabel ?? "Final code · read-only")
               : activeTab === "notes"
@@ -437,16 +437,16 @@ export function EditorPanel({
       ) : (
         <section
           aria-labelledby="tests-title"
-          className="flex max-h-[42%] shrink-0 flex-col gap-3.5 overflow-y-auto border-t border-line px-6 py-[18px]"
+          className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto border-t border-line px-4 py-3.5 sm:gap-3.5 sm:px-6 sm:py-[18px]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               <h2 id="tests-title" className="text-sm font-medium">
                 Hidden tests
               </h2>
               {run && <span className="font-mono text-[11px] text-fg-subtle">isolated process · {run.seconds} s</span>}
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 sm:gap-2.5">
               {onRunExample && (
                 <Button
                   type="button"
@@ -457,7 +457,7 @@ export function EditorPanel({
                   {runningExample ? "Running…" : "Run example"}
                 </Button>
               )}
-              <kbd className="font-mono text-[11px] text-fg-subtle">⌘ ↵</kbd>
+              <kbd className="hidden font-mono text-[11px] text-fg-subtle sm:inline">⌘ ↵</kbd>
               <Button
                 type="button"
                 variant="primary"
@@ -510,9 +510,9 @@ export function EditorPanel({
                 </p>
                 <div className="flex flex-col gap-2">
                   <span className="text-sm text-fg-muted">hidden tests passed</span>
-                  <div className="flex gap-1" aria-hidden>
+                  <div className="flex flex-wrap gap-1" aria-hidden>
                     {cases.map((ok, i) => (
-                      <span key={i} className={ok ? "h-1 w-[34px] rounded-full bg-pass" : "h-1 w-[34px] rounded-full bg-fail"} />
+                      <span key={i} className={ok ? "h-1 w-6 rounded-full bg-pass sm:w-[34px]" : "h-1 w-6 rounded-full bg-fail sm:w-[34px]"} />
                     ))}
                   </div>
                 </div>

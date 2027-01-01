@@ -142,10 +142,61 @@ function turnsToEntries(
   return list;
 }
 
+type MobilePane = "question" | "editor" | "chat";
+
+function MobileWorkspaceTabs({
+  active,
+  onChange,
+  editorLabel,
+  chatLabel,
+  chatBusy = false,
+}: {
+  active: MobilePane;
+  onChange: (pane: MobilePane) => void;
+  editorLabel: string;
+  chatLabel: string;
+  chatBusy?: boolean;
+}) {
+  const tabs: Array<{ key: MobilePane; label: string; dot?: boolean }> = [
+    { key: "question", label: "Question" },
+    { key: "editor", label: editorLabel },
+    { key: "chat", label: chatLabel, dot: chatBusy },
+  ];
+  return (
+    <div
+      role="tablist"
+      aria-label="Interview workspace panels"
+      className="grid shrink-0 grid-cols-3 border-b border-line bg-raised lg:hidden"
+    >
+      {tabs.map((tab) => {
+        const selected = active === tab.key;
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(tab.key)}
+            className={cn(
+              "relative flex h-11 items-center justify-center gap-1.5 font-mono text-xs transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember",
+              selected ? "font-medium text-fg" : "text-fg-subtle hover:text-fg-muted",
+            )}
+          >
+            <span>{tab.label}</span>
+            {tab.dot && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-ember" />}
+            {selected && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[2px] bg-ember" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function DemoInterviewRoom() {
+  const [mobilePane, setMobilePane] = useState<MobilePane>("chat");
   const position = `Q${SESSION.progress.findIndex((q) => q.state === "now") + 1} / ${SESSION.progress.length}`;
   return (
-    <div className="flex h-dvh min-h-[720px] flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden lg:min-h-[720px]">
       <SessionBar
         progress={SESSION.progress}
         elapsed={SESSION.elapsed}
@@ -153,13 +204,30 @@ function DemoInterviewRoom() {
         usedFraction={SESSION.usedFraction}
         reportHref={`/session/${SESSION.id}/report`}
       />
-      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] lg:overflow-hidden xl:grid-cols-[360px_minmax(0,1fr)_440px]">
-        <QuestionPanel question={QUESTION} entry={QUESTION.entry} position={position} hints={HINTS} />
-        <EditorPanel code={CODE} run={RUN} />
-        <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-6 px-8 pb-8 pt-7">
+      <MobileWorkspaceTabs
+        active={mobilePane}
+        onChange={setMobilePane}
+        editorLabel="Code"
+        chatLabel="Interviewer"
+        chatBusy
+      />
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] xl:grid-cols-[360px_minmax(0,1fr)_440px]">
+        <div className={cn("min-h-0 flex-1 flex-col", mobilePane === "question" ? "flex" : "hidden lg:flex")}>
+          <QuestionPanel question={QUESTION} entry={QUESTION.entry} position={position} hints={HINTS} />
+        </div>
+        <div className={cn("min-h-0 flex-1 flex-col", mobilePane === "editor" ? "flex" : "hidden lg:flex")}>
+          <EditorPanel code={CODE} run={RUN} />
+        </div>
+        <section
+          aria-label="Interviewer"
+          className={cn(
+            "min-h-0 flex-1 flex-col gap-5 px-4 pb-5 pt-4 sm:px-6 sm:pb-8 sm:pt-6 xl:px-8 xl:pt-7",
+            mobilePane === "chat" ? "flex" : "hidden lg:flex",
+          )}
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-medium tracking-[-0.01em]">Interviewer</h2>
+              <h2 className="text-lg font-medium tracking-[-0.01em] sm:text-xl">Interviewer</h2>
               <span aria-hidden className="size-[7px] rounded-full bg-ember" />
               <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-ember">speaking</span>
             </div>
@@ -255,6 +323,7 @@ export function InterviewRoomClient() {
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<MobilePane>("question");
   const [reviewQuestionIndex, setReviewQuestionIndex] = useState<number | null>(null);
   const [selectedSnapshot, setSelectedSnapshot] = useState<{
     turnIndex: number;
@@ -654,7 +723,7 @@ export function InterviewRoomClient() {
       : (codeByQuestion[currentQuestion.id] ?? starterCodeFor(currentQuestion));
 
   return (
-    <div className="flex h-dvh min-h-[720px] flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden lg:min-h-[720px]">
       <SessionBar
         progress={progress}
         elapsed="00:00"
@@ -678,43 +747,61 @@ export function InterviewRoomClient() {
           stopped: completed,
         }}
       />
-      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] lg:overflow-hidden xl:grid-cols-[360px_minmax(0,1fr)_440px]">
-        <QuestionPanel
-          question={currentQuestion}
-          position={position}
-          hints={hints}
-          constraints={currentQuestion.constraints}
-          requirements={currentQuestion.requirements}
-          deliverables={currentQuestion.deliverables}
-          hintDisabled={busy || completed}
-          onAskHint={() => {
-            const prompt = "I'm stuck, can I have a hint?";
-            if (mode === "voice") void sendVoiceTurn(prompt);
-            else void sendTypedTurn(prompt);
-          }}
-        />
-        <EditorPanel
-          editorKey={currentQuestion.id}
-          code={displayedCode}
-          notes={notesByQuestion[currentQuestion.id] ?? ""}
-          run={runResult}
-          exampleRun={exampleResult}
-          canRun={currentQuestion.kind === "coding"}
-          readOnly={completed}
-          snapshotLabel={completed ? (selectedSnapshot?.label ?? null) : null}
-          onResetSnapshot={completed && selectedSnapshot ? () => setSelectedSnapshot(null) : undefined}
-          running={runningCode}
-          runningExample={runningExample}
-          runError={runError}
-          onCodeChange={handleCodeChange}
-          onNotesChange={handleNotesChange}
-          onRun={completed ? undefined : handleRunCode}
-          onRunExample={completed ? undefined : handleRunExample}
-        />
-        <section aria-label="Interviewer" className="flex min-h-0 flex-col gap-5 px-6 pb-8 pt-6 xl:px-8 xl:pt-7">
-          <div className="flex items-center justify-between">
+      <MobileWorkspaceTabs
+        active={mobilePane}
+        onChange={setMobilePane}
+        editorLabel={currentQuestion.kind === "coding" ? "Code" : "Design"}
+        chatLabel={completed ? "Transcript" : "Interviewer"}
+        chatBusy={!completed && statusLabel !== "ready"}
+      />
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(340px,420px)] xl:grid-cols-[360px_minmax(0,1fr)_440px]">
+        <div className={cn("min-h-0 flex-1 flex-col", mobilePane === "question" ? "flex" : "hidden lg:flex")}>
+          <QuestionPanel
+            question={currentQuestion}
+            position={position}
+            hints={hints}
+            constraints={currentQuestion.constraints}
+            requirements={currentQuestion.requirements}
+            deliverables={currentQuestion.deliverables}
+            hintDisabled={busy || completed}
+            onAskHint={() => {
+              const prompt = "I'm stuck, can I have a hint?";
+              setMobilePane("chat");
+              if (mode === "voice") void sendVoiceTurn(prompt);
+              else void sendTypedTurn(prompt);
+            }}
+          />
+        </div>
+        <div className={cn("min-h-0 flex-1 flex-col", mobilePane === "editor" ? "flex" : "hidden lg:flex")}>
+          <EditorPanel
+            editorKey={currentQuestion.id}
+            code={displayedCode}
+            notes={notesByQuestion[currentQuestion.id] ?? ""}
+            run={runResult}
+            exampleRun={exampleResult}
+            canRun={currentQuestion.kind === "coding"}
+            readOnly={completed}
+            snapshotLabel={completed ? (selectedSnapshot?.label ?? null) : null}
+            onResetSnapshot={completed && selectedSnapshot ? () => setSelectedSnapshot(null) : undefined}
+            running={runningCode}
+            runningExample={runningExample}
+            runError={runError}
+            onCodeChange={handleCodeChange}
+            onNotesChange={handleNotesChange}
+            onRun={completed ? undefined : handleRunCode}
+            onRunExample={completed ? undefined : handleRunExample}
+          />
+        </div>
+        <section
+          aria-label="Interviewer"
+          className={cn(
+            "min-h-0 flex-1 flex-col gap-4 px-4 pb-5 pt-4 sm:gap-5 sm:px-6 sm:pb-8 sm:pt-6 xl:px-8 xl:pt-7",
+            mobilePane === "chat" ? "flex" : "hidden lg:flex",
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-medium tracking-[-0.01em]">
+              <h2 className="text-lg font-medium tracking-[-0.01em] sm:text-xl">
                 {completed ? "Session transcript" : "Interviewer"}
               </h2>
               {completed ? (
@@ -735,7 +822,7 @@ export function InterviewRoomClient() {
               )}
             </div>
             {!completed && (
-              <div className="flex items-center gap-4 font-mono text-[10.5px] uppercase tracking-[0.07em]">
+              <div className="flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-[0.07em] sm:gap-4">
                 <button
                   type="button"
                   aria-pressed={mode === "voice"}
@@ -756,7 +843,7 @@ export function InterviewRoomClient() {
                   type="button"
                   aria-expanded={helpOpen}
                   onClick={() => setHelpOpen((v) => !v)}
-                  className="border-l border-line pl-4 text-fg-subtle hover:text-fg"
+                  className="border-l border-line pl-3 text-fg-subtle hover:text-fg sm:pl-4"
                 >
                   Help
                 </button>
@@ -771,7 +858,14 @@ export function InterviewRoomClient() {
               entries={entries}
               onPlayAudio={playAudioSrc}
               selectedSnapshotTurn={completed ? (selectedSnapshot?.turnIndex ?? null) : null}
-              onInspectCode={completed ? handleInspectCode : undefined}
+              onInspectCode={
+                completed
+                  ? (entry) => {
+                      handleInspectCode(entry);
+                      setMobilePane("editor");
+                    }
+                  : undefined
+              }
             />
             <div ref={transcriptEndRef} />
           </div>
