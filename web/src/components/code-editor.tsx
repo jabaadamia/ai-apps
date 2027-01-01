@@ -3,7 +3,7 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { java } from "@codemirror/lang-java";
 import { python } from "@codemirror/lang-python";
-import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState } from "@codemirror/state";
 import {
   drawSelection,
@@ -115,6 +115,8 @@ export const CodeEditor = memo(function CodeEditor({
           highlightActiveLine(),
           history(),
           drawSelection(),
+          EditorState.tabSize.of(4),
+          indentUnit.of("    "),
           indentOnInput(),
           bracketMatching(),
           langCompartment.of(languageExtension(initialLangRef.current)),

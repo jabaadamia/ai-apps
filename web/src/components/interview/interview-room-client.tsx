@@ -79,7 +79,34 @@ function hintsForQuestion(detail: SessionDetailOut, q: QuestionOut): Hint[] {
   });
 }
 
-function turnsToEntries(turns: TranscriptTurnOut[], questions: QuestionOut[]): TranscriptEntry[] {
+function briefProblemSummary(statement: string): string {
+  const cleaned = statement.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const firstSentence = cleaned.match(/^.+?[.!?](?:\s|$)/)?.[0]?.trim() ?? cleaned;
+  const trimmed = firstSentence.length > 140 ? `${firstSentence.slice(0, 137).trimEnd()}…` : firstSentence;
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+export function openingIntroFor(questions: QuestionOut[], timeBudgetMinutes: number): string {
+  const first = questions[0];
+  if (!first) return "";
+  const pacing =
+    questions.length > 1
+      ? `We have ${timeBudgetMinutes} minutes and ${questions.length} questions today.`
+      : `We have ${timeBudgetMinutes} minutes today.`;
+  const summary = briefProblemSummary(first.statement);
+  const introLine = summary ? `Let's start with ${first.title}: ${summary}` : `Let's start with ${first.title}.`;
+  if (first.kind === "oop-design") {
+    return `Welcome! ${pacing} ${introLine} Take a moment to look over the requirements and deliverables on the left, ask any clarifying questions, and start walking me through your high-level design whenever you're ready.`;
+  }
+  return `Welcome! ${pacing} ${introLine} Take a moment to look over the problem and examples on the left, ask any clarifying questions, and walk me through your initial thoughts whenever you're ready.`;
+}
+
+function turnsToEntries(
+  turns: TranscriptTurnOut[],
+  questions: QuestionOut[],
+  timeBudgetMinutes = 30,
+): TranscriptEntry[] {
   const list: TranscriptEntry[] = [];
   const firstQuestion = questions[0];
   const titleById = new Map(questions.map((q) => [q.id, q.title]));
@@ -88,7 +115,7 @@ function turnsToEntries(turns: TranscriptTurnOut[], questions: QuestionOut[]): T
     list.push({
       kind: "interviewer",
       time: "start",
-      text: `Let's start with ${firstQuestion.title}. Walk me through your approach before you write any code.`,
+      text: openingIntroFor(questions, timeBudgetMinutes),
     });
   }
   for (const t of turns) {
@@ -257,7 +284,7 @@ export function InterviewRoomClient() {
       .then(([sess, tr]) => {
         if (!alive) return;
         setDetail(sess);
-        setEntries(turnsToEntries(tr.turns, sess.questions));
+        setEntries(turnsToEntries(tr.turns, sess.questions, sess.time_budget_minutes));
         setCompleted(sess.status === "completed" || sess.current_index >= sess.questions.length);
         const initialCodes: Record<string, string> = {};
         for (const q of sess.questions) {

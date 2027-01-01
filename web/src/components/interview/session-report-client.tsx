@@ -27,6 +27,7 @@ const DIM_LABELS: Record<DimensionName, string> = {
   correctness: "Correctness",
   communication: "Communication",
   complexity_analysis: "Complexity analysis",
+  design_tradeoffs: "Design & trade-offs",
   edge_cases: "Edge cases",
 };
 
@@ -34,6 +35,7 @@ const DIM_ORDER: DimensionName[] = [
   "correctness",
   "communication",
   "complexity_analysis",
+  "design_tradeoffs",
   "edge_cases",
 ];
 
@@ -247,20 +249,23 @@ export function SessionReportClient() {
   const completedCount = report.questions.filter((q) => q.outcome === "completed").length;
   const totalHints = report.questions.reduce((sum, q) => sum + q.hints_used, 0);
 
-  // Aggregate the 4 rubric dimensions across all questions in the session
-  const aggregatedRubric = DIM_ORDER.map((dim) => {
+  // Aggregate only the rubric dimensions actually scored across questions in this session
+  // (coding rounds score complexity_analysis; OOP design rounds score design_tradeoffs).
+  const aggregatedRubric = DIM_ORDER.flatMap((dim) => {
     const entries = report.questions
       .map((q) => q.dimensions.find((d) => d.dimension === dim))
       .filter((d): d is NonNullable<typeof d> => Boolean(d));
-    const avg =
-      entries.length > 0 ? entries.reduce((sum, d) => sum + d.score, 0) / entries.length : 1;
+    if (entries.length === 0) return [];
+    const avg = entries.reduce((sum, d) => sum + d.score, 0) / entries.length;
     const primary = entries[0];
-    return {
-      dimension: dim,
-      name: DIM_LABELS[dim],
-      score: avg,
-      evidence: primary ? `${primary.note} — ${primary.evidence}` : "No evidence recorded.",
-    };
+    return [
+      {
+        dimension: dim,
+        name: DIM_LABELS[dim],
+        score: avg,
+        evidence: `${primary.note} — ${primary.evidence}`,
+      },
+    ];
   });
 
   return (
