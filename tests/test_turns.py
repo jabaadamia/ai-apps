@@ -325,6 +325,88 @@ def test_brief_labels_starter_only_coding_and_oop_workspaces_distinctly(client, 
     assert "public class ParkingLot {}" in oop_brief
 
 
+def test_brief_treats_incomplete_wip_drafts_as_discussion_not_runnable(client, use_llm, make_session):
+    coding_sess = make_session(["two-sum"])
+
+    for wip in (
+        "def two_sum(nums, target):\n    d ",
+        "def two_sum(nums, target):\n    d = {}\n",
+        "def two_sum(nums, target):\n    d = ",
+    ):
+        fake = use_llm(fake_llm(turn(content="Sounds good — go ahead and finish coding it.")))
+        answer(
+            client,
+            coding_sess["session_id"],
+            "I am going to use a dictionary mapping value to index.",
+            code_snapshot=wip,
+        )
+        brief = fake.seen[0]["messages"][1]["content"]
+        assert "partial/work-in-progress draft" in brief
+        assert "do NOT call run_tests" in brief
+        assert "call run_tests now" not in brief
+
+    # Multi-line attempt with a syntax typo IS treated as runnable so run_tests reports the syntax error
+    broken_full = (
+        "def two_sum(nums, target):\n"
+        "    d = {}\n"
+        "    for i, n in enumerate(nums)\n"
+        "        return [0, 1]\n"
+    )
+    fake_typo = use_llm(fake_llm(turn(content="There's a syntax error on the for-loop line.")))
+    answer(client, coding_sess["session_id"], "I finished implementing it.", code_snapshot=broken_full)
+    typo_brief = fake_typo.seen[0]["messages"][1]["content"]
+    assert "NEW or UPDATED code — call run_tests now" in typo_brief
+
+
+def test_oop_verbal_confirmation_yes_can_advance_after_prior_substantive_turn(client, use_llm, make_session):
+    oop_sess = make_session(["parking-lot"])
+    # Turn 0: bare "yes" with no prior discussion is still blocked
+    fake0 = use_llm(fake_llm(
+        turn(calls=[tool_call("advance_question")]),
+        turn(content="Walk me through your core classes first."),
+    ))
+    b0 = answer(client, oop_sess["session_id"], "yes")
+    assert b0["step"]["type"] == "reply"
+    assert "has not answered" in last_tool_payload(fake0)["error"]
+
+    # Turn 1: substantive verbal OOP answer (no editor snapshot)
+    use_llm(fake_llm(turn(content="Nice breakdown. Ready to wrap up and view your report?")))
+    answer(client, oop_sess["session_id"], "I'd model ParkingLot, Floor, Spot, Vehicle, and PricingStrategy.")
+
+    # Turn 2: candidate confirms "yes" verbally with empty editor -> advance succeeds
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Wrapping up.")))
+    b2 = answer(client, oop_sess["session_id"], "yes")
+    assert b2["step"]["type"] == "complete"
+    assert b2["current_index"] == 1
+
+
+def test_advance_question_is_refused_right_after_technical_followup_until_candidate_confirms(
+    client, use_llm, make_session
+):
+    sess = make_session(["two-sum"])
+    code = "def two_sum(nums, target):\n    return [0, 1]\n"
+
+    # Turn 0: interviewer asks complexity
+    use_llm(fake_llm(turn(content="All 6 hidden tests passed. What are the time and space complexities?")))
+    answer(client, sess["session_id"], "I finished implementing it.", code_snapshot=code)
+
+    # Turn 1: candidate answers complexity; model prematurely calls advance_question -> server refuses
+    fake_premature = use_llm(fake_llm(
+        turn(calls=[tool_call("advance_question")]),
+        turn(content="That O(n) analysis is accurate. Ready to wrap up and view your report?"),
+    ))
+    b1 = answer(client, sess["session_id"], "Both time and space are O(n).", code_snapshot=code)
+    assert b1["step"]["type"] == "reply"
+    assert b1["current_index"] == 0
+    assert "has not confirmed moving on or wrapping up" in last_tool_payload(fake_premature)["error"]
+
+    # Turn 2: candidate confirms after wrap-up prompt -> advance succeeds
+    use_llm(fake_llm(turn(calls=[tool_call("advance_question")]), turn(content="Great, wrapping up.")))
+    b2 = answer(client, sess["session_id"], "Yes, let's wrap up.", code_snapshot=code)
+    assert b2["step"]["type"] == "complete"
+    assert b2["current_index"] == 1
+
+
 def test_a_grounded_help_turn_reads_the_policy_document(client, use_llm, make_session):
     fake = use_llm(fake_llm(turn(calls=[tool_call("get_policy", '{"topic": "rubric"}')]),
                             turn(content="Scoring covers correctness and communication; see "

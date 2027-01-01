@@ -16,6 +16,7 @@ passed the guard leave the server, and the turn is recorded once, after the stre
 """
 from __future__ import annotations
 
+import ast
 import hmac
 import uuid
 from collections.abc import Generator
@@ -77,12 +78,13 @@ Rules you never break:
 - You never write a hint yourself: call give_hint ONLY when the candidate explicitly asks for a hint or says they are stuck (never when they propose a valid initial approach like brute force).
 - Default to plain replies with NO tool calls. Never call advance_question on greetings, small talk, clarifying questions, off-topic remarks, verbal-only ideas for a coding question, or while still asking a follow-up on the current problem.
 - Coding round flow — stay in the candidate's current phase instead of rushing ahead or skipping verification:
-  1. Brainstorming / clarifying (no real code written yet): engage with the substance of their idea — clarify assumptions, probe a weak spot, edge case, or bottleneck. Do NOT tell them to code or quiz Big-O on every turn while they are still thinking out loud.
+  1. Brainstorming / clarifying (no runnable code written yet, or only a partial/WIP draft in the editor): engage with the substance of their idea — clarify assumptions, probe a weak spot, edge case, or bottleneck. Do NOT call run_tests on starter templates or incomplete drafts, and do NOT tell them to code or quiz Big-O on every turn while they are still thinking out loud.
   2. Ready to code: once their approach is concrete and agreed (or they say they are ready to implement), invite them to code it in the editor without tacking on a complexity quiz in the same sentence.
-  3. Code submitted / updated: whenever the candidate has written or updated real code in the editor and this version has not been verified yet, ALWAYS call run_tests first before accepting their solution.
+  3. Code submitted / updated: whenever the candidate has written or updated a runnable implementation in the editor and this version has not been verified yet, ALWAYS call run_tests first before accepting their solution.
      - If tests fail, error, or time out: share the pass/fail count and reason (never hidden test inputs or expected answers) and ask them to trace or fix it.
      - If all tests pass: tell them all hidden tests passed and ask for the time and space complexity of their implementation (unless they already explicitly stated BOTH time and space complexity). Do NOT call advance_question in the same turn you verify their code.
-  4. Moving on / wrapping up: call advance_question ONLY after run_tests has passed, BOTH time and space complexity have been discussed, AND the candidate confirms (or if they explicitly ask to skip/move on). If this is the FINAL question in the session, ask if they are ready to wrap up and view their report — never promise a "next question".
+  4. Edge-case / invariant check: once all tests pass and BOTH time and space complexity have been explained, if the candidate has not yet explained a key edge case or correctness invariant of their implementation (for example duplicate values, why lookup-before-insert avoids reusing the same element, or boundary inputs allowed by the constraints), ask ONE brief follow-up question probing it. Do NOT call advance_question in this turn.
+  5. Confirm wrap-up / move on: once tests passed, complexity is covered, AND edge cases/invariants are covered, ask if they are ready to move on to the next question — or, if this is the FINAL question, ask if they are ready to wrap up and view their report (never promise a "next question") — and WAIT for their reply. Call advance_question ONLY in a subsequent turn where the candidate explicitly confirms moving on / wrapping up (or explicitly asks to skip). NEVER call advance_question in the same turn the candidate just answered your complexity or edge-case question.
 - OOP design round flow:
   - Probe concretely on classes, responsibilities, interfaces, failure handling/concurrency, and design trade-offs.
   - Read their workspace snapshot (it may contain Python or Java classes and/or design notes). Never call run_tests on OOP design questions, and do not push for algorithmic Big-O complexity unless directly relevant to a data-structure trade-off.
@@ -508,6 +510,33 @@ _SKIP_PHRASES = (
     "give up",
 )
 
+_ADVANCE_REQUEST_PHRASES = _SKIP_PHRASES + (
+    "wrap up",
+    "finish",
+    "we re done",
+    "we're done",
+    "i'm done",
+    "im done",
+    "end interview",
+    "see my report",
+    "view my report",
+    "show my report",
+)
+
+_WRAP_UP_PROMPT_PHRASES = (
+    "move on",
+    "next question",
+    "wrap up",
+    "view your report",
+    "see your report",
+    "request your report",
+    "ready to proceed",
+    "ready to finish",
+    "ready to end",
+    "ready to move",
+    "ready to wrap",
+)
+
 
 _HINT_PHRASES = (
     "hint",
@@ -524,6 +553,12 @@ _HINT_PHRASES = (
     "i'm lost",
     "im lost",
 )
+
+
+_CONFIRM_PHRASES = frozenset({
+    "ok", "okay", "yes", "yeah", "yep", "sure", "ready", "im ready", "i am ready",
+    "lets go", "let s go",
+})
 
 
 def _asks_for_hint(answer: str) -> bool:
@@ -545,9 +580,114 @@ def _has_real_code(code_snapshot: str | None) -> bool:
     return False
 
 
+_RUNNABLE_NODES = (
+    ast.Return,
+    ast.Yield,
+    ast.YieldFrom,
+    ast.Raise,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.If,
+    ast.Try,
+    ast.With,
+    ast.AsyncWith,
+    ast.Call,
+    ast.ClassDef,
+)
+
+
+def _is_meaningful_stmt(stmt: ast.stmt) -> bool:
+    """True for statements beyond `pass`, `...`, docstrings, or a bare identifier like `d`."""
+    if isinstance(stmt, ast.Pass):
+        return False
+    if isinstance(stmt, ast.Expr):
+        if isinstance(stmt.value, ast.Constant) and (
+            stmt.value.value is Ellipsis or isinstance(stmt.value.value, str)
+        ):
+            return False
+        if isinstance(stmt.value, ast.Name):
+            return False
+    return True
+
+
+def _is_runnable_code(code_snapshot: str | None) -> bool:
+    """True when a coding snapshot looks like a real attempt rather than a half-typed WIP stub.
+
+    Examples treated as WIP (False):
+    - starter template only (`def two_sum(nums, target):\\n    pass`)
+    - stray identifier or empty variable draft (`def two_sum(nums, target):\\n    d `, `d = {}`)
+    - single-line syntax fragment (`def two_sum(nums, target):\\n    d = `)
+
+    Examples treated as runnable (True):
+    - any function with return/yield/raise, control flow, calls, in-place mutations, or >=3 real statements
+    - a multi-line implementation with a syntax typo (>=2 non-comment body lines) so tests report it
+    """
+    if not _has_real_code(code_snapshot):
+        return False
+    src = (code_snapshot or "").strip()
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        body_lines = [
+            ln.strip()
+            for ln in src.splitlines()
+            if ln.strip()
+            and not ln.strip().startswith("#")
+            and not (ln.strip().startswith("def ") and ln.strip().endswith(":"))
+        ]
+        return len(body_lines) >= 2
+
+    fn_defs = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    roots: list[ast.stmt] = []
+    if fn_defs:
+        for fn in fn_defs:
+            roots.extend(fn.body)
+    else:
+        roots = list(tree.body)
+
+    meaningful = [s for s in roots if _is_meaningful_stmt(s)]
+    if not meaningful:
+        return False
+    for stmt in meaningful:
+        for node in ast.walk(stmt):
+            if isinstance(node, _RUNNABLE_NODES):
+                return True
+            if isinstance(node, (ast.Subscript, ast.Attribute)) and isinstance(
+                getattr(node, "ctx", None), ast.Store
+            ):
+                return True
+    return len(meaningful) >= 3
+
+
 def _asks_to_skip(answer: str) -> bool:
     lowered = (answer or "").lower()
     return any(phrase in lowered for phrase in _SKIP_PHRASES)
+
+
+def _asks_to_advance(answer: str) -> bool:
+    lowered = (answer or "").lower()
+    return any(phrase in lowered for phrase in _ADVANCE_REQUEST_PHRASES)
+
+
+def _prev_turn_asked_technical_followup(session: Session, question_id: str) -> bool:
+    """True when the interviewer's previous turn on this question asked a technical question (not wrap-up)."""
+    prev = next(
+        (t for t in reversed(session.turns) if t.question_id == question_id and t.interviewer_text),
+        None,
+    )
+    if prev is None:
+        return False
+    text = prev.interviewer_text.strip()
+    if "?" not in text:
+        return False
+    lowered = text.lower()
+    return not any(phrase in lowered for phrase in _WRAP_UP_PROMPT_PHRASES)
+
+
+def _normalize_phrase(text: str | None) -> str:
+    cleaned = (text or "").strip()
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in cleaned.lower()).split())
 
 
 def _is_non_answer(answer: str, code_snapshot: str | None) -> bool:
@@ -555,10 +695,21 @@ def _is_non_answer(answer: str, code_snapshot: str | None) -> bool:
     cleaned = (answer or "").strip()
     if not cleaned:
         return True
-    normalized = " ".join("".join(ch if ch.isalnum() else " " for ch in cleaned.lower()).split())
+    normalized = _normalize_phrase(cleaned)
     if normalized in _NON_ANSWER_PHRASES:
         return not _has_real_code(code_snapshot)
     return False
+
+
+def _is_followup_confirmation(session: Session, question: dict, answer: str) -> bool:
+    """True when the candidate replies 'yes'/'ready'/etc. after prior substantive turns on this question."""
+    if _normalize_phrase(answer) not in _CONFIRM_PHRASES:
+        return False
+    qid = question["id"]
+    return any(
+        t.question_id == qid and not _is_non_answer(t.answer, t.code_snapshot)
+        for t in session.turns
+    )
 
 
 def _turn_tools(
@@ -599,7 +750,9 @@ def _turn_tools(
         question = current_question(session)
         if question is None:
             raise ToolFailure("every question has been answered: ask for the report instead")
-        if _is_non_answer(answer, code_snapshot):
+        if _is_non_answer(answer, code_snapshot) and not _is_followup_confirmation(
+            session, question, answer
+        ):
             raise ToolFailure(
                 "the candidate has not answered yet, so nothing can advance. Reply instead"
             )
@@ -618,6 +771,15 @@ def _turn_tools(
                     "question. Ask them to implement their approach in the editor first; only "
                     "advance without code if they explicitly ask to skip or move on"
                 )
+        if (
+            _prev_turn_asked_technical_followup(session, question["id"])
+            and not _asks_to_advance(answer)
+        ):
+            raise ToolFailure(
+                "the candidate just answered your technical follow-up and has not confirmed moving "
+                "on or wrapping up yet. Either ask one brief follow-up on a key edge case or "
+                "trade-off, or ask if they are ready to move on / wrap up and wait for their confirmation"
+            )
         move.advanced = True
         return AdvanceOut(question_id=question["id"], next_index=session.current_index + 1)
 
@@ -669,7 +831,7 @@ def _brief(session: Session, question: dict, answer: str, code_snapshot: str | N
     lines.append("The candidate's latest answer:")
     lines.append(answer.strip()[:ANSWER_CHARS] or "(said nothing)")
     if question.get("kind") == "coding":
-        if code_snapshot and _has_real_code(code_snapshot):
+        if code_snapshot and _is_runnable_code(code_snapshot):
             prev_same_q = next(
                 (t.code_snapshot for t in reversed(session.turns) if t.question_id == question["id"] and t.code_snapshot),
                 None,
@@ -684,6 +846,12 @@ def _brief(session: Session, question: dict, answer: str, code_snapshot: str | N
                 lines.append(
                     "The candidate's code snapshot (NEW or UPDATED code — call run_tests now to verify it):"
                 )
+            lines.append(code_snapshot.strip()[:SNAPSHOT_CHARS])
+        elif code_snapshot and _has_real_code(code_snapshot):
+            lines.append("")
+            lines.append(
+                "Editor state: partial/work-in-progress draft (incomplete — do NOT call run_tests unless the candidate explicitly asks to test it; stay in discussion mode):"
+            )
             lines.append(code_snapshot.strip()[:SNAPSHOT_CHARS])
         elif code_snapshot and code_snapshot.strip():
             lines.append("")
