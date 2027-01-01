@@ -4,7 +4,10 @@
     "kind": "coding",
     "title": "Two Sum",
     "difficulty": "easy",
-    "topics": ["arrays", "hash-map"],
+    "topics": [
+      "arrays",
+      "hash-map"
+    ],
     "statement": "Implement two_sum(nums, target). Given a list of integers nums and an integer target, return the indices of the two numbers that add up to target. Assume exactly one solution exists and do not reuse an element.",
     "constraints": [
       "2 <= len(nums) <= 10^4",
@@ -28,12 +31,93 @@
     ],
     "entry": "two_sum",
     "tests": [
-      {"args": [[2, 7, 11, 15], 9], "expect": [0, 1]},
-      {"args": [[3, 2, 4], 6], "expect": [1, 2]},
-      {"args": [[3, 3], 6], "expect": [0, 1]},
-      {"args": [[1, 5, 9, -2], 7], "expect": [2, 3]},
-      {"args": [[0, 4, 3, 0], 0], "expect": [0, 3]},
-      {"args": [[-3, 4, 3, 90], 0], "expect": [0, 2]}
+      {
+        "args": [
+          [
+            2,
+            7,
+            11,
+            15
+          ],
+          9
+        ],
+        "expect": [
+          0,
+          1
+        ]
+      },
+      {
+        "args": [
+          [
+            3,
+            2,
+            4
+          ],
+          6
+        ],
+        "expect": [
+          1,
+          2
+        ]
+      },
+      {
+        "args": [
+          [
+            3,
+            3
+          ],
+          6
+        ],
+        "expect": [
+          0,
+          1
+        ]
+      },
+      {
+        "args": [
+          [
+            1,
+            5,
+            9,
+            -2
+          ],
+          7
+        ],
+        "expect": [
+          2,
+          3
+        ]
+      },
+      {
+        "args": [
+          [
+            0,
+            4,
+            3,
+            0
+          ],
+          0
+        ],
+        "expect": [
+          0,
+          3
+        ]
+      },
+      {
+        "args": [
+          [
+            -3,
+            4,
+            3,
+            90
+          ],
+          0
+        ],
+        "expect": [
+          0,
+          2
+        ]
+      }
     ],
     "reference_solution": "def two_sum(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        seen[n] = i"
   },
@@ -43,7 +127,10 @@
     "title": "Valid Parentheses",
     "statement": "Implement is_valid(s). Given a string s containing only the characters '(', ')', '{', '}', '[' and ']', decide whether the brackets are closed in the correct order.",
     "difficulty": "easy",
-    "topics": ["strings", "stack"],
+    "topics": [
+      "strings",
+      "stack"
+    ],
     "constraints": [
       "1 <= len(s) <= 10^4",
       "s consists of bracket characters only"
@@ -69,12 +156,42 @@
     ],
     "entry": "is_valid",
     "tests": [
-      {"args": ["()[]{}"], "expect": true},
-      {"args": ["(]"], "expect": false},
-      {"args": ["{[]}"], "expect": true},
-      {"args": ["(("], "expect": false},
-      {"args": ["]"], "expect": false},
-      {"args": ["([{}])()"], "expect": true}
+      {
+        "args": [
+          "()[]{}"
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          "(]"
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          "{[]}"
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          "(("
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          "]"
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          "([{}])()"
+        ],
+        "expect": true
+      }
     ],
     "reference_solution": "def is_valid(s):\n    stack = []\n    pairs = {')': '(', ']': '[', '}': '{'}\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack"
   },
@@ -83,7 +200,9 @@
     "kind": "coding",
     "title": "Product of Array Except Self",
     "difficulty": "medium",
-    "topics": ["arrays"],
+    "topics": [
+      "arrays"
+    ],
     "statement": "Implement product_except_self(nums). Given a list of integers nums, return a list where each element at index i is the product of all elements in nums except nums[i], in O(n) time without using division.",
     "constraints": [
       "2 <= len(nums) <= 10^5",
@@ -107,12 +226,98 @@
     ],
     "entry": "product_except_self",
     "tests": [
-      {"args": [[1, 2, 3, 4]], "expect": [24, 12, 8, 6]},
-      {"args": [[-1, 1, 0, -3, 3]], "expect": [0, 0, 9, 0, 0]},
-      {"args": [[2, 3]], "expect": [3, 2]},
-      {"args": [[0, 0, 5]], "expect": [0, 0, 0]},
-      {"args": [[-2, -3, -4]], "expect": [12, 8, 6]},
-      {"args": [[5, 1, 2, 1, 4]], "expect": [8, 40, 20, 40, 10]}
+      {
+        "args": [
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        "expect": [
+          24,
+          12,
+          8,
+          6
+        ]
+      },
+      {
+        "args": [
+          [
+            -1,
+            1,
+            0,
+            -3,
+            3
+          ]
+        ],
+        "expect": [
+          0,
+          0,
+          9,
+          0,
+          0
+        ]
+      },
+      {
+        "args": [
+          [
+            2,
+            3
+          ]
+        ],
+        "expect": [
+          3,
+          2
+        ]
+      },
+      {
+        "args": [
+          [
+            0,
+            0,
+            5
+          ]
+        ],
+        "expect": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "args": [
+          [
+            -2,
+            -3,
+            -4
+          ]
+        ],
+        "expect": [
+          12,
+          8,
+          6
+        ]
+      },
+      {
+        "args": [
+          [
+            5,
+            1,
+            2,
+            1,
+            4
+          ]
+        ],
+        "expect": [
+          8,
+          40,
+          20,
+          40,
+          10
+        ]
+      }
     ],
     "reference_solution": "def product_except_self(nums):\n    n = len(nums)\n    out = [1] * n\n    prefix = 1\n    for i in range(n):\n        out[i] = prefix\n        prefix *= nums[i]\n    suffix = 1\n    for i in range(n - 1, -1, -1):\n        out[i] *= suffix\n        suffix *= nums[i]\n    return out"
   },
@@ -121,7 +326,9 @@
     "kind": "coding",
     "title": "Merge Intervals",
     "difficulty": "medium",
-    "topics": ["arrays"],
+    "topics": [
+      "arrays"
+    ],
     "statement": "Implement merge_intervals(intervals). Given a list of intervals where each interval is [start, end], merge all overlapping intervals and return a list of the non-overlapping intervals sorted by start value.",
     "constraints": [
       "1 <= len(intervals) <= 10^4",
@@ -146,12 +353,158 @@
     ],
     "entry": "merge_intervals",
     "tests": [
-      {"args": [[[1, 3], [2, 6], [8, 10], [15, 18]]], "expect": [[1, 6], [8, 10], [15, 18]]},
-      {"args": [[[1, 4], [4, 5]]], "expect": [[1, 5]]},
-      {"args": [[[5, 7], [1, 3], [2, 4]]], "expect": [[1, 4], [5, 7]]},
-      {"args": [[[1, 10], [2, 5], [3, 7]]], "expect": [[1, 10]]},
-      {"args": [[[-5, -1], [-3, 2], [4, 6]]], "expect": [[-5, 2], [4, 6]]},
-      {"args": [[[7, 9]]], "expect": [[7, 9]]}
+      {
+        "args": [
+          [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              15,
+              18
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            1,
+            6
+          ],
+          [
+            8,
+            10
+          ],
+          [
+            15,
+            18
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            1,
+            5
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              5,
+              7
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            1,
+            4
+          ],
+          [
+            5,
+            7
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              10
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              3,
+              7
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            1,
+            10
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              -5,
+              -1
+            ],
+            [
+              -3,
+              2
+            ],
+            [
+              4,
+              6
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            -5,
+            2
+          ],
+          [
+            4,
+            6
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              7,
+              9
+            ]
+          ]
+        ],
+        "expect": [
+          [
+            7,
+            9
+          ]
+        ]
+      }
     ],
     "reference_solution": "def merge_intervals(intervals):\n    ordered = sorted(intervals, key=lambda pair: (pair[0], pair[1]))\n    merged = [list(ordered[0])]\n    for start, end in ordered[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged"
   },
@@ -160,7 +513,10 @@
     "kind": "coding",
     "title": "Find All Anagrams in a String",
     "difficulty": "medium",
-    "topics": ["strings", "hash-map"],
+    "topics": [
+      "strings",
+      "hash-map"
+    ],
     "statement": "Implement find_anagrams(s, p). Given two lowercase strings s and p, return a sorted list of all start indices in s where an anagram of p begins.",
     "constraints": [
       "1 <= len(s), len(p) <= 3 * 10^4",
@@ -184,12 +540,61 @@
     ],
     "entry": "find_anagrams",
     "tests": [
-      {"args": ["cbaebabacd", "abc"], "expect": [0, 6]},
-      {"args": ["abab", "ab"], "expect": [0, 1, 2]},
-      {"args": ["xyz", "ab"], "expect": []},
-      {"args": ["ab", "abcd"], "expect": []},
-      {"args": ["aaabaa", "aa"], "expect": [0, 1, 4]},
-      {"args": ["bbaa", "ab"], "expect": [1]}
+      {
+        "args": [
+          "cbaebabacd",
+          "abc"
+        ],
+        "expect": [
+          0,
+          6
+        ]
+      },
+      {
+        "args": [
+          "abab",
+          "ab"
+        ],
+        "expect": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "args": [
+          "xyz",
+          "ab"
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          "ab",
+          "abcd"
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          "aaabaa",
+          "aa"
+        ],
+        "expect": [
+          0,
+          1,
+          4
+        ]
+      },
+      {
+        "args": [
+          "bbaa",
+          "ab"
+        ],
+        "expect": [
+          1
+        ]
+      }
     ],
     "reference_solution": "def find_anagrams(s, p):\n    n, m = len(s), len(p)\n    if m > n:\n        return []\n    need = {}\n    for ch in p:\n        need[ch] = need.get(ch, 0) + 1\n    window = {}\n    result = []\n    for i, ch in enumerate(s):\n        window[ch] = window.get(ch, 0) + 1\n        if i >= m:\n            left = s[i - m]\n            window[left] -= 1\n            if window[left] == 0:\n                del window[left]\n        if window == need:\n            result.append(i - m + 1)\n    return result"
   },
@@ -198,7 +603,10 @@
     "kind": "oop-design",
     "title": "Parking Lot",
     "difficulty": "medium",
-    "topics": ["oop", "system-design"],
+    "topics": [
+      "oop",
+      "system-design"
+    ],
     "statement": "Design a parking lot system with multiple floors and spot types (compact, regular, large). It must track free spots, park and unpark vehicles by license plate, and compute the fee from parked time. Explain your classes and their relationships.",
     "requirements": [
       "Multiple floors, each with spots of type compact, regular, or large",
@@ -224,7 +632,10 @@
     "kind": "oop-design",
     "title": "Rate Limiter",
     "difficulty": "medium",
-    "topics": ["oop", "system-design"],
+    "topics": [
+      "oop",
+      "system-design"
+    ],
     "statement": "Design an in-process rate limiter that decides whether a client's request is allowed. Each client gets at most N requests per time window, the limit depends on the client's tier, and the decision must not scan every past request. Explain your classes and how the limiting algorithm can be swapped.",
     "requirements": [
       "Allow at most N requests per client within a configurable time window",
@@ -250,7 +661,10 @@
     "kind": "oop-design",
     "title": "Cinema Booking System",
     "difficulty": "hard",
-    "topics": ["oop", "system-design"],
+    "topics": [
+      "oop",
+      "system-design"
+    ],
     "statement": "Design a booking system for a cinema chain. Customers browse showtimes, hold seats while they pay, then confirm or release the hold. Two customers must never end up with the same seat. Explain your classes, the life of a booking, and how two customers racing for one seat are resolved.",
     "requirements": [
       "Several cinemas, each with screens, seat maps and showtimes",
@@ -278,7 +692,10 @@
     "kind": "coding",
     "title": "Queue Backlog Spike",
     "difficulty": "hard",
-    "topics": ["arrays", "stack"],
+    "topics": [
+      "arrays",
+      "stack"
+    ],
     "statement": "Implement shortest_backlog_spike(deltas, threshold). An ingestion service logs its net queue change each second as an integer in deltas (positive for net arrivals, negative for net drains). Return [start, end] (inclusive 0-based indices) for the shortest non-empty contiguous interval whose total net change is at least threshold. If multiple shortest intervals qualify, return the one with the smallest start index. Return [-1, -1] if no interval reaches threshold.",
     "constraints": [
       "1 <= len(deltas) <= 10^5",
@@ -305,12 +722,98 @@
     ],
     "entry": "shortest_backlog_spike",
     "tests": [
-      {"args": [[4, -3, 6, 5, -2], 10], "expect": [2, 3]},
-      {"args": [[2, -1, 2], 3], "expect": [0, 2]},
-      {"args": [[-5, -2, -1], 1], "expect": [-1, -1]},
-      {"args": [[3, 8, -4, 8, 3], 11], "expect": [0, 1]},
-      {"args": [[84, -37, 32, 40, 95], 167], "expect": [2, 4]},
-      {"args": [[5, -10, 12, -2, 7], 12], "expect": [2, 2]}
+      {
+        "args": [
+          [
+            4,
+            -3,
+            6,
+            5,
+            -2
+          ],
+          10
+        ],
+        "expect": [
+          2,
+          3
+        ]
+      },
+      {
+        "args": [
+          [
+            2,
+            -1,
+            2
+          ],
+          3
+        ],
+        "expect": [
+          0,
+          2
+        ]
+      },
+      {
+        "args": [
+          [
+            -5,
+            -2,
+            -1
+          ],
+          1
+        ],
+        "expect": [
+          -1,
+          -1
+        ]
+      },
+      {
+        "args": [
+          [
+            3,
+            8,
+            -4,
+            8,
+            3
+          ],
+          11
+        ],
+        "expect": [
+          0,
+          1
+        ]
+      },
+      {
+        "args": [
+          [
+            84,
+            -37,
+            32,
+            40,
+            95
+          ],
+          167
+        ],
+        "expect": [
+          2,
+          4
+        ]
+      },
+      {
+        "args": [
+          [
+            5,
+            -10,
+            12,
+            -2,
+            7
+          ],
+          12
+        ],
+        "expect": [
+          2,
+          2
+        ]
+      }
     ],
     "reference_solution": "from collections import deque\n\ndef shortest_backlog_spike(deltas, threshold):\n    n = len(deltas)\n    prefix = [0] * (n + 1)\n    for i, d in enumerate(deltas):\n        prefix[i + 1] = prefix[i] + d\n    dq = deque()\n    best_len = n + 1\n    best = [-1, -1]\n    for i in range(n + 1):\n        while dq and prefix[i] - prefix[dq[0]] >= threshold:\n            start = dq.popleft()\n            length = i - start\n            if length < best_len or (length == best_len and start < best[0]):\n                best_len = length\n                best = [start, i - 1]\n        while dq and prefix[i] <= prefix[dq[-1]]:\n            dq.pop()\n        dq.append(i)\n    return best"
   },
@@ -319,7 +822,11 @@
     "kind": "coding",
     "title": "Nested Config Macro Expander",
     "difficulty": "hard",
-    "topics": ["strings", "hash-map", "stack"],
+    "topics": [
+      "strings",
+      "hash-map",
+      "stack"
+    ],
     "statement": "Implement expand_config(template, env). Given a template string and a dict env mapping variable names to string values, expand all ${...} expressions and return the resolved string. Expressions may nest arbitrarily deep (such as ${${env}_host}) and may define a fallback with :- (such as ${region:-us-east}) used only when the variable is missing from env or maps to an empty string; fallbacks may themselves contain nested ${...} expressions. Missing variables without a fallback resolve to an empty string. Return \"INVALID\" if braces are unbalanced or any expanded variable name is empty.",
     "constraints": [
       "0 <= len(template) <= 10^4",
@@ -341,19 +848,4145 @@
     ],
     "hints": [
       "Because ${...} expressions can nest inside both variable names and fallbacks, a flat regex will break. Model nested scopes with an explicit stack or recursive descent.",
-      "Only split on the first ':-' sitting at the top level of the current expression—a ':-' inside a nested ${...} belongs to the inner expression.",
+      "Only split on the first ':-' sitting at the top level of the current expression\u2014a ':-' inside a nested ${...} belongs to the inner expression.",
       "Resolve the variable name first (rejecting an empty name), look it up in env without re-expanding the returned value, and validate balanced braces even when skipping an unused fallback."
     ],
     "entry": "expand_config",
     "tests": [
-      {"args": ["https://${${env}_host:-fallback.local}:${port:-8443}/api", {"env": "prod", "prod_host": "db.prod.io", "port": "9000"}], "expect": "https://db.prod.io:9000/api"},
-      {"args": ["region=${region:-${backup:-eu-central}}", {"region": "", "backup": "ap-south"}], "expect": "region=ap-south"},
-      {"args": ["token=${secret:-fallback}", {"secret": "${not_expanded}"}], "expect": "token=${not_expanded}"},
-      {"args": ["svc=${${tier}_name:-default-${tier}}", {"tier": "canary"}], "expect": "svc=default-canary"},
-      {"args": ["price=$50 host=${host:-edge.io}", {"mode": "live"}], "expect": "price=$50 host=edge.io"},
-      {"args": ["ok=${primary:-${broken}", {"primary": "live"}], "expect": "INVALID"},
-      {"args": ["bad=${:-fallback}", {"mode": "test"}], "expect": "INVALID"}
+      {
+        "args": [
+          "https://${${env}_host:-fallback.local}:${port:-8443}/api",
+          {
+            "env": "prod",
+            "prod_host": "db.prod.io",
+            "port": "9000"
+          }
+        ],
+        "expect": "https://db.prod.io:9000/api"
+      },
+      {
+        "args": [
+          "region=${region:-${backup:-eu-central}}",
+          {
+            "region": "",
+            "backup": "ap-south"
+          }
+        ],
+        "expect": "region=ap-south"
+      },
+      {
+        "args": [
+          "token=${secret:-fallback}",
+          {
+            "secret": "${not_expanded}"
+          }
+        ],
+        "expect": "token=${not_expanded}"
+      },
+      {
+        "args": [
+          "svc=${${tier}_name:-default-${tier}}",
+          {
+            "tier": "canary"
+          }
+        ],
+        "expect": "svc=default-canary"
+      },
+      {
+        "args": [
+          "price=$50 host=${host:-edge.io}",
+          {
+            "mode": "live"
+          }
+        ],
+        "expect": "price=$50 host=edge.io"
+      },
+      {
+        "args": [
+          "ok=${primary:-${broken}",
+          {
+            "primary": "live"
+          }
+        ],
+        "expect": "INVALID"
+      },
+      {
+        "args": [
+          "bad=${:-fallback}",
+          {
+            "mode": "test"
+          }
+        ],
+        "expect": "INVALID"
+      }
     ],
     "reference_solution": "def expand_config(template, env):\n    n = len(template)\n    def skip_balanced(pos):\n        depth = 1\n        while pos < n and depth > 0:\n            if template[pos:pos + 2] == '${':\n                depth += 1\n                pos += 2\n            elif template[pos] == '{':\n                return None\n            elif template[pos] == '}':\n                depth -= 1\n                pos += 1\n            else:\n                pos += 1\n        return pos if depth == 0 else None\n    def parse(pos, stop_at_brace):\n        out = []\n        while pos < n:\n            if template[pos] == '}' and stop_at_brace:\n                return ''.join(out), pos + 1\n            if template[pos] == '}':\n                return None, pos\n            if template[pos:pos + 2] == '${':\n                val, pos = parse_expr(pos + 2)\n                if val is None:\n                    return None, pos\n                out.append(val)\n            elif template[pos] == '{':\n                return None, pos\n            else:\n                out.append(template[pos])\n                pos += 1\n        if stop_at_brace:\n            return None, pos\n        return ''.join(out), pos\n    def parse_expr(pos):\n        name_parts = []\n        has_fallback = False\n        while pos < n:\n            if template[pos] == '}':\n                pos += 1\n                break\n            if template[pos:pos + 2] == ':-':\n                has_fallback = True\n                pos += 2\n                break\n            if template[pos:pos + 2] == '${':\n                inner, pos = parse_expr(pos + 2)\n                if inner is None:\n                    return None, pos\n                name_parts.append(inner)\n            elif template[pos] == '{':\n                return None, pos\n            else:\n                name_parts.append(template[pos])\n                pos += 1\n        else:\n            return None, pos\n        name = ''.join(name_parts)\n        if not name:\n            return None, pos\n        val = env.get(name, '')\n        if has_fallback:\n            if val != '':\n                end_pos = skip_balanced(pos)\n                if end_pos is None:\n                    return None, pos\n                return val, end_pos\n            fb, pos = parse(pos, stop_at_brace=True)\n            if fb is None:\n                return None, pos\n            return fb, pos\n        return val, pos\n    res, _ = parse(0, stop_at_brace=False)\n    return 'INVALID' if res is None else res"
+  },
+  {
+    "id": "csv-row-parser",
+    "kind": "coding",
+    "title": "Quoted CSV Row Parser",
+    "difficulty": "easy",
+    "topics": [
+      "strings"
+    ],
+    "statement": "Implement parse_csv_row(line). Parse a single valid RFC-4180 CSV line into a list of field strings. Fields are separated by commas ','. A field enclosed in double quotes '\"' may contain commas, and two consecutive double quotes '\"\"' inside a quoted field represent one literal '\"' character. An empty input line returns [].",
+    "constraints": [
+      "0 <= len(line) <= 10^4",
+      "line is a valid single CSV row with no embedded newlines",
+      "Empty trailing fields such as 'a,' produce ['a', '']"
+    ],
+    "examples": [
+      {
+        "input": "line = 'ada,\"lovelace, countess\",\"said \"\"hi\"\"\",1843'",
+        "output": "['ada', 'lovelace, countess', 'said \"hi\"', '1843']",
+        "explanation": "Commas inside quotes stay inside the field and doubled quotes unescape to one quote."
+      },
+      {
+        "input": "line = 'a,,c,'",
+        "output": "['a', '', 'c', '']"
+      }
+    ],
+    "hints": [
+      "A naive split(',') fails as soon as a quoted value contains a comma.",
+      "Track a boolean flag indicating whether you are currently inside a quoted field as you scan character by character.",
+      "Inside quotes, peek at the next character when you see '\"': if it is also '\"', append a literal quote and advance by two."
+    ],
+    "entry": "parse_csv_row",
+    "tests": [
+      {
+        "args": [
+          "ada,\"lovelace, countess\",\"said \"\"hi\"\"\",1843"
+        ],
+        "expect": [
+          "ada",
+          "lovelace, countess",
+          "said \"hi\"",
+          "1843"
+        ]
+      },
+      {
+        "args": [
+          "a,,c,"
+        ],
+        "expect": [
+          "a",
+          "",
+          "c",
+          ""
+        ]
+      },
+      {
+        "args": [
+          ""
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          "\"\""
+        ],
+        "expect": [
+          ""
+        ]
+      },
+      {
+        "args": [
+          "\"\"\"\""
+        ],
+        "expect": [
+          "\""
+        ]
+      },
+      {
+        "args": [
+          "\"a,b,c\""
+        ],
+        "expect": [
+          "a,b,c"
+        ]
+      },
+      {
+        "args": [
+          "plain,values,only"
+        ],
+        "expect": [
+          "plain",
+          "values",
+          "only"
+        ]
+      }
+    ],
+    "reference_solution": "def parse_csv_row(line):\n    if line == '':\n        return []\n    fields = []\n    buf = []\n    in_quotes = False\n    i = 0\n    n = len(line)\n    while i < n:\n        ch = line[i]\n        if in_quotes:\n            if ch == '\"':\n                if i + 1 < n and line[i + 1] == '\"':\n                    buf.append('\"')\n                    i += 2\n                    continue\n                in_quotes = False\n            else:\n                buf.append(ch)\n        else:\n            if ch == '\"':\n                in_quotes = True\n            elif ch == ',':\n                fields.append(''.join(buf))\n                buf = []\n            else:\n                buf.append(ch)\n        i += 1\n    fields.append(''.join(buf))\n    return fields"
+  },
+  {
+    "id": "mountain-peak-index",
+    "kind": "coding",
+    "title": "Bitonic Peak Finder",
+    "difficulty": "easy",
+    "topics": [
+      "binary-search",
+      "arrays"
+    ],
+    "statement": "Implement find_peak_index(heights). Given a mountain array of integers heights (length >= 3) that strictly increases up to a single peak index p (0 < p < len(heights) - 1) and then strictly decreases afterward, return the peak index p in O(log n) time.",
+    "constraints": [
+      "3 <= len(heights) <= 10^5",
+      "heights[0] < heights[1] < ... < heights[p] > heights[p+1] > ... > heights[-1]",
+      "Target O(log n) time"
+    ],
+    "examples": [
+      {
+        "input": "heights = [1, 4, 9, 12, 7, 3]",
+        "output": "3",
+        "explanation": "12 at index 3 is strictly higher than both neighbors."
+      },
+      {
+        "input": "heights = [0, 5, 2]",
+        "output": "1"
+      }
+    ],
+    "hints": [
+      "Comparing a midpoint with its immediate right neighbor tells you which slope of the mountain you are standing on.",
+      "When the midpoint sits below the element right after it, you are still climbing, so the peak must lie strictly to the right.",
+      "Otherwise you are at the peak or descending, so narrow the right boundary to mid."
+    ],
+    "entry": "find_peak_index",
+    "tests": [
+      {
+        "args": [
+          [
+            1,
+            4,
+            9,
+            12,
+            7,
+            3
+          ]
+        ],
+        "expect": 3
+      },
+      {
+        "args": [
+          [
+            0,
+            5,
+            2
+          ]
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          [
+            -10,
+            -3,
+            0,
+            15,
+            14,
+            10,
+            2,
+            -1
+          ]
+        ],
+        "expect": 3
+      },
+      {
+        "args": [
+          [
+            1,
+            2,
+            3,
+            4,
+            5,
+            1
+          ]
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          [
+            1,
+            100,
+            90,
+            80,
+            70
+          ]
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          [
+            2,
+            5,
+            8,
+            6,
+            4,
+            1
+          ]
+        ],
+        "expect": 2
+      }
+    ],
+    "reference_solution": "def find_peak_index(heights):\n    lo, hi = 0, len(heights) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if heights[mid] < heights[mid + 1]:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo"
+  },
+  {
+    "id": "chess-queen-threats",
+    "kind": "coding",
+    "title": "Attacking Queens Check",
+    "difficulty": "easy",
+    "topics": [
+      "arrays",
+      "hash-map"
+    ],
+    "statement": "Implement queens_attack(positions). Given a list of [row, col] integer coordinates of queens placed on an arbitrarily large chessboard, return True if any two queens can attack each other (sharing the same row, column, or either diagonal), and False otherwise.",
+    "constraints": [
+      "0 <= len(positions) <= 10^5",
+      "All coordinates are integers",
+      "Target O(n) time"
+    ],
+    "examples": [
+      {
+        "input": "positions = [[0, 1], [1, 3], [2, 0], [3, 2]]",
+        "output": "False",
+        "explanation": "A valid 4-queens placement with no shared rows, columns, or diagonals."
+      },
+      {
+        "input": "positions = [[0, 0], [3, 3]]",
+        "output": "True",
+        "explanation": "Both queens lie on the same main diagonal (row - col == 0)."
+      }
+    ],
+    "hints": [
+      "Checking every pair of queens takes O(n^2) time; look for an invariant value shared by every square on the same diagonal.",
+      "Every cell on a top-left to bottom-right diagonal shares the same value of (row - col), while anti-diagonals share (row + col).",
+      "Maintain four hash sets for rows, columns, main diagonals, and anti-diagonals in a single pass."
+    ],
+    "entry": "queens_attack",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          [
+            [
+              2,
+              5
+            ],
+            [
+              5,
+              2
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          [
+            [
+              4,
+              1
+            ],
+            [
+              4,
+              9
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          [
+            [
+              7,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          [
+            [
+              10,
+              20
+            ]
+          ]
+        ],
+        "expect": false
+      }
+    ],
+    "reference_solution": "def queens_attack(positions):\n    rows, cols, diag1, diag2 = set(), set(), set(), set()\n    for r, c in positions:\n        if r in rows or c in cols or (r - c) in diag1 or (r + c) in diag2:\n            return True\n        rows.add(r)\n        cols.add(c)\n        diag1.add(r - c)\n        diag2.add(r + c)\n    return False"
+  },
+  {
+    "id": "subarray-divisible-k",
+    "kind": "coding",
+    "title": "Subarrays Divisible by K",
+    "difficulty": "easy",
+    "topics": [
+      "arrays",
+      "hash-map"
+    ],
+    "statement": "Implement count_divisible_subarrays(nums, k). Given a list of integers nums (which may include negative numbers and zero) and a positive integer k, return the number of non-empty contiguous subarrays whose sum is evenly divisible by k.",
+    "constraints": [
+      "1 <= len(nums) <= 10^5",
+      "1 <= k <= 10^4",
+      "nums[i] may be negative, zero, or positive",
+      "Target O(n) time"
+    ],
+    "examples": [
+      {
+        "input": "nums = [4, 5, 0, -2, -3, 1], k = 5",
+        "output": "7",
+        "explanation": "Seven contiguous subarrays sum to a multiple of 5, including [5], [5, 0], [0], and the whole array."
+      },
+      {
+        "input": "nums = [2, 3, 5], k = 5",
+        "output": "3",
+        "explanation": "Subarrays [2, 3], [5], and [2, 3, 5] all sum to multiples of 5."
+      }
+    ],
+    "hints": [
+      "Express a subarray sum as the difference of two prefix sums: prefix[j] - prefix[i].",
+      "Two prefix sums produce a difference divisible by k if and only if they have the same remainder modulo k.",
+      "Seed a remainder frequency map with {0: 1} before scanning, and add the current remainder's prior count at each step."
+    ],
+    "entry": "count_divisible_subarrays",
+    "tests": [
+      {
+        "args": [
+          [
+            4,
+            5,
+            0,
+            -2,
+            -3,
+            1
+          ],
+          5
+        ],
+        "expect": 7
+      },
+      {
+        "args": [
+          [
+            5
+          ],
+          9
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            0,
+            0,
+            0
+          ],
+          3
+        ],
+        "expect": 6
+      },
+      {
+        "args": [
+          [
+            -1,
+            2,
+            9
+          ],
+          2
+        ],
+        "expect": 2
+      },
+      {
+        "args": [
+          [
+            2,
+            -2,
+            2,
+            -4
+          ],
+          6
+        ],
+        "expect": 2
+      },
+      {
+        "args": [
+          [
+            2,
+            3,
+            5
+          ],
+          5
+        ],
+        "expect": 3
+      }
+    ],
+    "reference_solution": "def count_divisible_subarrays(nums, k):\n    counts = {0: 1}\n    prefix = 0\n    total = 0\n    for x in nums:\n        prefix = (prefix + x) % k\n        total += counts.get(prefix, 0)\n        counts[prefix] = counts.get(prefix, 0) + 1\n    return total"
+  },
+  {
+    "id": "robot-grid-bounds",
+    "kind": "coding",
+    "title": "Robot Path Bounding Box",
+    "difficulty": "easy",
+    "topics": [
+      "strings"
+    ],
+    "statement": "Implement path_bounding_box(commands). A robot starts at grid coordinate (0, 0) facing North and executes a string of commands: 'F' moves one step forward, 'L' turns 90 degrees left in place, and 'R' turns 90 degrees right in place. Return [width, height] of the smallest axis-aligned bounding box (measured in unit cells, inclusive of both endpoints) covering every cell visited, including (0, 0).",
+    "constraints": [
+      "0 <= len(commands) <= 10^5",
+      "commands contains only 'F', 'L', and 'R'",
+      "A single visited cell has bounding box [1, 1]"
+    ],
+    "examples": [
+      {
+        "input": "commands = \"FFRFFFRF\"",
+        "output": "[4, 3]",
+        "explanation": "x spans [0, 3] (width 4) and y spans [0, 2] (height 3)."
+      },
+      {
+        "input": "commands = \"LRLL\"",
+        "output": "[1, 1]",
+        "explanation": "Turning in place only visits (0, 0)."
+      }
+    ],
+    "hints": [
+      "Store the four cardinal directions in clockwise order (North, East, South, West) so turning right is (d + 1) % 4 and turning left is (d - 1) % 4.",
+      "Track min_x, max_x, min_y, and max_y as the robot steps forward.",
+      "Add one to the horizontal span and to the vertical span because both boundary cells are included."
+    ],
+    "entry": "path_bounding_box",
+    "tests": [
+      {
+        "args": [
+          "FFRFFFRF"
+        ],
+        "expect": [
+          4,
+          3
+        ]
+      },
+      {
+        "args": [
+          "LRLL"
+        ],
+        "expect": [
+          1,
+          1
+        ]
+      },
+      {
+        "args": [
+          ""
+        ],
+        "expect": [
+          1,
+          1
+        ]
+      },
+      {
+        "args": [
+          "FFLLFF"
+        ],
+        "expect": [
+          1,
+          3
+        ]
+      },
+      {
+        "args": [
+          "LFFLFF"
+        ],
+        "expect": [
+          3,
+          3
+        ]
+      },
+      {
+        "args": [
+          "RFLFRFLF"
+        ],
+        "expect": [
+          3,
+          3
+        ]
+      }
+    ],
+    "reference_solution": "def path_bounding_box(commands):\n    dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]\n    d = 0\n    x = y = 0\n    min_x = max_x = 0\n    min_y = max_y = 0\n    for ch in commands:\n        if ch == 'R':\n            d = (d + 1) % 4\n        elif ch == 'L':\n            d = (d - 1) % 4\n        elif ch == 'F':\n            dx, dy = dirs[d]\n            x += dx\n            y += dy\n            if x < min_x: min_x = x\n            if x > max_x: max_x = x\n            if y < min_y: min_y = y\n            if y > max_y: max_y = y\n    return [max_x - min_x + 1, max_y - min_y + 1]"
+  },
+  {
+    "id": "movie-festival-max",
+    "kind": "coding",
+    "title": "Film Festival Max Screenings",
+    "difficulty": "easy",
+    "topics": [
+      "intervals"
+    ],
+    "statement": "Implement max_screenings(showtimes). At a film festival, each screening is given as [start, end] with start < end. You may watch a movie starting at the exact minute the previous movie ends. Return the maximum number of complete movies you can watch.",
+    "constraints": [
+      "0 <= len(showtimes) <= 10^5",
+      "Each showtime has start < end",
+      "Target O(n log n) time"
+    ],
+    "examples": [
+      {
+        "input": "showtimes = [[3, 5], [4, 9], [5, 8]]",
+        "output": "2",
+        "explanation": "Watch [3, 5] followed by [5, 8]."
+      },
+      {
+        "input": "showtimes = [[1, 10], [2, 3], [4, 5], [6, 7]]",
+        "output": "3",
+        "explanation": "Skipping the long [1, 10] movie lets you fit three shorter ones."
+      }
+    ],
+    "hints": [
+      "Sorting by start time or shortest duration can both be tricked by an awkwardly placed movie.",
+      "Which single movie leaves the largest possible remaining time for all future movies?",
+      "Sort screenings by earliest finish time and greedily take every screening that starts at or after your last chosen finish time."
+    ],
+    "entry": "max_screenings",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              9
+            ],
+            [
+              5,
+              8
+            ]
+          ]
+        ],
+        "expect": 2
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              10
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        ],
+        "expect": 3
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              2
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              6,
+              8
+            ]
+          ]
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          [
+            [
+              5,
+              7
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              2,
+              5
+            ]
+          ]
+        ],
+        "expect": 2
+      }
+    ],
+    "reference_solution": "def max_screenings(showtimes):\n    ordered = sorted(showtimes, key=lambda pair: (pair[1], pair[0]))\n    count = 0\n    last_end = None\n    for start, end in ordered:\n        if last_end is None or start >= last_end:\n            count += 1\n            last_end = end\n    return count"
+  },
+  {
+    "id": "semver-latest",
+    "kind": "coding",
+    "title": "Latest Release Tag",
+    "difficulty": "easy",
+    "topics": [
+      "strings"
+    ],
+    "statement": "Implement latest_semver(versions). Given a non-empty list of semantic version strings formatted as 'major.minor.patch' (non-negative integer components, possibly with leading zeros), return the highest version string by numeric (major, minor, patch) comparison. If two strings represent the same numeric version, keep the one that appeared first.",
+    "constraints": [
+      "1 <= len(versions) <= 10^4",
+      "Each version has exactly three dot-separated non-negative integers"
+    ],
+    "examples": [
+      {
+        "input": "versions = [\"1.9.0\", \"1.10.0\", \"1.2.9\"]",
+        "output": "\"1.10.0\"",
+        "explanation": "Numerically minor version 10 is greater than 9, even though '1.9.0' is lexicographically larger."
+      },
+      {
+        "input": "versions = [\"2.01.0\", \"2.1.0\"]",
+        "output": "\"2.01.0\"",
+        "explanation": "Both equal (2, 1, 0), so the earliest string in the list is returned."
+      }
+    ],
+    "hints": [
+      "Lexicographic string comparison fails when a component has multiple digits like '10' versus '9'.",
+      "Convert each version string into a tuple of three integers before comparing.",
+      "Only replace your current winner when a candidate tuple is strictly greater, preserving the first occurrence on ties."
+    ],
+    "entry": "latest_semver",
+    "tests": [
+      {
+        "args": [
+          [
+            "1.9.0",
+            "1.10.0",
+            "1.2.9"
+          ]
+        ],
+        "expect": "1.10.0"
+      },
+      {
+        "args": [
+          [
+            "2.01.0",
+            "2.1.0"
+          ]
+        ],
+        "expect": "2.01.0"
+      },
+      {
+        "args": [
+          [
+            "0.0.1"
+          ]
+        ],
+        "expect": "0.0.1"
+      },
+      {
+        "args": [
+          [
+            "1.0.10",
+            "1.0.2",
+            "1.0.9"
+          ]
+        ],
+        "expect": "1.0.10"
+      },
+      {
+        "args": [
+          [
+            "10.0.0",
+            "2.99.99",
+            "9.9.9"
+          ]
+        ],
+        "expect": "10.0.0"
+      },
+      {
+        "args": [
+          [
+            "0.1.0",
+            "0.01.1",
+            "0.1.0"
+          ]
+        ],
+        "expect": "0.01.1"
+      }
+    ],
+    "reference_solution": "def latest_semver(versions):\n    best_raw = versions[0]\n    best_key = tuple(int(part) for part in best_raw.split('.'))\n    for raw in versions[1:]:\n        key = tuple(int(part) for part in raw.split('.'))\n        if key > best_key:\n            best_key = key\n            best_raw = raw\n    return best_raw"
+  },
+  {
+    "id": "env-diff",
+    "kind": "coding",
+    "title": "Config Snapshot Diff",
+    "difficulty": "easy",
+    "topics": [
+      "hash-map"
+    ],
+    "statement": "Implement diff_config(before, after). Given two dicts mapping configuration key strings to string values, return a dict with keys 'added', 'removed', and 'changed', where each value is a sorted list of keys that were added in after, removed from before, or present in both with different values.",
+    "constraints": [
+      "0 <= len(before), len(after) <= 10^4",
+      "Keys and values are strings"
+    ],
+    "examples": [
+      {
+        "input": "before = {\"HOST\": \"a\", \"PORT\": \"80\"}, after = {\"PORT\": \"443\", \"TLS\": \"1\"}",
+        "output": "{\"added\": [\"TLS\"], \"removed\": [\"HOST\"], \"changed\": [\"PORT\"]}"
+      },
+      {
+        "input": "before = {\"A\": \"1\"}, after = {\"A\": \"1\"}",
+        "output": "{\"added\": [], \"removed\": [], \"changed\": []}"
+      }
+    ],
+    "hints": [
+      "Look at the set of keys in before and the set of keys in after separately.",
+      "Set differences immediately identify keys unique to one snapshot, while set intersection isolates shared keys.",
+      "Sort each resulting list before returning the three-field summary dictionary."
+    ],
+    "entry": "diff_config",
+    "tests": [
+      {
+        "args": [
+          {
+            "HOST": "a",
+            "PORT": "80"
+          },
+          {
+            "PORT": "443",
+            "TLS": "1"
+          }
+        ],
+        "expect": {
+          "added": [
+            "TLS"
+          ],
+          "removed": [
+            "HOST"
+          ],
+          "changed": [
+            "PORT"
+          ]
+        }
+      },
+      {
+        "args": [
+          {
+            "A": "1"
+          },
+          {
+            "A": "1"
+          }
+        ],
+        "expect": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      },
+      {
+        "args": [
+          {},
+          {
+            "Z": "9",
+            "A": "1"
+          }
+        ],
+        "expect": {
+          "added": [
+            "A",
+            "Z"
+          ],
+          "removed": [],
+          "changed": []
+        }
+      },
+      {
+        "args": [
+          {
+            "B": "2",
+            "A": "1"
+          },
+          {}
+        ],
+        "expect": {
+          "added": [],
+          "removed": [
+            "A",
+            "B"
+          ],
+          "changed": []
+        }
+      },
+      {
+        "args": [
+          {
+            "A": "",
+            "B": "x"
+          },
+          {
+            "A": "nonempty",
+            "B": "x"
+          }
+        ],
+        "expect": {
+          "added": [],
+          "removed": [],
+          "changed": [
+            "A"
+          ]
+        }
+      },
+      {
+        "args": [
+          {
+            "K3": "1",
+            "K1": "1",
+            "K2": "1"
+          },
+          {
+            "K2": "2",
+            "K1": "2",
+            "K4": "4"
+          }
+        ],
+        "expect": {
+          "added": [
+            "K4"
+          ],
+          "removed": [
+            "K3"
+          ],
+          "changed": [
+            "K1",
+            "K2"
+          ]
+        }
+      }
+    ],
+    "reference_solution": "def diff_config(before, after):\n    b_keys = set(before)\n    a_keys = set(after)\n    added = sorted(a_keys - b_keys)\n    removed = sorted(b_keys - a_keys)\n    changed = sorted(k for k in (b_keys & a_keys) if before[k] != after[k])\n    return {'added': added, 'removed': removed, 'changed': changed}"
+  },
+  {
+    "id": "normalize-posix-path",
+    "kind": "coding",
+    "title": "POSIX Path Normalizer",
+    "difficulty": "easy",
+    "topics": [
+      "strings",
+      "stack"
+    ],
+    "statement": "Implement normalize_path(path). Given an absolute POSIX file path starting with '/', collapse repeated slashes, ignore '.' segments, resolve '..' to the parent directory (stopping at root '/'), and remove any trailing slash except for root itself.",
+    "constraints": [
+      "1 <= len(path) <= 10^4",
+      "path starts with '/'",
+      "Directory names like '...' are ordinary folder names, not special directives"
+    ],
+    "examples": [
+      {
+        "input": "path = \"/srv//assets/./img/../css/\"",
+        "output": "\"/srv/assets/css\""
+      },
+      {
+        "input": "path = \"/../../a\"",
+        "output": "\"/a\"",
+        "explanation": "Going up from root stays at root."
+      }
+    ],
+    "hints": [
+      "Splitting on '/' separates directory tokens and turns repeated slashes into empty strings.",
+      "A stack models nested directories naturally: push normal names and pop on '..' when non-empty.",
+      "Join the remaining segments with '/' and prepend a leading slash."
+    ],
+    "entry": "normalize_path",
+    "tests": [
+      {
+        "args": [
+          "/srv//assets/./img/../css/"
+        ],
+        "expect": "/srv/assets/css"
+      },
+      {
+        "args": [
+          "/../../a"
+        ],
+        "expect": "/a"
+      },
+      {
+        "args": [
+          "///"
+        ],
+        "expect": "/"
+      },
+      {
+        "args": [
+          "/a/b/.."
+        ],
+        "expect": "/a"
+      },
+      {
+        "args": [
+          "/a/.../b/."
+        ],
+        "expect": "/a/.../b"
+      },
+      {
+        "args": [
+          "/x/y/../../.."
+        ],
+        "expect": "/"
+      }
+    ],
+    "reference_solution": "def normalize_path(path):\n    stack = []\n    for seg in path.split('/'):\n        if seg == '' or seg == '.':\n            continue\n        if seg == '..':\n            if stack:\n                stack.pop()\n        else:\n            stack.append(seg)\n    return '/' + '/'.join(stack)"
+  },
+  {
+    "id": "bipartite-teams",
+    "kind": "coding",
+    "title": "Two-Team Graph Split",
+    "difficulty": "medium",
+    "topics": [
+      "graphs"
+    ],
+    "statement": "Implement can_split_teams(n, rivalries). Given n players numbered 0..n-1 and undirected rivalry pairs [u, v], return True if the players can be partitioned into two teams such that no two rivals are on the same team, and False otherwise.",
+    "constraints": [
+      "1 <= n <= 10^4",
+      "0 <= len(rivalries) <= 5 * 10^4",
+      "The graph may have multiple disconnected components"
+    ],
+    "examples": [
+      {
+        "input": "n = 4, rivalries = [[0, 1], [1, 2], [2, 3], [3, 0]]",
+        "output": "True",
+        "explanation": "An even-length cycle splits cleanly into {0, 2} and {1, 3}."
+      },
+      {
+        "input": "n = 3, rivalries = [[0, 1], [1, 2], [2, 0]]",
+        "output": "False",
+        "explanation": "A triangle (odd cycle) cannot be 2-colored."
+      }
+    ],
+    "hints": [
+      "Assigning players to two teams is equivalent to 2-coloring the rivalry graph so every edge connects opposite colors.",
+      "Traverse each unvisited connected component with BFS or DFS, coloring neighbors with the opposite color.",
+      "If you ever see an edge whose endpoints already share the same color, the graph is not bipartite."
+    ],
+    "entry": "can_split_teams",
+    "tests": [
+      {
+        "args": [
+          4,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          5,
+          []
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          5,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              2
+            ]
+          ]
+        ],
+        "expect": false
+      },
+      {
+        "args": [
+          6,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        ],
+        "expect": true
+      },
+      {
+        "args": [
+          2,
+          [
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        "expect": false
+      }
+    ],
+    "reference_solution": "from collections import deque\n\ndef can_split_teams(n, rivalries):\n    adj = [[] for _ in range(n)]\n    for u, v in rivalries:\n        if u == v:\n            return False\n        adj[u].append(v)\n        adj[v].append(u)\n    color = [-1] * n\n    for start in range(n):\n        if color[start] != -1:\n            continue\n        color[start] = 0\n        q = deque([start])\n        while q:\n            u = q.popleft()\n            for v in adj[u]:\n                if color[v] == -1:\n                    color[v] = 1 - color[u]\n                    q.append(v)\n                elif color[v] == color[u]:\n                    return False\n    return True"
+  },
+  {
+    "id": "knight-min-hops",
+    "kind": "coding",
+    "title": "Chessboard Knight Shortest Path",
+    "difficulty": "medium",
+    "topics": [
+      "graphs"
+    ],
+    "statement": "Implement knight_min_moves(n, start, target, blocked). On an n x n chessboard with 0-indexed squares [row, col], a chess knight moves in an L-shape (\u00b12 in one axis and \u00b11 in the other) and cannot land on any square listed in blocked. Return the minimum number of moves from start to target, or -1 if target is unreachable (or blocked).",
+    "constraints": [
+      "1 <= n <= 100",
+      "0 <= row, col < n for start, target, and every square in blocked"
+    ],
+    "examples": [
+      {
+        "input": "n = 8, start = [0, 0], target = [2, 1], blocked = []",
+        "output": "1"
+      },
+      {
+        "input": "n = 3, start = [0, 0], target = [1, 1], blocked = []",
+        "output": "-1",
+        "explanation": "On a 3x3 board, the center square (1, 1) cannot be reached by a knight from any corner."
+      }
+    ],
+    "hints": [
+      "Because every knight move has equal cost 1, breadth-first search guarantees finding the shortest path first.",
+      "Store blocked squares in a set for O(1) lookup, and check early whether start == target or target is blocked.",
+      "Remember to mark squares visited when pushing them onto the queue so the same square is never enqueued multiple times."
+    ],
+    "entry": "knight_min_moves",
+    "tests": [
+      {
+        "args": [
+          8,
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            1
+          ],
+          []
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          3,
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          []
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          8,
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          8,
+          [
+            0,
+            0
+          ],
+          [
+            7,
+            7
+          ],
+          []
+        ],
+        "expect": 6
+      },
+      {
+        "args": [
+          5,
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            [
+              2,
+              1
+            ]
+          ]
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          5,
+          [
+            0,
+            0
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          5,
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            [
+              2,
+              1
+            ]
+          ]
+        ],
+        "expect": 4
+      }
+    ],
+    "reference_solution": "from collections import deque\n\ndef knight_min_moves(n, start, target, blocked):\n    sr, sc = start\n    tr, tc = target\n    walls = {(r, c) for r, c in blocked}\n    if (sr, sc) in walls or (tr, tc) in walls:\n        return -1\n    if (sr, sc) == (tr, tc):\n        return 0\n    deltas = ((2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (1, -2), (-1, 2), (-1, -2))\n    seen = {(sr, sc)}\n    q = deque([(sr, sc, 0)])\n    while q:\n        r, c, dist = q.popleft()\n        for dr, dc in deltas:\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in walls and (nr, nc) not in seen:\n                if (nr, nc) == (tr, tc):\n                    return dist + 1\n                seen.add((nr, nc))\n                q.append((nr, nc, dist + 1))\n    return -1"
+  },
+  {
+    "id": "minimum-road-network",
+    "kind": "coding",
+    "title": "Minimum Cost Road Network",
+    "difficulty": "medium",
+    "topics": [
+      "graphs",
+      "heaps"
+    ],
+    "statement": "Implement min_road_cost(n, roads). Given n towns numbered 0..n-1 and undirected candidate roads [u, v, cost] (positive integer cost), return the minimum total cost required to build a subset of roads connecting all n towns into one network, or -1 if it is impossible to connect every town.",
+    "constraints": [
+      "1 <= n <= 10^4",
+      "0 <= len(roads) <= 5 * 10^4",
+      "Multiple roads with different costs may exist between the same pair of towns"
+    ],
+    "examples": [
+      {
+        "input": "n = 4, roads = [[0, 1, 3], [1, 2, 4], [2, 3, 2], [0, 3, 10], [0, 2, 5]]",
+        "output": "9",
+        "explanation": "Pick roads (0,1)=3, (1,2)=4, (2,3)=2 for total cost 9."
+      },
+      {
+        "input": "n = 3, roads = [[0, 1, 5]]",
+        "output": "-1"
+      }
+    ],
+    "hints": [
+      "Connecting all n vertices at minimum total edge weight is the Minimum Spanning Tree problem.",
+      "Sort edges by ascending cost (Kruskal) with Disjoint Set Union, or grow one tree from town 0 using a min-heap (Prim).",
+      "Confirm that exactly n - 1 edges were chosen (or all n towns were visited) before returning the sum."
+    ],
+    "entry": "min_road_cost",
+    "tests": [
+      {
+        "args": [
+          4,
+          [
+            [
+              0,
+              1,
+              3
+            ],
+            [
+              1,
+              2,
+              4
+            ],
+            [
+              2,
+              3,
+              2
+            ],
+            [
+              0,
+              3,
+              10
+            ],
+            [
+              0,
+              2,
+              5
+            ]
+          ]
+        ],
+        "expect": 9
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1,
+              5
+            ]
+          ]
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          1,
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1,
+              7
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              1,
+              2,
+              3
+            ]
+          ]
+        ],
+        "expect": 5
+      },
+      {
+        "args": [
+          4,
+          [
+            [
+              0,
+              1,
+              1
+            ],
+            [
+              1,
+              2,
+              1
+            ],
+            [
+              2,
+              0,
+              1
+            ]
+          ]
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          5,
+          [
+            [
+              0,
+              1,
+              4
+            ],
+            [
+              0,
+              2,
+              2
+            ],
+            [
+              1,
+              2,
+              1
+            ],
+            [
+              1,
+              3,
+              5
+            ],
+            [
+              2,
+              4,
+              8
+            ],
+            [
+              3,
+              4,
+              3
+            ]
+          ]
+        ],
+        "expect": 11
+      }
+    ],
+    "reference_solution": "def min_road_cost(n, roads):\n    if n <= 1:\n        return 0\n    parent = list(range(n))\n    rank = [0] * n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n    def union(a, b):\n        ra, rb = find(a), find(b)\n        if ra == rb:\n            return False\n        if rank[ra] < rank[rb]:\n            ra, rb = rb, ra\n        parent[rb] = ra\n        if rank[ra] == rank[rb]:\n            rank[ra] += 1\n        return True\n    total = 0\n    used = 0\n    for u, v, cost in sorted(roads, key=lambda r: r[2]):\n        if union(u, v):\n            total += cost\n            used += 1\n            if used == n - 1:\n                return total\n    return -1"
+  },
+  {
+    "id": "math-expr-eval",
+    "kind": "coding",
+    "title": "Arithmetic Expression Evaluator",
+    "difficulty": "medium",
+    "topics": [
+      "stack",
+      "strings"
+    ],
+    "statement": "Implement eval_expression(expr). Evaluate a valid mathematical expression string containing non-negative integers, spaces, '+', '-', '*', '/', and nested parentheses '(' and ')'. Standard precedence applies ('*' and '/' before '+' and '-', left-to-right within the same precedence), and '/' performs integer division truncating toward zero.",
+    "constraints": [
+      "1 <= len(expr) <= 10^4",
+      "expr is syntactically valid and never divides by zero",
+      "Do not use Python's built-in eval()"
+    ],
+    "examples": [
+      {
+        "input": "expr = \"2 * (3 + 4 * 2) - 7 / 2\"",
+        "output": "19",
+        "explanation": "2 * 11 - 3 = 19 (7 / 2 truncates toward zero to 3)."
+      },
+      {
+        "input": "expr = \"(1 - 8) / 2\"",
+        "output": "-3",
+        "explanation": "Integer division truncates toward zero: int(-7 / 2) == -3 (not -4)."
+      }
+    ],
+    "hints": [
+      "Model the grammar in two precedence layers: an expression is terms joined by '+'/'-', and a term is factors (numbers or parenthesized subexpressions) joined by '*'/'/'.",
+      "Alternatively, maintain a stack of signed terms and recurse (or push the outer stack) whenever you hit '('.",
+      "Watch Python's '//' operator on negative numbers: it floors toward negative infinity rather than truncating toward zero."
+    ],
+    "entry": "eval_expression",
+    "tests": [
+      {
+        "args": [
+          "2 * (3 + 4 * 2) - 7 / 2"
+        ],
+        "expect": 19
+      },
+      {
+        "args": [
+          "(1 - 8) / 2"
+        ],
+        "expect": -3
+      },
+      {
+        "args": [
+          "10 - 3 - 2"
+        ],
+        "expect": 5
+      },
+      {
+        "args": [
+          "((2 + 3) * (4 + 5))"
+        ],
+        "expect": 45
+      },
+      {
+        "args": [
+          " 42 "
+        ],
+        "expect": 42
+      },
+      {
+        "args": [
+          "100 / 10 / 2 + 3 * 4"
+        ],
+        "expect": 17
+      }
+    ],
+    "reference_solution": "def eval_expression(expr):\n    n = len(expr)\n    def parse_expr(pos):\n        val, pos = parse_term(pos)\n        while True:\n            while pos < n and expr[pos] == ' ':\n                pos += 1\n            if pos < n and expr[pos] in '+-':\n                op = expr[pos]\n                rhs, pos = parse_term(pos + 1)\n                val = val + rhs if op == '+' else val - rhs\n            else:\n                break\n        return val, pos\n    def parse_term(pos):\n        val, pos = parse_factor(pos)\n        while True:\n            while pos < n and expr[pos] == ' ':\n                pos += 1\n            if pos < n and expr[pos] in '*/':\n                op = expr[pos]\n                rhs, pos = parse_factor(pos + 1)\n                val = val * rhs if op == '*' else int(val / rhs)\n            else:\n                break\n        return val, pos\n    def parse_factor(pos):\n        while pos < n and expr[pos] == ' ':\n            pos += 1\n        if expr[pos] == '(':\n            val, pos = parse_expr(pos + 1)\n            while pos < n and expr[pos] == ' ':\n                pos += 1\n            return val, pos + 1\n        num = 0\n        while pos < n and expr[pos].isdigit():\n            num = num * 10 + int(expr[pos])\n            pos += 1\n        return num, pos\n    result, _ = parse_expr(0)\n    return result"
+  },
+  {
+    "id": "huffman-merge-cost",
+    "kind": "coding",
+    "title": "Optimal Tape Merge Cost",
+    "difficulty": "medium",
+    "topics": [
+      "heaps"
+    ],
+    "statement": "Implement min_merge_cost(sizes). You have several sorted files whose lengths are given in the list sizes. Merging any two files of lengths a and b produces one file of length a + b and costs a + b operations. Return the minimum total cost to merge all files into a single file (0 if there are fewer than 2 files).",
+    "constraints": [
+      "0 <= len(sizes) <= 5 * 10^4",
+      "1 <= sizes[i] <= 10^5",
+      "Target O(n log n) time"
+    ],
+    "examples": [
+      {
+        "input": "sizes = [4, 3, 2, 6]",
+        "output": "29",
+        "explanation": "Merge 2+3=5 (cost 5), 4+5=9 (cost 9), 6+9=15 (cost 15); total = 29."
+      },
+      {
+        "input": "sizes = [10]",
+        "output": "0"
+      }
+    ],
+    "hints": [
+      "Files merged early contribute their length to every subsequent merge they participate in.",
+      "To minimize repeated counting, which two files should always be combined next?",
+      "Put all lengths into a min-heap, repeatedly pop the two smallest, add their sum to the total cost, and push the combined length back."
+    ],
+    "entry": "min_merge_cost",
+    "tests": [
+      {
+        "args": [
+          [
+            4,
+            3,
+            2,
+            6
+          ]
+        ],
+        "expect": 29
+      },
+      {
+        "args": [
+          [
+            10
+          ]
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            1,
+            8,
+            3,
+            5
+          ]
+        ],
+        "expect": 30
+      },
+      {
+        "args": [
+          [
+            5,
+            5,
+            5,
+            5
+          ]
+        ],
+        "expect": 40
+      },
+      {
+        "args": [
+          [
+            2,
+            4
+          ]
+        ],
+        "expect": 6
+      }
+    ],
+    "reference_solution": "import heapq\n\ndef min_merge_cost(sizes):\n    if len(sizes) < 2:\n        return 0\n    heap = list(sizes)\n    heapq.heapify(heap)\n    total = 0\n    while len(heap) > 1:\n        merged = heapq.heappop(heap) + heapq.heappop(heap)\n        total += merged\n        heapq.heappush(heap, merged)\n    return total"
+  },
+  {
+    "id": "painter-partition",
+    "kind": "coding",
+    "title": "Balanced Chapter Reading Plan",
+    "difficulty": "medium",
+    "topics": [
+      "binary-search",
+      "arrays"
+    ],
+    "statement": "Implement min_daily_pages(chapters, days). A book has chapters whose page counts are given in order by chapters. You must read the chapters in order over at most days days, finishing whole chapters each day without splitting a chapter across days. Return the smallest possible maximum number of pages you must read in a single day.",
+    "constraints": [
+      "1 <= len(chapters) <= 5 * 10^4",
+      "1 <= chapters[i] <= 10^4",
+      "1 <= days <= len(chapters)"
+    ],
+    "examples": [
+      {
+        "input": "chapters = [2, 4, 7, 3, 5], days = 3",
+        "output": "8",
+        "explanation": "Split into [2, 4] (6), [7] (7), [3, 5] (8) so the busiest day is 8 pages."
+      },
+      {
+        "input": "chapters = [12, 34, 67, 90], days = 2",
+        "output": "113"
+      }
+    ],
+    "hints": [
+      "Think inversely: given a candidate daily limit L, how fast can you check whether all chapters fit into at most days days?",
+      "Because feasibility is monotonic in L, you can binary search L instead of trying every partition.",
+      "Set the search bounds to [max(chapters), sum(chapters)]."
+    ],
+    "entry": "min_daily_pages",
+    "tests": [
+      {
+        "args": [
+          [
+            2,
+            4,
+            7,
+            3,
+            5
+          ],
+          3
+        ],
+        "expect": 8
+      },
+      {
+        "args": [
+          [
+            12,
+            34,
+            67,
+            90
+          ],
+          2
+        ],
+        "expect": 113
+      },
+      {
+        "args": [
+          [
+            10,
+            5,
+            2
+          ],
+          1
+        ],
+        "expect": 17
+      },
+      {
+        "args": [
+          [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          5
+        ],
+        "expect": 5
+      },
+      {
+        "args": [
+          [
+            7,
+            2,
+            5,
+            10,
+            8
+          ],
+          2
+        ],
+        "expect": 18
+      },
+      {
+        "args": [
+          [
+            6
+          ],
+          1
+        ],
+        "expect": 6
+      }
+    ],
+    "reference_solution": "def min_daily_pages(chapters, days):\n    lo, hi = max(chapters), sum(chapters)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        needed = 1\n        cur = 0\n        for pages in chapters:\n            if cur + pages > mid:\n                needed += 1\n                cur = pages\n            else:\n                cur += pages\n        if needed <= days:\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo"
+  },
+  {
+    "id": "island-lake-sizes",
+    "kind": "coding",
+    "title": "Connected Lake Areas",
+    "difficulty": "medium",
+    "topics": [
+      "graphs",
+      "arrays"
+    ],
+    "statement": "Implement lake_sizes(grid). Given a 2D rectangular grid of integers where 1 represents water and 0 represents land, two water cells belong to the same lake if they are adjacent horizontally or vertically (4-directional). Return a sorted ascending list of the cell counts of every lake.",
+    "constraints": [
+      "0 <= rows, cols <= 200",
+      "grid[r][c] is either 0 or 1",
+      "Avoid deep recursion stack overflow on large grids"
+    ],
+    "examples": [
+      {
+        "input": "grid = [[1, 1, 0, 1], [0, 1, 0, 0], [1, 0, 1, 1]]",
+        "output": "[1, 1, 2, 3]",
+        "explanation": "There are four separate lakes of sizes 3, 1, 1, and 2."
+      },
+      {
+        "input": "grid = [[0, 0], [0, 0]]",
+        "output": "[]"
+      }
+    ],
+    "hints": [
+      "Scan every cell in the grid; whenever you discover an unvisited water cell, flood-fill its entire connected component.",
+      "Use an explicit stack or queue (iterative DFS/BFS) instead of recursion so a snake-shaped lake cannot hit Python's recursion limit.",
+      "Sort the collected lake sizes before returning."
+    ],
+    "entry": "lake_sizes",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              1,
+              1,
+              0,
+              1
+            ],
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              1,
+              1
+            ]
+          ]
+        ],
+        "expect": [
+          1,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        ],
+        "expect": [
+          4
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              0,
+              1
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              1,
+              0,
+              1
+            ]
+          ]
+        ],
+        "expect": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              1,
+              1,
+              0,
+              1,
+              1
+            ]
+          ]
+        ],
+        "expect": [
+          2,
+          3
+        ]
+      }
+    ],
+    "reference_solution": "def lake_sizes(grid):\n    if not grid or not grid[0]:\n        return []\n    rows, cols = len(grid), len(grid[0])\n    seen = [[False] * cols for _ in range(rows)]\n    sizes = []\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1 and not seen[r][c]:\n                seen[r][c] = True\n                stack = [(r, c)]\n                area = 0\n                while stack:\n                    cr, cc = stack.pop()\n                    area += 1\n                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                        nr, nc = cr + dr, cc + dc\n                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1 and not seen[nr][nc]:\n                            seen[nr][nc] = True\n                            stack.append((nr, nc))\n                sizes.append(area)\n    sizes.sort()\n    return sizes"
+  },
+  {
+    "id": "tree-diameter-edges",
+    "kind": "coding",
+    "title": "Tree Diameter",
+    "difficulty": "medium",
+    "topics": [
+      "trees",
+      "graphs"
+    ],
+    "statement": "Implement tree_diameter(n, edges). Given an undirected tree with n nodes labeled 0..n-1 and n - 1 edges [u, v], return the length (in number of edges) of the longest simple path between any two nodes in the tree.",
+    "constraints": [
+      "1 <= n <= 5 * 10^4",
+      "edges forms a valid connected acyclic graph with n - 1 edges",
+      "Target O(n) time"
+    ],
+    "examples": [
+      {
+        "input": "n = 5, edges = [[0, 1], [0, 2], [2, 3], [2, 4]]",
+        "output": "3",
+        "explanation": "Path 1 - 0 - 2 - 3 (or 1 - 0 - 2 - 4) has 3 edges."
+      },
+      {
+        "input": "n = 1, edges = []",
+        "output": "0"
+      }
+    ],
+    "hints": [
+      "Running BFS from every node would take O(n^2) time; in a tree, you only need two traversals.",
+      "Start a BFS from any arbitrary node (such as 0) to find a farthest node u \u2014 u is guaranteed to be one endpoint of a diameter.",
+      "Run a second BFS starting from u; the greatest distance reached in this second traversal is the tree's diameter."
+    ],
+    "entry": "tree_diameter",
+    "tests": [
+      {
+        "args": [
+          5,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        ],
+        "expect": 3
+      },
+      {
+        "args": [
+          1,
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          2,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          6,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        ],
+        "expect": 5
+      },
+      {
+        "args": [
+          6,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ]
+          ]
+        ],
+        "expect": 2
+      },
+      {
+        "args": [
+          7,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        ],
+        "expect": 5
+      }
+    ],
+    "reference_solution": "from collections import deque\n\ndef tree_diameter(n, edges):\n    if n <= 1:\n        return 0\n    adj = [[] for _ in range(n)]\n    for u, v in edges:\n        adj[u].append(v)\n        adj[v].append(u)\n    def farthest(start):\n        dist = [-1] * n\n        dist[start] = 0\n        q = deque([start])\n        best_node, best_d = start, 0\n        while q:\n            u = q.popleft()\n            for v in adj[u]:\n                if dist[v] == -1:\n                    dist[v] = dist[u] + 1\n                    if dist[v] > best_d:\n                        best_d = dist[v]\n                        best_node = v\n                    q.append(v)\n        return best_node, best_d\n    end_a, _ = farthest(0)\n    _, diameter = farthest(end_a)\n    return diameter"
+  },
+  {
+    "id": "stock-cooldown-profit",
+    "kind": "coding",
+    "title": "Trading with One-Day Cooldown",
+    "difficulty": "medium",
+    "topics": [
+      "dp",
+      "arrays"
+    ],
+    "statement": "Implement max_profit_cooldown(prices). Given a list of daily stock prices, you may buy and sell as many times as you wish while holding at most one share at a time, except that after selling on day i you cannot buy on day i + 1 (a one-day cooldown). Return the maximum total profit.",
+    "constraints": [
+      "0 <= len(prices) <= 10^5",
+      "0 <= prices[i] <= 10^4",
+      "Target O(n) time and O(1) extra space"
+    ],
+    "examples": [
+      {
+        "input": "prices = [1, 2, 3, 0, 2]",
+        "output": "3",
+        "explanation": "Buy at 1, sell at 2 (+1), cooldown on day 2, buy at 0, sell at 2 (+2) -> total 3."
+      },
+      {
+        "input": "prices = [5, 4, 3, 2]",
+        "output": "0"
+      }
+    ],
+    "hints": [
+      "At the end of any day, your portfolio is in one of three states: holding a share, just sold today (cooldown tomorrow), or resting without a share.",
+      "Write each day's three state values purely from the previous day's three values.",
+      "Remember that you can only buy from the resting state, never from the just-sold state."
+    ],
+    "entry": "max_profit_cooldown",
+    "tests": [
+      {
+        "args": [
+          [
+            1,
+            2,
+            3,
+            0,
+            2
+          ]
+        ],
+        "expect": 3
+      },
+      {
+        "args": [
+          [
+            5,
+            4,
+            3,
+            2
+          ]
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            7
+          ]
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            1,
+            4,
+            2,
+            7
+          ]
+        ],
+        "expect": 6
+      },
+      {
+        "args": [
+          [
+            2,
+            1,
+            4,
+            5,
+            2,
+            9,
+            7
+          ]
+        ],
+        "expect": 10
+      }
+    ],
+    "reference_solution": "def max_profit_cooldown(prices):\n    if not prices:\n        return 0\n    hold = -prices[0]\n    sold = 0\n    rest = 0\n    for p in prices[1:]:\n        prev_hold, prev_sold, prev_rest = hold, sold, rest\n        hold = max(prev_hold, prev_rest - p)\n        sold = prev_hold + p\n        rest = max(prev_rest, prev_sold)\n    return max(sold, rest)"
+  },
+  {
+    "id": "largest-histogram-area",
+    "kind": "coding",
+    "title": "Largest Rectangle in a Skyline",
+    "difficulty": "medium",
+    "topics": [
+      "stack",
+      "arrays"
+    ],
+    "statement": "Implement largest_skyline_rect(heights). Given a list of non-negative integer bar heights where each bar has width 1, return the area of the largest axis-aligned rectangle that fits completely inside the skyline.",
+    "constraints": [
+      "0 <= len(heights) <= 10^5",
+      "0 <= heights[i] <= 10^4",
+      "Target O(n) time"
+    ],
+    "examples": [
+      {
+        "input": "heights = [2, 1, 5, 6, 2, 3]",
+        "output": "10",
+        "explanation": "Bars at indices 2 and 3 (heights 5 and 6) form a 5 x 2 = 10 rectangle."
+      },
+      {
+        "input": "heights = [4, 4, 4]",
+        "output": "12"
+      }
+    ],
+    "hints": [
+      "Every maximal rectangle has its height equal to some bar i, extending left and right until hitting a strictly shorter bar.",
+      "Use a monotonic increasing stack of bar indices so that whenever a shorter bar arrives, you know the exact right boundary of popped taller bars.",
+      "Appending a sentinel 0 height at the end flushes every remaining bar from the stack cleanly."
+    ],
+    "entry": "largest_skyline_rect",
+    "tests": [
+      {
+        "args": [
+          [
+            2,
+            1,
+            5,
+            6,
+            2,
+            3
+          ]
+        ],
+        "expect": 10
+      },
+      {
+        "args": [
+          [
+            4,
+            4,
+            4
+          ]
+        ],
+        "expect": 12
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            6,
+            2,
+            5,
+            4,
+            5,
+            1,
+            6
+          ]
+        ],
+        "expect": 12
+      },
+      {
+        "args": [
+          [
+            2,
+            4
+          ]
+        ],
+        "expect": 4
+      }
+    ],
+    "reference_solution": "def largest_skyline_rect(heights):\n    stack = []\n    best = 0\n    for i, h in enumerate(heights + [0]):\n        while stack and heights[stack[-1]] > h:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            area = heights[top] * (i - left - 1)\n            if area > best:\n                best = area\n        stack.append(i)\n    return best"
+  },
+  {
+    "id": "build-order",
+    "kind": "coding",
+    "title": "Deterministic Build Target Order",
+    "difficulty": "medium",
+    "topics": [
+      "graphs",
+      "heaps"
+    ],
+    "statement": "Implement build_order(targets, deps). Given a list of unique target names targets and a list of [target, prerequisite] pairs deps meaning prerequisite must be built before target, return a valid build order containing all targets. Whenever multiple targets are ready to build, always pick the lexicographically smallest target name next. Return [] if a dependency cycle makes a full build impossible.",
+    "constraints": [
+      "1 <= len(targets) <= 5 * 10^3",
+      "Every name in deps appears in targets",
+      "deps may contain duplicate [target, prerequisite] edges"
+    ],
+    "examples": [
+      {
+        "input": "targets = [\"api\", \"core\", \"cli\", \"ui\"], deps = [[\"api\", \"core\"], [\"cli\", \"core\"], [\"ui\", \"api\"]]",
+        "output": "[\"core\", \"api\", \"cli\", \"ui\"]",
+        "explanation": "After core builds, both api and cli are ready; api precedes cli alphabetically."
+      },
+      {
+        "input": "targets = [\"a\", \"b\"], deps = [[\"a\", \"b\"], [\"b\", \"a\"]]",
+        "output": "[]",
+        "explanation": "A cycle leaves no valid build order."
+      }
+    ],
+    "hints": [
+      "Track how many unfinished prerequisites each target still waits on (its in-degree), deduplicating repeated edges.",
+      "Instead of a plain FIFO queue for zero-in-degree targets, use a structure that always hands you the smallest name.",
+      "If the produced order is shorter than the target list, some targets were trapped in a cycle."
+    ],
+    "entry": "build_order",
+    "tests": [
+      {
+        "args": [
+          [
+            "api",
+            "core",
+            "cli",
+            "ui"
+          ],
+          [
+            [
+              "api",
+              "core"
+            ],
+            [
+              "cli",
+              "core"
+            ],
+            [
+              "ui",
+              "api"
+            ]
+          ]
+        ],
+        "expect": [
+          "core",
+          "api",
+          "cli",
+          "ui"
+        ]
+      },
+      {
+        "args": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "b",
+              "a"
+            ]
+          ]
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          [
+            "z",
+            "a",
+            "m"
+          ],
+          []
+        ],
+        "expect": [
+          "a",
+          "m",
+          "z"
+        ]
+      },
+      {
+        "args": [
+          [
+            "app",
+            "lib"
+          ],
+          [
+            [
+              "app",
+              "lib"
+            ],
+            [
+              "app",
+              "lib"
+            ]
+          ]
+        ],
+        "expect": [
+          "lib",
+          "app"
+        ]
+      },
+      {
+        "args": [
+          [
+            "a"
+          ],
+          [
+            [
+              "a",
+              "a"
+            ]
+          ]
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          [
+            "d",
+            "c",
+            "b",
+            "a"
+          ],
+          [
+            [
+              "d",
+              "b"
+            ],
+            [
+              "b",
+              "a"
+            ],
+            [
+              "c",
+              "a"
+            ]
+          ]
+        ],
+        "expect": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      }
+    ],
+    "reference_solution": "import heapq\n\ndef build_order(targets, deps):\n    adj = {t: [] for t in targets}\n    indeg = {t: 0 for t in targets}\n    seen = set()\n    for target, prereq in deps:\n        if (target, prereq) in seen:\n            continue\n        seen.add((target, prereq))\n        adj[prereq].append(target)\n        indeg[target] += 1\n    ready = [t for t, deg in indeg.items() if deg == 0]\n    heapq.heapify(ready)\n    order = []\n    while ready:\n        cur = heapq.heappop(ready)\n        order.append(cur)\n        for nxt in adj[cur]:\n            indeg[nxt] -= 1\n            if indeg[nxt] == 0:\n                heapq.heappush(ready, nxt)\n    return order if len(order) == len(targets) else []"
+  },
+  {
+    "id": "maintenance-free-slots",
+    "kind": "coding",
+    "title": "Shared Free Meeting Slots",
+    "difficulty": "medium",
+    "topics": [
+      "intervals"
+    ],
+    "statement": "Implement find_free_slots(calendars, day_start, day_end, min_duration). Given calendars (a list of participants, each with a list of [start, end] busy intervals), return a sorted list of maximal [start, end] free intervals inside [day_start, day_end] during which every participant is free and whose length end - start is at least min_duration.",
+    "constraints": [
+      "0 <= len(calendars) <= 10^3",
+      "day_start < day_end, min_duration >= 1",
+      "Busy intervals may extend outside [day_start, day_end] or overlap across participants"
+    ],
+    "examples": [
+      {
+        "input": "calendars = [[[9, 11], [14, 16]], [[10, 12], [17, 18]]], day_start = 8, day_end = 19, min_duration = 2",
+        "output": "[[12, 14]]",
+        "explanation": "Free gaps are [8, 9] (len 1), [12, 14] (len 2), [16, 17] (len 1), [18, 19] (len 1); only [12, 14] meets min_duration."
+      },
+      {
+        "input": "calendars = [[]], day_start = 0, day_end = 10, min_duration = 5",
+        "output": "[[0, 10]]"
+      }
+    ],
+    "hints": [
+      "It does not matter which participant owns a busy block \u2014 only whether ANY participant is busy at a given time.",
+      "Clamp all busy intervals to [day_start, day_end], flatten them into one list, and sweep across them in start-time order.",
+      "The gaps between consecutive merged busy blocks (plus before the first and after the last) are the candidate free windows."
+    ],
+    "entry": "find_free_slots",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              [
+                9,
+                11
+              ],
+              [
+                14,
+                16
+              ]
+            ],
+            [
+              [
+                10,
+                12
+              ],
+              [
+                17,
+                18
+              ]
+            ]
+          ],
+          8,
+          19,
+          2
+        ],
+        "expect": [
+          [
+            12,
+            14
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            []
+          ],
+          0,
+          10,
+          5
+        ],
+        "expect": [
+          [
+            0,
+            10
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              [
+                0,
+                20
+              ]
+            ]
+          ],
+          5,
+          15,
+          1
+        ],
+        "expect": []
+      },
+      {
+        "args": [
+          [
+            [
+              [
+                0,
+                4
+              ],
+              [
+                12,
+                20
+              ]
+            ],
+            [
+              [
+                6,
+                8
+              ]
+            ]
+          ],
+          2,
+          14,
+          2
+        ],
+        "expect": [
+          [
+            4,
+            6
+          ],
+          [
+            8,
+            12
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              [
+                2,
+                5
+              ]
+            ],
+            [
+              [
+                5,
+                8
+              ]
+            ]
+          ],
+          0,
+          10,
+          2
+        ],
+        "expect": [
+          [
+            0,
+            2
+          ],
+          [
+            8,
+            10
+          ]
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              [
+                100,
+                200
+              ]
+            ]
+          ],
+          0,
+          10,
+          11
+        ],
+        "expect": []
+      }
+    ],
+    "reference_solution": "def find_free_slots(calendars, day_start, day_end, min_duration):\n    clamped = []\n    for sched in calendars:\n        for s, e in sched:\n            cs = max(s, day_start)\n            ce = min(e, day_end)\n            if cs < ce:\n                clamped.append((cs, ce))\n    clamped.sort()\n    free = []\n    cursor = day_start\n    for s, e in clamped:\n        if s > cursor and s - cursor >= min_duration:\n            free.append([cursor, s])\n        if e > cursor:\n            cursor = e\n    if day_end - cursor >= min_duration:\n        free.append([cursor, day_end])\n    return free"
+  },
+  {
+    "id": "job-profit-schedule",
+    "kind": "coding",
+    "title": "Weighted Project Scheduling",
+    "difficulty": "medium",
+    "topics": [
+      "dp",
+      "intervals",
+      "binary-search"
+    ],
+    "statement": "Implement max_project_reward(projects). Given a list of projects where each project is [start, end, reward] (start < end, reward > 0), choose a subset of non-overlapping projects to maximize total reward. A project ending at time t is compatible with another starting at time t.",
+    "constraints": [
+      "0 <= len(projects) <= 2 * 10^4",
+      "0 <= start < end <= 10^9",
+      "1 <= reward <= 10^5",
+      "Target O(n log n) time"
+    ],
+    "examples": [
+      {
+        "input": "projects = [[1, 3, 50], [2, 4, 10], [3, 5, 40], [3, 6, 70]]",
+        "output": "120",
+        "explanation": "Pick [1, 3, 50] and [3, 6, 70] for total reward 120."
+      },
+      {
+        "input": "projects = [[1, 4, 20], [2, 5, 25], [4, 6, 15]]",
+        "output": "35"
+      }
+    ],
+    "hints": [
+      "Sort projects by their finish time so that earlier compatible projects always form a prefix.",
+      "For each project i, you either skip it (keeping dp[i - 1]) or take it plus the best result among projects ending at or before start_i.",
+      "Use binary search over the sorted finish times to locate the latest compatible previous project in O(log n)."
+    ],
+    "entry": "max_project_reward",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              1,
+              3,
+              50
+            ],
+            [
+              2,
+              4,
+              10
+            ],
+            [
+              3,
+              5,
+              40
+            ],
+            [
+              3,
+              6,
+              70
+            ]
+          ]
+        ],
+        "expect": 120
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              4,
+              20
+            ],
+            [
+              2,
+              5,
+              25
+            ],
+            [
+              4,
+              6,
+              15
+            ]
+          ]
+        ],
+        "expect": 35
+      },
+      {
+        "args": [
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              10,
+              100
+            ],
+            [
+              1,
+              2,
+              30
+            ],
+            [
+              2,
+              5,
+              40
+            ],
+            [
+              5,
+              9,
+              40
+            ]
+          ]
+        ],
+        "expect": 110
+      },
+      {
+        "args": [
+          [
+            [
+              1,
+              2,
+              5
+            ],
+            [
+              1,
+              2,
+              12
+            ],
+            [
+              1,
+              2,
+              7
+            ]
+          ]
+        ],
+        "expect": 12
+      },
+      {
+        "args": [
+          [
+            [
+              5,
+              10,
+              20
+            ],
+            [
+              0,
+              5,
+              15
+            ],
+            [
+              10,
+              12,
+              8
+            ]
+          ]
+        ],
+        "expect": 43
+      }
+    ],
+    "reference_solution": "from bisect import bisect_right\n\ndef max_project_reward(projects):\n    if not projects:\n        return 0\n    ordered = sorted(projects, key=lambda p: p[1])\n    ends = [p[1] for p in ordered]\n    dp = [0] * (len(ordered) + 1)\n    for i, (s, _, rev) in enumerate(ordered, start=1):\n        prev = bisect_right(ends, s, 0, i - 1)\n        dp[i] = max(dp[i - 1], dp[prev] + rev)\n    return dp[-1]"
+  },
+  {
+    "id": "cheapest-k-stop-flight",
+    "kind": "coding",
+    "title": "Cheapest Flight with Limited Layovers",
+    "difficulty": "hard",
+    "topics": [
+      "graphs",
+      "dp"
+    ],
+    "statement": "Implement cheapest_flight(n, flights, origin, dest, max_stops). Given n cities labeled 0..n-1 and directed flights [from_city, to_city, price] (positive integer price), return the lowest total price from origin to dest using at most max_stops intermediate layover cities, or -1 if no valid route exists.",
+    "constraints": [
+      "2 <= n <= 200",
+      "0 <= len(flights) <= 10^4",
+      "0 <= max_stops < n",
+      "origin != dest"
+    ],
+    "examples": [
+      {
+        "input": "n = 4, flights = [[0, 1, 100], [1, 2, 100], [2, 3, 100], [0, 2, 500], [1, 3, 600]], origin = 0, dest = 3, max_stops = 1",
+        "output": "600",
+        "explanation": "0 -> 2 -> 3 costs 600 with 1 stop (cheaper 0 -> 1 -> 2 -> 3 uses 2 stops, exceeding max_stops)."
+      },
+      {
+        "input": "n = 3, flights = [[0, 1, 100], [1, 2, 100]], origin = 0, dest = 2, max_stops = 0",
+        "output": "-1"
+      }
+    ],
+    "hints": [
+      "At most max_stops layovers means at most max_stops + 1 flight edges.",
+      "Standard Dijkstra that only tracks best cost per city can discard a slightly pricier path that uses fewer stops and reaches dest in time.",
+      "Run max_stops + 1 rounds of Bellman-Ford edge relaxation, copying the previous round's cost array so each round adds at most one flight."
+    ],
+    "entry": "cheapest_flight",
+    "tests": [
+      {
+        "args": [
+          4,
+          [
+            [
+              0,
+              1,
+              100
+            ],
+            [
+              1,
+              2,
+              100
+            ],
+            [
+              2,
+              3,
+              100
+            ],
+            [
+              0,
+              2,
+              500
+            ],
+            [
+              1,
+              3,
+              600
+            ]
+          ],
+          0,
+          3,
+          1
+        ],
+        "expect": 600
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1,
+              100
+            ],
+            [
+              1,
+              2,
+              100
+            ]
+          ],
+          0,
+          2,
+          0
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          4,
+          [
+            [
+              0,
+              1,
+              100
+            ],
+            [
+              1,
+              2,
+              100
+            ],
+            [
+              2,
+              3,
+              100
+            ],
+            [
+              0,
+              2,
+              500
+            ]
+          ],
+          0,
+          3,
+          2
+        ],
+        "expect": 300
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1,
+              200
+            ],
+            [
+              0,
+              2,
+              500
+            ],
+            [
+              1,
+              2,
+              100
+            ]
+          ],
+          0,
+          2,
+          1
+        ],
+        "expect": 300
+      },
+      {
+        "args": [
+          3,
+          [
+            [
+              0,
+              1,
+              50
+            ]
+          ],
+          0,
+          2,
+          2
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          5,
+          [
+            [
+              0,
+              1,
+              5
+            ],
+            [
+              1,
+              2,
+              5
+            ],
+            [
+              0,
+              3,
+              2
+            ],
+            [
+              3,
+              1,
+              2
+            ],
+            [
+              1,
+              4,
+              1
+            ],
+            [
+              4,
+              2,
+              1
+            ]
+          ],
+          0,
+          2,
+          2
+        ],
+        "expect": 7
+      }
+    ],
+    "reference_solution": "def cheapest_flight(n, flights, origin, dest, max_stops):\n    inf = 10**18\n    dist = [inf] * n\n    dist[origin] = 0\n    for _ in range(max_stops + 1):\n        nxt = list(dist)\n        for u, v, price in flights:\n            if dist[u] + price < nxt[v]:\n                nxt[v] = dist[u] + price\n        dist = nxt\n    return -1 if dist[dest] >= inf else dist[dest]"
+  },
+  {
+    "id": "word-chain-distance",
+    "kind": "coding",
+    "title": "Minimum Word Chain",
+    "difficulty": "hard",
+    "topics": [
+      "graphs",
+      "strings"
+    ],
+    "statement": "Implement word_chain_steps(start, end, dictionary). Given two equal-length lowercase words start and end and a list of valid words dictionary, each move replaces exactly one letter to form a word in dictionary. Return the minimum number of single-letter moves needed to reach end from start (0 if start == end), or -1 if no chain exists.",
+    "constraints": [
+      "1 <= len(start) == len(end) <= 10",
+      "0 <= len(dictionary) <= 5000",
+      "end must appear in dictionary (unless start == end)"
+    ],
+    "examples": [
+      {
+        "input": "start = \"cold\", end = \"warm\", dictionary = [\"cord\", \"card\", \"ward\", \"warm\", \"word\"]",
+        "output": "4",
+        "explanation": "cold -> cord -> card -> ward -> warm takes 4 single-letter moves."
+      },
+      {
+        "input": "start = \"hit\", end = \"cog\", dictionary = [\"hot\", \"dot\", \"dog\", \"lot\", \"log\"]",
+        "output": "-1",
+        "explanation": "'cog' is missing from dictionary."
+      }
+    ],
+    "hints": [
+      "Model words as graph vertices connected when they differ by exactly one character, then find the shortest path with BFS.",
+      "Comparing every pair of words takes O(N^2 * L); instead, index words by wildcard patterns like 'c*rd' or generate 26 letter substitutions per position.",
+      "Remove words from the unvisited set as soon as they are enqueued (or expand from both ends via bidirectional BFS for extra speed)."
+    ],
+    "entry": "word_chain_steps",
+    "tests": [
+      {
+        "args": [
+          "cold",
+          "warm",
+          [
+            "cord",
+            "card",
+            "ward",
+            "warm",
+            "word"
+          ]
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          "hit",
+          "cog",
+          [
+            "hot",
+            "dot",
+            "dog",
+            "lot",
+            "log"
+          ]
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          "same",
+          "same",
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          "hit",
+          "cog",
+          [
+            "hot",
+            "dot",
+            "dog",
+            "lot",
+            "log",
+            "cog"
+          ]
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          "a",
+          "c",
+          [
+            "a",
+            "b",
+            "c"
+          ]
+        ],
+        "expect": 1
+      },
+      {
+        "args": [
+          "cat",
+          "dog",
+          [
+            "bat",
+            "cot",
+            "dot",
+            "log"
+          ]
+        ],
+        "expect": -1
+      }
+    ],
+    "reference_solution": "from collections import defaultdict, deque\n\ndef word_chain_steps(start, end, dictionary):\n    if start == end:\n        return 0\n    word_set = set(dictionary)\n    if end not in word_set:\n        return -1\n    word_len = len(start)\n    buckets = defaultdict(list)\n    for w in word_set:\n        if len(w) == word_len:\n            for i in range(word_len):\n                buckets[w[:i] + '*' + w[i + 1:]].append(w)\n    seen = {start}\n    q = deque([(start, 0)])\n    while q:\n        word, steps = q.popleft()\n        for i in range(word_len):\n            pat = word[:i] + '*' + word[i + 1:]\n            for nxt in buckets.get(pat, ()):\n                if nxt == end:\n                    return steps + 1\n                if nxt not in seen:\n                    seen.add(nxt)\n                    q.append((nxt, steps + 1))\n            buckets[pat] = []\n    return -1"
+  },
+  {
+    "id": "grid-portal-escape",
+    "kind": "coding",
+    "title": "Dungeon Portal Shortest Path",
+    "difficulty": "hard",
+    "topics": [
+      "graphs",
+      "heaps"
+    ],
+    "statement": "Implement min_dungeon_cost(grid, portals). You start at (0, 0) on an m x n dungeon grid and want to reach (m - 1, n - 1). Each cell grid[r][c] is either -1 (impassable wall) or a non-negative step cost paid when stepping into (r, c) from an adjacent 4-directional neighbor (starting at (0, 0) costs 0). You may also take any one-way portal [r1, c1, r2, c2, cost] from (r1, c1) directly to (r2, c2) paying exactly cost (not grid[r2][c2]), provided the destination cell is not a wall. Return the minimum total cost, or -1 if unreachable.",
+    "constraints": [
+      "1 <= m, n <= 80",
+      "grid[r][c] >= -1",
+      "0 <= portal cost <= 10^4"
+    ],
+    "examples": [
+      {
+        "input": "grid = [[0, 9, 9], [9, -1, 1], [9, 1, 2]], portals = [[0, 0, 1, 2, 3]]",
+        "output": "5",
+        "explanation": "Teleport (0,0)->(1,2) for cost 3, then step down to (2,2) for cost 2 -> total 5."
+      },
+      {
+        "input": "grid = [[0, -1], [-1, 1]], portals = []",
+        "output": "-1"
+      }
+    ],
+    "hints": [
+      "Every non-wall cell is a graph vertex with up to 4 grid edges plus any outgoing portal edges starting at that cell.",
+      "Because all movement and portal costs are non-negative, Dijkstra's algorithm with a min-heap finds the exact shortest path.",
+      "Remember that portals are one-way and cannot land on a wall cell (-1), and check whether (0, 0) or (m - 1, n - 1) is itself a wall."
+    ],
+    "entry": "min_dungeon_cost",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              0,
+              9,
+              9
+            ],
+            [
+              9,
+              -1,
+              1
+            ],
+            [
+              9,
+              1,
+              2
+            ]
+          ],
+          [
+            [
+              0,
+              0,
+              1,
+              2,
+              3
+            ]
+          ]
+        ],
+        "expect": 5
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              -1
+            ],
+            [
+              -1,
+              1
+            ]
+          ],
+          []
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          [
+            [
+              5
+            ]
+          ],
+          []
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          [
+            [
+              -1,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          []
+        ],
+        "expect": -1
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              1,
+              1
+            ],
+            [
+              10,
+              10,
+              1
+            ],
+            [
+              1,
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              0,
+              1,
+              2,
+              0,
+              1
+            ]
+          ]
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          [
+            [
+              0,
+              -1,
+              1
+            ],
+            [
+              -1,
+              -1,
+              1
+            ],
+            [
+              1,
+              1,
+              2
+            ]
+          ],
+          [
+            [
+              0,
+              0,
+              0,
+              2,
+              1
+            ]
+          ]
+        ],
+        "expect": 4
+      }
+    ],
+    "reference_solution": "from collections import defaultdict\nimport heapq\n\ndef min_dungeon_cost(grid, portals):\n    m, n = len(grid), len(grid[0])\n    if grid[0][0] == -1 or grid[m - 1][n - 1] == -1:\n        return -1\n    warp = defaultdict(list)\n    for r1, c1, r2, c2, cost in portals:\n        if 0 <= r2 < m and 0 <= c2 < n and grid[r2][c2] != -1:\n            warp[(r1, c1)].append((r2, c2, cost))\n    inf = 10**18\n    dist = [[inf] * n for _ in range(m)]\n    dist[0][0] = 0\n    heap = [(0, 0, 0)]\n    while heap:\n        d, r, c = heapq.heappop(heap)\n        if d > dist[r][c]:\n            continue\n        if r == m - 1 and c == n - 1:\n            return d\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < m and 0 <= nc < n and grid[nr][nc] != -1:\n                nd = d + grid[nr][nc]\n                if nd < dist[nr][nc]:\n                    dist[nr][nc] = nd\n                    heapq.heappush(heap, (nd, nr, nc))\n        for nr, nc, cost in warp.get((r, c), ()):\n            nd = d + cost\n            if nd < dist[nr][nc]:\n                dist[nr][nc] = nd\n                heapq.heappush(heap, (nd, nr, nc))\n    return -1"
+  },
+  {
+    "id": "sliding-window-median",
+    "kind": "coding",
+    "title": "Sliding Window Median",
+    "difficulty": "hard",
+    "topics": [
+      "heaps",
+      "arrays"
+    ],
+    "statement": "Implement sliding_window_medians(values, k). Given a list of integers values and an integer window size k (1 <= k <= len(values)), return a list of float medians for every contiguous subarray of length k. For odd k, the median is the middle sorted element as a float; for even k, it is the mean of the two middle sorted elements.",
+    "constraints": [
+      "1 <= k <= len(values) <= 5 * 10^4",
+      "-10^9 <= values[i] <= 10^9",
+      "Target O(n log k) time"
+    ],
+    "examples": [
+      {
+        "input": "values = [1, 3, -1, -3, 5, 3, 6, 7], k = 3",
+        "output": "[1.0, -1.0, -1.0, 3.0, 5.0, 6.0]"
+      },
+      {
+        "input": "values = [1, 4, 2, 3], k = 2",
+        "output": "[2.5, 3.0, 2.5]"
+      }
+    ],
+    "hints": [
+      "Re-sorting each k-element slice costs O(n * k log k); instead, maintain the lower half and upper half of the active window separately.",
+      "Pair a max-heap for the smaller half with a min-heap for the larger half, keeping their logical sizes balanced within 1.",
+      "Use a hash map of pending lazy deletions and prune expired elements whenever they rise to the top of either heap."
+    ],
+    "entry": "sliding_window_medians",
+    "tests": [
+      {
+        "args": [
+          [
+            1,
+            3,
+            -1,
+            -3,
+            5,
+            3,
+            6,
+            7
+          ],
+          3
+        ],
+        "expect": [
+          1.0,
+          -1.0,
+          -1.0,
+          3.0,
+          5.0,
+          6.0
+        ]
+      },
+      {
+        "args": [
+          [
+            1,
+            4,
+            2,
+            3
+          ],
+          2
+        ],
+        "expect": [
+          2.5,
+          3.0,
+          2.5
+        ]
+      },
+      {
+        "args": [
+          [
+            5,
+            5,
+            5,
+            5
+          ],
+          2
+        ],
+        "expect": [
+          5.0,
+          5.0,
+          5.0
+        ]
+      },
+      {
+        "args": [
+          [
+            9
+          ],
+          1
+        ],
+        "expect": [
+          9.0
+        ]
+      },
+      {
+        "args": [
+          [
+            10,
+            2,
+            8,
+            4
+          ],
+          4
+        ],
+        "expect": [
+          6.0
+        ]
+      },
+      {
+        "args": [
+          [
+            -5,
+            -1,
+            -3,
+            -2,
+            -4
+          ],
+          3
+        ],
+        "expect": [
+          -3.0,
+          -2.0,
+          -3.0
+        ]
+      }
+    ],
+    "reference_solution": "from collections import defaultdict\nimport heapq\n\ndef sliding_window_medians(values, k):\n    lo, hi = [], []\n    delayed = defaultdict(int)\n    lo_size = hi_size = 0\n    def prune(heap, is_lo):\n        while heap:\n            top = -heap[0] if is_lo else heap[0]\n            if delayed[top] > 0:\n                delayed[top] -= 1\n                heapq.heappop(heap)\n            else:\n                break\n    def rebalance():\n        nonlocal lo_size, hi_size\n        if lo_size > hi_size + 1:\n            heapq.heappush(hi, -heapq.heappop(lo))\n            lo_size -= 1\n            hi_size += 1\n            prune(lo, True)\n        elif lo_size < hi_size:\n            heapq.heappush(lo, -heapq.heappop(hi))\n            hi_size -= 1\n            lo_size += 1\n            prune(hi, False)\n    out = []\n    for i, val in enumerate(values):\n        if not lo or val <= -lo[0]:\n            heapq.heappush(lo, -val)\n            lo_size += 1\n        else:\n            heapq.heappush(hi, val)\n            hi_size += 1\n        rebalance()\n        if i >= k:\n            old = values[i - k]\n            delayed[old] += 1\n            if old <= -lo[0]:\n                lo_size -= 1\n                if old == -lo[0]:\n                    prune(lo, True)\n            else:\n                hi_size -= 1\n                if hi and old == hi[0]:\n                    prune(hi, False)\n            rebalance()\n        if i >= k - 1:\n            if k % 2 == 1:\n                out.append(float(-lo[0]))\n            else:\n                out.append((-lo[0] + hi[0]) / 2.0)\n    return out"
+  },
+  {
+    "id": "weighted-edit-distance",
+    "kind": "coding",
+    "title": "Weighted Edit Distance",
+    "difficulty": "hard",
+    "topics": [
+      "dp",
+      "strings"
+    ],
+    "statement": "Implement weighted_edit_distance(source, target, insert_cost, delete_cost, replace_cost). Given two strings source and target, return the minimum cost to transform source into target using character insertions (insert_cost), deletions (delete_cost), and substitutions (replace_cost; keeping a matching character costs 0).",
+    "constraints": [
+      "0 <= len(source), len(target) <= 500",
+      "0 <= insert_cost, delete_cost, replace_cost <= 10^4",
+      "Target O(len(source) * len(target)) time"
+    ],
+    "examples": [
+      {
+        "input": "source = \"kitten\", target = \"sitting\", insert_cost = 2, delete_cost = 3, replace_cost = 4",
+        "output": "10",
+        "explanation": "Replace k->s (4), replace e->i (4), insert g (2) = 10."
+      },
+      {
+        "input": "source = \"ab\", target = \"cd\", insert_cost = 1, delete_cost = 1, replace_cost = 5",
+        "output": "4",
+        "explanation": "Deleting both and inserting both costs 4, cheaper than two replacements (10)."
+      }
+    ],
+    "hints": [
+      "Let dp[i][j] be the minimum cost to transform source[:i] into target[:j].",
+      "Initialize row 0 with cumulative insertion costs and column 0 with cumulative deletion costs.",
+      "Even when source[i - 1] != target[j - 1], compare replace against delete-plus-insert via the standard three transitions."
+    ],
+    "entry": "weighted_edit_distance",
+    "tests": [
+      {
+        "args": [
+          "kitten",
+          "sitting",
+          2,
+          3,
+          4
+        ],
+        "expect": 10
+      },
+      {
+        "args": [
+          "ab",
+          "cd",
+          1,
+          1,
+          5
+        ],
+        "expect": 4
+      },
+      {
+        "args": [
+          "",
+          "xyz",
+          3,
+          7,
+          2
+        ],
+        "expect": 9
+      },
+      {
+        "args": [
+          "xyz",
+          "",
+          3,
+          4,
+          2
+        ],
+        "expect": 12
+      },
+      {
+        "args": [
+          "same",
+          "same",
+          5,
+          5,
+          5
+        ],
+        "expect": 0
+      },
+      {
+        "args": [
+          "abc",
+          "bcd",
+          2,
+          3,
+          4
+        ],
+        "expect": 5
+      }
+    ],
+    "reference_solution": "def weighted_edit_distance(source, target, insert_cost, delete_cost, replace_cost):\n    m, n = len(source), len(target)\n    prev = [j * insert_cost for j in range(n + 1)]\n    for i in range(1, m + 1):\n        cur = [i * delete_cost] + [0] * n\n        si = source[i - 1]\n        for j in range(1, n + 1):\n            sub = prev[j - 1] if si == target[j - 1] else prev[j - 1] + replace_cost\n            cur[j] = min(prev[j] + delete_cost, cur[j - 1] + insert_cost, sub)\n        prev = cur\n    return prev[n]"
+  },
+  {
+    "id": "prefix-route-matcher",
+    "kind": "coding",
+    "title": "HTTP Wildcard Route Resolver",
+    "difficulty": "hard",
+    "topics": [
+      "trees",
+      "strings"
+    ],
+    "statement": "Implement match_routes(routes, requests). Given routes as [pattern, handler] pairs and a list of request paths (all starting with '/'), split each path into non-empty '/'-delimited segments ('/' has 0 segments). In a route pattern, '*' matches any single segment, and '**' (which may appear only as the final segment) matches zero or more remaining segments. At every segment level, prefer exact match > '*' > '**'. Return the list of matched handlers, or '404' when no route matches.",
+    "constraints": [
+      "1 <= len(routes) <= 2000",
+      "1 <= len(requests) <= 5000",
+      "Patterns are unique; '**' appears only as the last segment of a pattern if present"
+    ],
+    "examples": [
+      {
+        "input": "routes = [[\"/users/me\", \"self\"], [\"/users/*\", \"user\"], [\"/users/**\", \"catchall\"]], requests = [\"/users/me\", \"/users/42\", \"/users/42/posts\", \"/users\", \"/health\"]",
+        "output": "[\"self\", \"user\", \"catchall\", \"catchall\", \"404\"]",
+        "explanation": "Exact 'me' beats '*'; single segment '42' beats '**'; zero remaining segments at '/users' matches '/users/**'."
+      },
+      {
+        "input": "routes = [[\"/\", \"root\"], [\"/**\", \"any\"]], requests = [\"/\", \"/a/b\"]",
+        "output": "[\"root\", \"any\"]"
+      }
+    ],
+    "hints": [
+      "Organize the route patterns in a segment-level trie where each node tracks exact children, an optional '*' child, a handler, and a '**' catch-all handler.",
+      "Walk a request recursively with backtracking: try exact child first, then '*' child, and fall back to the node's '**' handler only if deeper branches fail.",
+      "Remember that '**' can match zero remaining segments, so check it even after consuming the last segment of the request."
+    ],
+    "entry": "match_routes",
+    "tests": [
+      {
+        "args": [
+          [
+            [
+              "/users/me",
+              "self"
+            ],
+            [
+              "/users/*",
+              "user"
+            ],
+            [
+              "/users/**",
+              "catchall"
+            ]
+          ],
+          [
+            "/users/me",
+            "/users/42",
+            "/users/42/posts",
+            "/users",
+            "/health"
+          ]
+        ],
+        "expect": [
+          "self",
+          "user",
+          "catchall",
+          "catchall",
+          "404"
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              "/",
+              "root"
+            ],
+            [
+              "/**",
+              "any"
+            ]
+          ],
+          [
+            "/",
+            "/a/b"
+          ]
+        ],
+        "expect": [
+          "root",
+          "any"
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              "/a/b/c",
+              "exact"
+            ],
+            [
+              "/a/*/d",
+              "star"
+            ],
+            [
+              "/a/**",
+              "deep"
+            ]
+          ],
+          [
+            "/a/b/d",
+            "/a/b/x"
+          ]
+        ],
+        "expect": [
+          "star",
+          "deep"
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              "/*/settings",
+              "s1"
+            ],
+            [
+              "/admin/**",
+              "s2"
+            ]
+          ],
+          [
+            "/admin/settings",
+            "/guest/settings"
+          ]
+        ],
+        "expect": [
+          "s2",
+          "s1"
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              "/api/v1/items",
+              "items"
+            ]
+          ],
+          [
+            "/api/v1/items/",
+            "/api/v1"
+          ]
+        ],
+        "expect": [
+          "items",
+          "404"
+        ]
+      },
+      {
+        "args": [
+          [
+            [
+              "/files/**",
+              "files"
+            ]
+          ],
+          [
+            "/files",
+            "/files/a/b/c"
+          ]
+        ],
+        "expect": [
+          "files",
+          "files"
+        ]
+      }
+    ],
+    "reference_solution": "def match_routes(routes, requests):\n    root = {'children': {}, 'star': None, 'handler': None, 'glob': None}\n    def split_path(p):\n        return [seg for seg in p.split('/') if seg]\n    for pattern, handler in routes:\n        segs = split_path(pattern)\n        node = root\n        for seg in segs:\n            if seg == '**':\n                node['glob'] = handler\n                break\n            if seg == '*':\n                if node['star'] is None:\n                    node['star'] = {'children': {}, 'star': None, 'handler': None, 'glob': None}\n                node = node['star']\n            else:\n                node = node['children'].setdefault(\n                    seg, {'children': {}, 'star': None, 'handler': None, 'glob': None}\n                )\n        else:\n            node['handler'] = handler\n    def resolve(node, segs, i):\n        if i == len(segs):\n            if node['handler'] is not None:\n                return node['handler']\n            return node['glob']\n        seg = segs[i]\n        if seg in node['children']:\n            hit = resolve(node['children'][seg], segs, i + 1)\n            if hit is not None:\n                return hit\n        if node['star'] is not None:\n            hit = resolve(node['star'], segs, i + 1)\n            if hit is not None:\n                return hit\n        return node['glob']\n    return [resolve(root, split_path(req), 0) or '404' for req in requests]"
+  },
+  {
+    "id": "vending-machine",
+    "kind": "oop-design",
+    "title": "Vending Machine Controller",
+    "difficulty": "easy",
+    "topics": [
+      "oop"
+    ],
+    "statement": "Design the object-oriented model for a vending machine. Customers insert coins or bills, select an item by slot code, receive the item plus exact change (or a full refund if the machine cannot make change or the slot is empty), and operators can restock slots and collect cash. Explain your classes, state transitions, and failure handling.",
+    "requirements": [
+      "Slots hold a product SKU, unit price, and remaining quantity",
+      "Track inserted balance across multiple denominations and support canceling before dispense",
+      "Reject selections when out of stock, balance is insufficient, or exact change cannot be made",
+      "Support operator restocking and cash-box replenishment without breaking active transactions"
+    ],
+    "deliverables": [
+      "Core classes and responsibilities (machine, inventory/slot, money/change drawer, transaction)",
+      "State model for idle, accepting payment, dispensing, and out-of-service",
+      "Key method signatures for insert_money, select_slot, cancel, and restock"
+    ],
+    "hints": [
+      "Separate the product catalog and slot inventory from the cash drawer responsible for making change.",
+      "Think about what happens if a customer inserts enough money, but the machine lacks small coins to return change.",
+      "Model machine phases explicitly so invalid actions (like restocking mid-dispense) are rejected cleanly."
+    ],
+    "reference_solution": "VendingMachine coordinates an Inventory (slot code -> Slot with Item and quantity), a CashDrawer (denomination counts with a ChangeCalculator), and a MachineState (IdleState, CollectingMoneyState, DispensingState). select_slot checks stock, balance, and cash-drawer feasibility before committing state changes atomically, dispensing the item and change or rolling back on failure."
+  },
+  {
+    "id": "library-lending",
+    "kind": "oop-design",
+    "title": "Library Lending Desk",
+    "difficulty": "easy",
+    "topics": [
+      "oop"
+    ],
+    "statement": "Design an object-oriented library lending system. A book title may have multiple physical copies. Members can borrow up to a tier-based limit of copies, return copies, accrue overdue fines under a configurable policy, and search the catalog by title or author. Explain your classes and how you separate catalog metadata from physical copies.",
+    "requirements": [
+      "Distinguish catalog records (title, author, ISBN) from individual borrowable physical copies",
+      "Enforce per-member maximum active loans and prevent borrowing already-checked-out copies",
+      "Calculate overdue fines on return using a configurable policy (for example grace period and daily cap)",
+      "Support searching available copies by title or author"
+    ],
+    "deliverables": [
+      "Domain classes and composition relationships",
+      "Loan lifecycle and fine-calculation abstraction",
+      "Key method signatures for checkout, return_copy, and search"
+    ],
+    "hints": [
+      "Notice that two patrons can borrow the same title at the same time \u2014 why can't status live on Book alone?",
+      "Keep fine rules behind an interface and inject a clock so overdue calculations are deterministic to test.",
+      "Think about how a member's active loans and a copy's availability stay consistent if checkout fails."
+    ],
+    "reference_solution": "Catalog indexes Book metadata (ISBN, title, authors); each physical BookCopy has a unique barcode and status (AVAILABLE, LOANED, LOST). Member holds a MembershipTier defining max_loans and loan_days. Loan records copy, member, checkout_date, due_date, and returned_at. FinePolicy computes overdue fees via an injected Clock; LendingService enforces limits and updates copy status atomically."
+  },
+  {
+    "id": "kanban-board",
+    "kind": "oop-design",
+    "title": "Kanban Task Board",
+    "difficulty": "easy",
+    "topics": [
+      "oop"
+    ],
+    "statement": "Design an object-oriented Kanban task board. A board contains ordered columns (such as Todo, In Progress, Done) with optional work-in-progress (WIP) limits, and cards with priority, assignees, and tags. Moving a card across columns must enforce WIP limits and record an immutable audit entry. Explain your classes, invariants, and extension points.",
+    "requirements": [
+      "Boards own ordered columns, each with an optional maximum card limit (WIP cap)",
+      "Cards have title, description, priority, tags, and zero or more assignees",
+      "Moving a card rejects the transition if the target column is at its WIP limit, leaving state unchanged",
+      "Record an immutable activity log whenever a card is created, moved, or reassigned"
+    ],
+    "deliverables": [
+      "Classes and ownership boundaries (board, column, card, audit log)",
+      "How card ordering and WIP enforcement work during a move",
+      "Key method signatures for add_card, move_card, and query_history"
+    ],
+    "hints": [
+      "Decide which object owns the invariant that a card appears in at most one column at a time.",
+      "Separate the audit log entries as immutable value objects emitted after a validated transition.",
+      "Consider what happens if a card is reordered inside the same column versus moved to a different column."
+    ],
+    "reference_solution": "Board aggregates ordered Column instances and an ActivityLog of immutable BoardEvent records. Column tracks its wip_limit and ordered Card IDs; Card stores metadata, priority, tags, and assignees. Board.move_card validates source/target existence and checks wip_limit only when crossing columns, removing from source and inserting into target atomically before appending an ActivityEvent."
+  },
+  {
+    "id": "beverage-kiosk",
+    "kind": "oop-design",
+    "title": "Composable Beverage Order System",
+    "difficulty": "easy",
+    "topics": [
+      "oop"
+    ],
+    "statement": "Design an object-oriented beverage ordering system for a cafe kiosk. Customers pick a base drink and size, add zero or more modifiers (extra espresso shot, oat milk, flavored syrup), optionally apply a promo discount, and finalize an order receipt. Menu prices may change later without altering already-completed receipts. Explain your design and trade-offs.",
+    "requirements": [
+      "Support base beverages, sizes, and arbitrary combinations of repeatable add-ons",
+      "Apply promotional rules (percentage off, fixed amount, or buy-one-get-one) without hardcoding them in drink classes",
+      "Finalized orders preserve an immutable price breakdown even if menu prices change later",
+      "Avoid class explosion from combining drink types, sizes, and modifiers via inheritance"
+    ],
+    "deliverables": [
+      "Class model showing composition or decorator usage instead of deep subclassing",
+      "Pricing and promotion abstraction",
+      "Key method signatures for building an order, applying discounts, and finalizing a receipt"
+    ],
+    "hints": [
+      "Compare creating a subclass per drink-and-addon combination against composing a base item with modifier objects.",
+      "Keep promotional discounts as a separate pricing strategy applied at the order level rather than inside individual drinks.",
+      "Think about how a finalized Receipt snapshots line-item names and unit prices so future menu edits cannot mutate history."
+    ],
+    "reference_solution": "MenuItem and Modifier are catalog definitions with prices; ConfiguredDrink composes a base MenuItem, Size, and list of Modifiers (or uses Decorator wrappers) to compute subtotal. Order holds line items and applies pluggable PromotionStrategy rules. Finalizing produces an immutable Receipt capturing resolved labels, discounts, tax, and total as value objects decoupled from live catalog prices."
+  },
+  {
+    "id": "notification-router",
+    "kind": "oop-design",
+    "title": "Multi-Channel Notification Router",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design"
+    ],
+    "statement": "Design an object-oriented notification router that delivers alerts across email, SMS, push, and webhook channels. Delivery depends on each user's channel preferences, quiet hours, and alert priority (critical alerts bypass quiet hours), with pluggable retry and fallback channel policies when a provider fails. Explain your classes, interfaces, and failure handling.",
+    "requirements": [
+      "Support multiple delivery channels behind a uniform sender interface so new channels plug in cleanly",
+      "Respect per-user channel opt-ins and timezone-aware quiet hours, except for critical-priority alerts",
+      "Render channel-specific payloads from templates without duplicating routing logic",
+      "Handle provider errors with configurable retry/backoff and optional fallback channel selection"
+    ],
+    "deliverables": [
+      "Core classes and interfaces (router, channel sender, preference store, template renderer, fallback policy)",
+      "End-to-end delivery flow including quiet-hour deferral and provider failure",
+      "Key method signatures and how time/providers are abstracted for testing"
+    ],
+    "hints": [
+      "Separate the decision of WHICH channels should be attempted from HOW each channel formats and transmits a message.",
+      "Define a narrow ChannelSender interface so email, SMS, and webhook adapters stay isolated.",
+      "Think about idempotency keys and partial failures when a notification targets multiple channels for the same user."
+    ],
+    "reference_solution": "NotificationRouter consults UserPreferenceStore and a RoutingPolicy (using an injected Clock for quiet hours and priority overrides) to choose ordered channels. Each ChannelAdapter (Email, SMS, Push, Webhook) implements send(rendered_message, idempotency_key) using a TemplateRenderer. A RetryAndFallbackPolicy retries transient errors and falls back to secondary channels while recording DeliveryAttempt outcomes."
+  },
+  {
+    "id": "feature-flag-engine",
+    "kind": "oop-design",
+    "title": "Feature Flag Evaluation Engine",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design"
+    ],
+    "statement": "Design an in-process feature flag evaluation engine. Callers pass a flag key and an evaluation context (user ID, plan tier, country, custom attributes) and receive a typed variation. Flags support kill switches, ordered targeting rules, deterministic percentage rollouts so a user sees a consistent variation across requests, and safe defaults when a flag is missing or malformed.",
+    "requirements": [
+      "Evaluate boolean and multivariate flags against a caller-supplied context without throwing on unknown flags",
+      "Support global kill switches, ordered targeting rules (equality, list membership, semver/range), and percentage rollouts",
+      "Percentage rollouts must be sticky per (flag_key, user_id) without storing per-user assignment tables",
+      "Allow swapping the flag repository (file, remote polling, in-memory) without changing evaluation callers"
+    ],
+    "deliverables": [
+      "Core classes and interfaces (flag client, rule/matcher hierarchy, bucketing strategy, flag store)",
+      "Rule precedence and fallback semantics",
+      "Key method signatures for evaluate and rule matching"
+    ],
+    "hints": [
+      "How can a stateless hash function assign a user deterministically to a bucket in [0, 100) for a given flag?",
+      "Model each condition operator as a small composable Matcher interface so new operators do not bloat one switch statement.",
+      "Separate immutable FlagDefinition snapshots from the FlagRepository that refreshes them."
+    ],
+    "reference_solution": "FeatureFlagClient reads immutable FlagDefinition objects from a FlagRepository interface. Evaluation checks kill_switch first, then ordered TargetingRule instances composed of Condition matchers against EvaluationContext. PercentageRollout hashes (flag_key + salt + subject_id) via a Bucketer interface into [0, 10000) to pick a variation deterministically; missing flags return the caller's typed default with an EvaluationReason."
+  },
+  {
+    "id": "in-memory-ttl-cache",
+    "kind": "oop-design",
+    "title": "Configurable TTL & Eviction Cache",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design",
+      "concurrency"
+    ],
+    "statement": "Design an in-process key-value cache with bounded capacity and optional per-entry TTL. The eviction policy (LRU, LFU, or FIFO) must be pluggable without changing callers, expired entries must never be returned, and concurrent threads must safely read and write the cache with clear lock-granularity trade-offs.",
+    "requirements": [
+      "O(1) average get/put/delete with bounded capacity and optional per-key TTL",
+      "Pluggable eviction strategy (LRU, LFU, FIFO) decoupled from storage and expiration",
+      "Expired entries are never returned on read and are reclaimed cleanly (lazy + optional background sweep)",
+      "Thread-safe concurrent access with tracked hit/miss/eviction metrics and an injectable clock"
+    ],
+    "deliverables": [
+      "Core classes and interfaces (cache, entry, eviction policy, clock, metrics)",
+      "How eviction interacts with TTL expiration so expired entries are evicted before live ones",
+      "Concurrency strategy and locking trade-offs (global lock vs striped/sharded locks)"
+    ],
+    "hints": [
+      "Look closely at what callbacks an EvictionPolicy needs on get, put, delete, and evict_candidate.",
+      "Compare a single mutex over the whole cache against partitioning keys into N independent shards.",
+      "Think about how an injected Clock makes TTL expiration tests instant and deterministic."
+    ],
+    "reference_solution": "Cache delegates ordering to an EvictionPolicy interface (on_get, on_put, on_remove, select_victim) with LRUPolicy (doubly linked list + map) and LFUPolicy implementations. CacheEntry stores value and expires_at from an injected Clock. get() checks expiry lazily; put() purges expired entries before invoking select_victim(). StripedShardCache partitions keys by hash across independent locked segments to reduce contention while updating atomic CacheStats."
+  },
+  {
+    "id": "calendar-scheduler",
+    "kind": "oop-design",
+    "title": "Team Meeting Room Scheduler",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design"
+    ],
+    "statement": "Design an object-oriented meeting room and calendar scheduling system. Users create one-off or recurring meetings, reserve a physical room matching required capacity and equipment, track attendee RSVPs, and query free time slots across multiple participants. Explain how you model recurrence, prevent double-booking a room, and handle edits to a single occurrence.",
+    "requirements": [
+      "Rooms have capacity, location, and equipment tags and can never be double-booked",
+      "Support one-off and recurring meetings (daily/weekly) plus canceling or overriding a single occurrence",
+      "Track attendee invitation statuses (PENDING, ACCEPTED, DECLINED) and notify on changes",
+      "Find open meeting slots across a set of required participants and an optional room filter"
+    ],
+    "deliverables": [
+      "Domain model for meetings, recurrence rules, occurrence overrides, rooms, and calendars",
+      "Conflict-detection and availability-search flow",
+      "Key method signatures for book_meeting, cancel_occurrence, and find_free_slots"
+    ],
+    "hints": [
+      "Avoid materializing infinite recurring events into the database \u2014 separate the recurrence rule from individual exceptions/overrides.",
+      "Represent all timestamps in UTC internally while converting to participant timezones only at display/recurrence-rule boundaries.",
+      "Decide where room conflict locking happens when two organizers request the same room simultaneously."
+    ],
+    "reference_solution": "MeetingSeries holds base TimeRange, RecurrenceRule (Strategy expanding occurrences within a queried window), and ExceptionOverride records (canceled or rescheduled instances). Room stores capacity and equipment; RoomReservation locks per-room booking checks atomically. AvailabilityService expands busy intervals for participants and candidate rooms in UTC and computes the free complement; Invitation tracks per-attendee RSVP state."
+  },
+  {
+    "id": "job-queue-worker",
+    "kind": "oop-design",
+    "title": "Background Job Queue & Worker Pool",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design",
+      "concurrency"
+    ],
+    "statement": "Design an in-process background job queue and worker pool. Callers enqueue prioritized or delayed jobs with retry policies; a bounded pool of workers leases jobs, executes handlers, retries failures with backoff up to a maximum attempt count, moves exhausted jobs to a dead-letter queue, and supports graceful shutdown without losing in-flight state.",
+    "requirements": [
+      "Support job priorities and delayed run_at scheduling",
+      "Track clear job states: PENDING, LEASED/RUNNING, SUCCEEDED, RETRY_WAIT, DEAD_LETTER",
+      "Lease visibility timeout so a stalled or crashed worker does not wedge a job forever",
+      "Bounded worker pool with pluggable RetryPolicy (for example exponential backoff) and graceful drain"
+    ],
+    "deliverables": [
+      "Classes and responsibilities (queue, job, lease, worker pool, retry policy, dead-letter store)",
+      "Job state machine and visibility-timeout recovery flow",
+      "Concurrency primitives and graceful shutdown sequence"
+    ],
+    "hints": [
+      "Think about how a priority queue and a delayed-schedule min-heap work together inside the broker.",
+      "Use a fencing token or attempt number on each lease so a slow worker cannot overwrite a retry's outcome.",
+      "Walk through graceful shutdown: stop accepting new leases, wait up to a timeout for active handlers, and requeue unfinished work."
+    ],
+    "reference_solution": "JobBroker coordinates a ReadyQueue (priority heap), DelayedQueue (run_at min-heap), InFlightLeases (lease_id, attempt, expires_at), and DeadLetterStore protected by a lock/condition variable. WorkerPool spawns bounded workers that lease jobs, invoke registered JobHandler implementations, and ack/nack with lease_id validation. RetryPolicy computes next run_at or routes to DeadLetter; a LeaseReaper reclaims expired leases; shutdown() sets a draining flag and joins active workers."
+  },
+  {
+    "id": "document-version-store",
+    "kind": "oop-design",
+    "title": "Versioned Document Store",
+    "difficulty": "medium",
+    "topics": [
+      "oop",
+      "system-design"
+    ],
+    "statement": "Design an object-oriented versioned document store. Users create documents, commit new immutable revisions, inspect history, roll back to any previous version, and share documents with role-based permissions (owner, editor, viewer). Storage representation (full snapshots vs. deltas) must be swappable behind an interface without affecting callers.",
+    "requirements": [
+      "Every save creates an immutable Revision linked to its parent revision with author and timestamp",
+      "Rollback creates a new head revision pointing to prior content rather than destroying history",
+      "Enforce role-based permissions (OWNER, EDITOR, VIEWER) on read, write, rollback, and share actions",
+      "Detect concurrent stale writes via optimistic version checks and allow swapping snapshot vs. delta storage"
+    ],
+    "deliverables": [
+      "Classes and interfaces (document, revision, ACL/permission policy, content storage strategy)",
+      "Optimistic concurrency check on commit and non-destructive rollback flow",
+      "Key method signatures for create, commit_revision, rollback, and grant_role"
+    ],
+    "hints": [
+      "Why is making rollback append a new revision safer than deleting newer revisions?",
+      "Require callers to pass expected_version on save so two editors cannot silently clobber each other.",
+      "Keep snapshot-versus-delta encoding inside a ContentCodec/StorageBackend interface."
+    ],
+    "reference_solution": "Document holds doc_id, head_version, and an AccessControlList mapping principals to Role (OWNER/EDITOR/VIEWER). Revision is immutable (version_num, parent_version, author, created_at, content_ref). DocumentService checks PermissionPolicy before every action and verifies expected_version == head_version atomically on commit (raising VersionConflictError on mismatch). StorageStrategy abstracts full-snapshot vs periodic-snapshot-plus-delta persistence."
+  },
+  {
+    "id": "split-expense-ledger",
+    "kind": "oop-design",
+    "title": "Group Expense & Settlement Ledger",
+    "difficulty": "hard",
+    "topics": [
+      "oop",
+      "system-design"
+    ],
+    "statement": "Design an object-oriented group expense sharing and settlement ledger (like Splitwise). Members record shared expenses split equally, by exact amounts, by percentages, or by weighted shares across currencies, inspect per-member net balances, and generate simplified settlement transfers. Money math must never lose cents to floating-point rounding, and corrections must preserve an immutable audit trail.",
+    "requirements": [
+      "Store money in integer minor units (cents) with explicit currency codes and deterministic remainder allocation",
+      "Support pluggable split strategies (equal, exact, percentage, shares) with strict validation",
+      "Maintain an immutable ledger: edits or voids append compensating entries rather than mutating past records",
+      "Compute net balances per group and produce a minimized set of settlement transfers, with idempotent settlement recording"
+    ],
+    "deliverables": [
+      "Core domain classes (Money, Group, Expense, SplitStrategy, LedgerEntry, SettlementPlan)",
+      "How rounding remainders and immutable ledger adjustments are handled",
+      "Key method signatures for record_expense, adjust_expense, get_balances, and settle_up"
+    ],
+    "hints": [
+      "Never represent currency as binary floats \u2014 model a Money value object with integer minor units and currency code.",
+      "Decide a deterministic rule for splitting leftover cents (e.g. splitting $10.00 three ways) so totals always balance to zero.",
+      "Model every expense and settlement as double-entry ledger lines so net balances are derived reliably and corrections are auditable."
+    ],
+    "reference_solution": "Money(amount_minor: int, currency) enforces exact integer arithmetic. SplitStrategy implementations (EqualSplit, ExactSplit, PercentSplit, ShareSplit) validate inputs and deterministically distribute remainder cents so sum(shares) == total. Ledger records immutable DoubleEntry rows (creditor, debtor, Money, idempotency_key); adjustments append reversing + replacement entries. DebtSimplifier computes net balances per currency and greedily matches largest creditor with largest debtor."
+  },
+  {
+    "id": "elevator-dispatcher",
+    "kind": "oop-design",
+    "title": "Multi-Elevator Dispatch System",
+    "difficulty": "hard",
+    "topics": [
+      "oop",
+      "system-design",
+      "concurrency"
+    ],
+    "statement": "Design an object-oriented multi-elevator control system for a commercial building. Passengers press up/down hall buttons on any floor and destination buttons inside cabins. A dispatcher assigns hall calls to elevators using a swappable scheduling strategy, handles capacity overload and maintenance mode, enforces door safety interlocks, and processes concurrent hall and cabin requests safely.",
+    "requirements": [
+      "Model multiple ElevatorCars with current floor, direction, door state, load/capacity, and operational mode",
+      "Distinguish external hall calls (floor + direction) from internal cabin destination requests",
+      "Pluggable DispatchStrategy (for example SCAN/LOOK directional sweep vs nearest-idle-car) decoupled from car mechanics",
+      "Handle overload, emergency stop, and maintenance mode (re-routing pending hall calls safely)"
+    ],
+    "deliverables": [
+      "Core classes, interfaces, and elevator state machine",
+      "How the dispatcher selects a car and keeps car stop queues consistent under concurrent requests",
+      "Key method signatures for request_hall, select_floor, step/tick, and set_maintenance"
+    ],
+    "hints": [
+      "Separate the ElevatorCar's physical state machine (moving, stopped, door open, overload) from the building-wide Dispatcher.",
+      "Think about what data structure an elevator car needs to serve up-stops in ascending order and down-stops in descending order.",
+      "Walk through what happens to already-assigned hall calls if a car hits weight overload or enters maintenance mode."
+    ],
+    "reference_solution": "ElevatorController orchestrates ElevatorCar instances through a DispatchStrategy interface (such as LookDispatchStrategy scoring direction alignment, distance, and load). Each ElevatorCar maintains up_stops (min-heap) and down_stops (max-heap), DoorState, WeightSensor, and CarMode (ACTIVE/MAINTENANCE/EMERGENCY), enforcing door-closed interlocks before motion. Concurrent requests serialize per-car queue updates via locks; overload or maintenance triggers Controller.reassign() for unassigned hall calls."
+  },
+  {
+    "id": "order-matching-engine",
+    "kind": "oop-design",
+    "title": "Limit Order Book & Matching Engine",
+    "difficulty": "hard",
+    "topics": [
+      "oop",
+      "system-design",
+      "concurrency"
+    ],
+    "statement": "Design an object-oriented exchange limit order book and matching engine. Traders submit limit orders, market orders, and cancel/modify requests for financial instruments. Matching must follow strict price-time priority, support partial fills and self-trade prevention, emit immutable trade execution events, and explain the concurrency architecture for high throughput without race conditions.",
+    "requirements": [
+      "Maintain bid (highest price first) and ask (lowest price first) books with FIFO time priority at each price level",
+      "Support limit, market, and cancel requests with partial fills and exact integer price ticks/quantities",
+      "Prevent self-trades (configurable cancel-newest or cancel-oldest policy) and emit immutable Trade events",
+      "Explain concurrency model (for example per-instrument single-threaded event loop vs fine-grained locks)"
+    ],
+    "deliverables": [
+      "Core classes and data structures (OrderBook, PriceLevel, Order, Trade, MatchingEngine)",
+      "Order lifecycle states and matching algorithm flow",
+      "Concurrency and determinism trade-offs across multiple symbols"
+    ],
+    "hints": [
+      "Why do real exchanges often partition matching by instrument symbol on single-threaded event loops instead of locking inside the order book?",
+      "Think about how to support O(1) order cancellation by order_id while maintaining FIFO order inside each price level.",
+      "Separate matching logic from downstream trade publication via an event sink / listener interface."
+    ],
+    "reference_solution": "MatchingEngine routes commands by symbol to an isolated single-threaded OrderBook (avoiding lock contention while guaranteeing deterministic price-time matching). OrderBook holds sorted Bid/Ask PriceLevel maps (each level a doubly linked FIFO queue) plus an order_id -> node map for O(1) cancel. SelfTradePolicy resolves matching trader_ids; fills update remaining_qty, transition Order state (OPEN -> PARTIAL -> FILLED/CANCELLED), and publish immutable ExecutionReport/Trade events."
+  },
+  {
+    "id": "workflow-state-engine",
+    "kind": "oop-design",
+    "title": "DAG Workflow Orchestration Engine",
+    "difficulty": "hard",
+    "topics": [
+      "oop",
+      "system-design",
+      "concurrency"
+    ],
+    "statement": "Design an object-oriented workflow orchestration engine for multi-step business processes (such as order fulfillment or cloud provisioning). Workflows are directed acyclic graphs of steps supporting parallel branches, conditional transitions, per-step retries, compensating rollback actions (sagas) on failure, and crash-safe persistence behind a repository interface.",
+    "requirements": [
+      "Define workflows as validated DAGs of steps with dependencies, conditional guards, and parallel fan-out/fan-in",
+      "Track execution state per workflow run and per step (PENDING, READY, RUNNING, SUCCEEDED, FAILED, COMPENSATING, COMPENSATED)",
+      "Run compensating actions in reverse dependency order when a non-recoverable step fails",
+      "Ensure idempotent step execution, crash recovery via a persisted state store, and pause/resume/cancel controls"
+    ],
+    "deliverables": [
+      "Core classes and interfaces (WorkflowDefinition, WorkflowRun, StepTask, Compensator, RunRepository, Executor)",
+      "State machine for forward execution versus saga compensation",
+      "How crash recovery and duplicate step deliveries are kept safe"
+    ],
+    "hints": [
+      "Separate the immutable WorkflowDefinition (the DAG blueprint) from the mutable WorkflowRun (one execution's state).",
+      "Think about what happens if the engine crashes right after a step finishes externally but before its completion is persisted.",
+      "Model compensation as an explicit reverse-order phase that only compensates steps that actually succeeded."
+    ],
+    "reference_solution": "WorkflowDefinition validates an acyclic graph of StepSpec nodes (action handler, optional Compensator, RetryPolicy, Guard). WorkflowEngine creates a WorkflowRun persisted via a RunRepository interface (using optimistic versioning and idempotency keys per step attempt). Ready steps fan out to an Executor; on terminal failure, SagaCoordinator transitions the run to COMPENSATING and invokes compensators in reverse completion order before marking FAILED/COMPENSATED."
   }
 ]

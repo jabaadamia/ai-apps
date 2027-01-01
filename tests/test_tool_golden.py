@@ -12,12 +12,27 @@ from pathlib import Path
 import pytest
 import yaml
 
+from src import tools
 from src.act import call_tool
+from src.ingest.bank import load_bank
 from src.tools import tools_for
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = sorted((ROOT / "evals" / "tools").glob("*.yaml"))
 CASES = [(f.stem, case) for f in FILES for case in yaml.safe_load(f.read_text(encoding="utf-8"))["cases"]]
+
+# Original 8-question HW2 seed bank (PR #29). `mr-irrational.yaml` asserts exact totals against
+# this seed set; full live-bank coverage for `find_questions` runs in `tests/test_find_questions.py`.
+HW2_SEED_IDS = frozenset({
+    "two-sum",
+    "valid-parentheses",
+    "product-except-self",
+    "merge-intervals",
+    "find-anagrams",
+    "parking-lot",
+    "rate-limiter",
+    "booking-system",
+})
 
 
 def subset(expected: dict, actual) -> bool:
@@ -26,7 +41,10 @@ def subset(expected: dict, actual) -> bool:
 
 
 @pytest.mark.parametrize("owner, case", CASES, ids=[f"{o}:{c['id']}" for o, c in CASES])
-def test_tool_golden_case(owner, case):
+def test_tool_golden_case(owner, case, monkeypatch):
+    if owner == "mr-irrational" and case.get("tool") == "find_questions":
+        seed_bank = [q for q in load_bank() if q["id"] in HW2_SEED_IDS]
+        monkeypatch.setattr(tools, "load_bank", lambda: seed_bank)
     call = {"id": case["id"], "name": case["tool"], "arguments": json.dumps(case["arguments"])}
     out = call_tool(call, tools_for(case.get("caller")), case.get("caller"))
     if case["expect"] == "ok":

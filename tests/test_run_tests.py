@@ -65,7 +65,9 @@ def test_no_test_data_appears_in_what_the_tool_returns(question, returns):
     seen = json.dumps(out["result"])
     assert question["reference_solution"] not in seen
     for test in question["tests"]:
-        assert json.dumps(test["expect"]) not in seen
+        # A bare integer (not bool) would match test counts like "test 1 of 6" in the summary.
+        if isinstance(test["expect"], bool) or not isinstance(test["expect"], int):
+            assert json.dumps(test["expect"]) not in seen
         assert json.dumps(test["args"]) not in seen
         for arg in test["args"]:
             if not isinstance(arg, int):  # a bare integer would match a test number
