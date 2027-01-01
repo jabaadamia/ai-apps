@@ -3,6 +3,8 @@
 **Golden set:** `evals/golden.yaml` at commit `4276715` · 10 items · types: `factual 3, reasoning 2, edge 2, refusal 2, format 1`
 **Judge model:** `Kimi-K2.6` (Azure AI Foundry, Moonshot AI family, via `JUDGE_MODEL`) · **Answering model:** `gpt-6-luna` (Azure AI Foundry, OpenAI family, via `MODEL_ID`)
 
+**Since #97** the answering model is `gpt-4o` (same OpenAI family, same `Kimi-K2.6` judge), because `gpt-6-luna`'s subscription ended. Live run on 2027-01-01 against the new Azure resource, committed as `evals/results/2027-01-01-2125.json`: 9/10 passed · pass rate 0.90 · threshold 0.7 (the miss, g8, refused the employer question instead of answering it).
+
 ## The green run
 
 Pull request `#53` ("feat: grounded policy help (AC7) and Lab 9 golden set CI gate") · run link `https://github.com/jabaadamia/ai-apps/actions/runs/47316043356` · last line of the output, pasted:
