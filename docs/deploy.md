@@ -65,7 +65,7 @@ make deploy-web     # builds web/ on Vercel and promotes it to production
 | `MOCKMATE_TRUST_PROXY_HEADERS` | `true` | plain |
 | `CORS_ORIGINS` | `none` (the browser never calls the API across sites) | plain |
 
-Production runs on **Azure AI Foundry** (`LLM_PROVIDER=azure`), the same provider the team uses locally. Models use the Azure defaults in `src/llm.py`: `gpt-6-luna` (typed turns), `gpt-audio-mini` (spoken replies), `gpt-4o-mini-transcribe` (transcription). On OpenRouter the speech models did not work, which is why production moved. To change a model, add it to `--set-env-vars` in the `Makefile`, for example `MODEL_ID=...`.
+Production runs on **Azure AI Foundry** (`LLM_PROVIDER=azure`), the same provider the team uses locally. Models are set explicitly in the `Makefile` (`MODEL_ID`, `VOICE_MODEL`, `STT_MODEL`), because the code default `gpt-6-luna` is gone (its subscription ended): `gpt-4o` (typed turns), `gpt-audio-mini` (spoken replies), `gpt-4o-mini-transcribe` (transcription). They are deployment names on the team's Azure AI resource (`jubaphkhakadze-8376-resource`, Sweden Central); the endpoint and KEY 1 are in the Azure Portal under that resource → Keys and Endpoint. `gpt-4o` retires on 14 April 2027. On OpenRouter the speech models did not work, which is why production moved. To change a model, add it to `--set-env-vars` in the `Makefile`, for example `MODEL_ID=...`.
 
 **Vercel** (Production environment):
 
