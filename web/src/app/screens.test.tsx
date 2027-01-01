@@ -131,6 +131,21 @@ describe("02 · Interview room", () => {
     fireEvent.click(screen.getByRole("tab", { name: "solution.py" }));
     expect(screen.getByRole("tab", { name: "solution.py" })).toHaveAttribute("aria-selected", "true");
   });
+
+  it("provides mobile workspace tabs to switch cleanly between Question, Code, and Interviewer", () => {
+    render(<InterviewRoom />);
+    const tabs = screen.getByRole("tablist", { name: "Interview workspace panels" });
+    const qTab = within(tabs).getByRole("tab", { name: "Question" });
+    const codeTab = within(tabs).getByRole("tab", { name: "Code" });
+    const chatTab = within(tabs).getByRole("tab", { name: "Interviewer" });
+
+    expect(chatTab).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(qTab);
+    expect(qTab).toHaveAttribute("aria-selected", "true");
+    expect(chatTab).toHaveAttribute("aria-selected", "false");
+    fireEvent.click(codeTab);
+    expect(codeTab).toHaveAttribute("aria-selected", "true");
+  });
 });
 
 describe("03 · Session report", () => {

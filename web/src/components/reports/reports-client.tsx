@@ -141,14 +141,14 @@ export function ReportsClient() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-8 px-6 pb-20 pt-10 sm:px-10 lg:px-16 xl:px-20">
-      <section className="flex flex-wrap items-end justify-between gap-6">
-        <div className="flex max-w-[680px] flex-col gap-3">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 sm:gap-8 sm:px-10 sm:pb-20 sm:pt-10 lg:px-16 xl:px-20">
+      <section className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex max-w-[680px] flex-col gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5">
             <span aria-hidden className="size-1.5 rounded-full bg-ember" />
             <Label tone="muted">Sessions &amp; reports · private to your account</Label>
           </div>
-          <h1 className="font-serif text-[44px] leading-[48px] tracking-[-0.01em] sm:text-[56px] sm:leading-[60px]">
+          <h1 className="font-serif text-[36px] leading-[40px] tracking-[-0.01em] sm:text-[56px] sm:leading-[60px]">
             Your practice <em>sessions</em>.
           </h1>
           <p className="text-[15px] leading-6 text-fg-muted">
@@ -219,25 +219,25 @@ export function ReportsClient() {
           {sessions.length > 0 && (
             <section
               aria-label="Session overview"
-              className="grid grid-cols-2 gap-4 rounded-md border border-line bg-raised px-6 py-5 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-4 rounded-md border border-line bg-raised px-4 py-4 sm:grid-cols-4 sm:px-6 sm:py-5"
             >
               <div className="flex flex-col-reverse gap-1">
                 <span className="text-xs text-fg-subtle">Total sessions</span>
-                <span className="text-[28px] font-light leading-[32px] tracking-[-0.02em]">{counts.total}</span>
+                <span className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[28px] sm:leading-[32px]">{counts.total}</span>
               </div>
-              <div className="flex flex-col-reverse gap-1 border-l border-line pl-5">
+              <div className="flex flex-col-reverse gap-1 border-l border-line pl-4 sm:pl-5">
                 <span className="text-xs text-fg-subtle">Finished</span>
-                <span className="text-[28px] font-light leading-[32px] tracking-[-0.02em]">{counts.completed}</span>
+                <span className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[28px] sm:leading-[32px]">{counts.completed}</span>
               </div>
               <div className="flex flex-col-reverse gap-1 border-t border-line pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
                 <span className="text-xs text-fg-subtle">In progress</span>
-                <span className="text-[28px] font-light leading-[32px] tracking-[-0.02em]">{counts.inProgress}</span>
+                <span className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[28px] sm:leading-[32px]">{counts.inProgress}</span>
               </div>
-              <div className="flex flex-col-reverse gap-1 border-l border-t border-line pl-5 pt-4 sm:border-t-0 sm:pt-0">
+              <div className="flex flex-col-reverse gap-1 border-l border-t border-line pl-4 pt-4 sm:border-t-0 sm:pl-5 sm:pt-0">
                 <span className="text-xs text-fg-subtle">
                   Average rubric {counts.graded > 0 ? `(${counts.graded} graded)` : ""}
                 </span>
-                <span className="text-[28px] font-light leading-[32px] tracking-[-0.02em]">
+                <span className="text-[24px] font-light leading-[28px] tracking-[-0.02em] sm:text-[28px] sm:leading-[32px]">
                   {counts.average !== null ? `${counts.average.toFixed(1)} / 5` : "—"}
                 </span>
               </div>
@@ -245,8 +245,8 @@ export function ReportsClient() {
           )}
 
           {sessions.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
-              <div className="flex items-center gap-2" role="group" aria-label="Filter sessions by status">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter sessions by status">
                 {FILTERS.map((opt) => {
                   const active = filter === opt.value;
                   return (
@@ -312,27 +312,51 @@ export function ReportsClient() {
                 return (
                   <li
                     key={s.session_id}
-                    className="flex flex-col gap-4 rounded-md border border-line bg-raised p-6 transition-colors hover:border-line-strong"
+                    className="flex flex-col gap-3.5 overflow-hidden rounded-md border border-line bg-raised p-4 transition-colors hover:border-line-strong sm:gap-4 sm:p-6"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <Tag tone={isFinished ? "pass" : "ember"}>
-                            {isFinished ? "Finished" : "In progress"}
-                          </Tag>
-                          {isFinished && (
-                            <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">
-                              Read-only
-                            </span>
-                          )}
-                          <span className="font-mono text-xs text-fg-subtle">{formatDate(s.created_at)}</span>
-                        </div>
+                    {/* Top row: status + date on left, score cleanly anchored top-right inside card */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <Tag tone={isFinished ? "pass" : "ember"}>
+                          {isFinished ? "Finished" : "In progress"}
+                        </Tag>
+                        {isFinished && (
+                          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">
+                            Read-only
+                          </span>
+                        )}
+                        <span className="font-mono text-xs text-fg-subtle">{formatDate(s.created_at)}</span>
+                      </div>
 
+                      <div className="shrink-0 text-right">
+                        {s.has_report && typeof s.overall_score === "number" ? (
+                          <div className="flex items-baseline justify-end gap-1">
+                            <span
+                              className={cn(
+                                "font-serif text-[28px] leading-[30px] sm:text-[36px] sm:leading-[36px]",
+                                scoreTone(s.overall_score),
+                              )}
+                            >
+                              {s.overall_score.toFixed(1)}
+                            </span>
+                            <span className="font-serif text-[15px] text-fg-subtle sm:text-lg">/ 5</span>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-[11px] text-fg-subtle">
+                            {isFinished ? "Report not generated" : "In session"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Bottom row: questions + meta on left, actions neatly wrapped on right/below */}
+                    <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between md:gap-6">
+                      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           {s.questions.map((q) => (
                             <span
                               key={q.id}
-                              className="inline-flex items-center gap-2 rounded-[4px] border border-line bg-sunken px-2.5 py-1 text-xs"
+                              className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-[4px] border border-line bg-sunken px-2.5 py-1 text-xs"
                             >
                               <span className="font-medium text-fg">{q.title}</span>
                               <span className="font-mono text-[10.5px] text-fg-subtle">
@@ -350,54 +374,39 @@ export function ReportsClient() {
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 flex-col items-end gap-3">
-                        {s.has_report && typeof s.overall_score === "number" ? (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className={cn("font-serif text-[36px] leading-[36px]", scoreTone(s.overall_score))}>
-                              {s.overall_score.toFixed(1)}
-                            </span>
-                            <span className="font-serif text-lg text-fg-subtle">/ 5</span>
-                          </div>
-                        ) : (
-                          <span className="font-mono text-[11px] text-fg-subtle">
-                            {isFinished ? "Report not generated" : "In session"}
-                          </span>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          {isFinished ? (
-                            <>
-                              <Button href={`/session/${s.session_id}/report`} variant="primary">
-                                {s.has_report ? "View report" : "Generate report"}
-                              </Button>
-                              <Button href={`/session/${s.session_id}`} variant="secondary">
-                                Transcript &amp; code
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button href={`/session/${s.session_id}`} variant="primary">
-                                Resume session
-                              </Button>
-                              <Button href={`/session/${s.session_id}/report`} variant="secondary">
-                                End &amp; report
-                              </Button>
-                            </>
-                          )}
-                          {!isConfirming && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              disabled={deletingId !== null}
-                              onClick={() => {
-                                setDeleteError(null);
-                                setConfirmingId(s.session_id);
-                              }}
-                            >
-                              Delete
+                      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 md:shrink-0 md:border-t-0 md:pt-0">
+                        {isFinished ? (
+                          <>
+                            <Button href={`/session/${s.session_id}/report`} variant="primary">
+                              {s.has_report ? "View report" : "Generate report"}
                             </Button>
-                          )}
-                        </div>
+                            <Button href={`/session/${s.session_id}`} variant="secondary">
+                              Transcript &amp; code
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button href={`/session/${s.session_id}`} variant="primary">
+                              Resume session
+                            </Button>
+                            <Button href={`/session/${s.session_id}/report`} variant="secondary">
+                              End &amp; report
+                            </Button>
+                          </>
+                        )}
+                        {!isConfirming && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={deletingId !== null}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setConfirmingId(s.session_id);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        )}
                       </div>
                     </div>
 

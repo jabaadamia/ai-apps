@@ -62,8 +62,8 @@ export function SessionBar({
 
   return (
     <header className="relative shrink-0">
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-4 px-6 py-2 lg:px-10">
-        <div className="flex items-center gap-5">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:min-h-16 sm:px-6 lg:flex-nowrap lg:gap-4 lg:px-10">
+        <div className="order-1 flex shrink-0 items-center gap-3 sm:gap-5">
           <Link href="/" className="flex items-center">
             <Logo />
           </Link>
@@ -79,7 +79,22 @@ export function SessionBar({
             </Link>
           )}
         </div>
-        <ol aria-label="Questions" className="flex items-center gap-4">
+        <div className="order-2 flex shrink-0 items-center gap-2.5 sm:gap-5 lg:order-3">
+          {readOnly && (
+            <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle sm:inline">
+              Read-only review
+            </span>
+          )}
+          <p className="font-mono text-xs sm:text-[15px]" aria-label={`${shownElapsed} of ${shownLimit}`}>
+            {shownElapsed}
+            <span className="ml-1 text-[11px] text-fg-subtle sm:ml-2 sm:text-[13px]">/ {shownLimit}</span>
+          </p>
+          <Button href={reportHref}>{readOnly ? "View report" : "End & get report"}</Button>
+        </div>
+        <ol
+          aria-label="Questions"
+          className="order-3 flex w-full items-center gap-3 overflow-x-auto border-t border-line/60 pt-2 lg:order-2 lg:w-auto lg:gap-4 lg:border-t-0 lg:pt-0"
+        >
           {progress.map((q, i) => {
             const isSelected = readOnly ? selectedIndex === i : q.state === "now";
             const content = (
@@ -89,7 +104,7 @@ export function SessionBar({
                 </span>
                 <span
                   className={cn(
-                    "text-sm",
+                    "whitespace-nowrap text-xs sm:text-sm",
                     isSelected && "font-medium text-fg",
                     !isSelected && q.state === "done" && "text-fg-muted",
                     !isSelected && q.state !== "done" && "text-fg-subtle",
@@ -106,8 +121,8 @@ export function SessionBar({
             );
             return (
               <Fragment key={q.number}>
-                {i > 0 && <li aria-hidden className="h-px w-7 bg-line-strong" />}
-                <li aria-current={isSelected ? "step" : undefined} className="flex items-center gap-2">
+                {i > 0 && <li aria-hidden className="h-px w-5 shrink-0 bg-line-strong sm:w-7" />}
+                <li aria-current={isSelected ? "step" : undefined} className="flex shrink-0 items-center gap-2">
                   {readOnly && onSelectQuestion ? (
                     <button
                       type="button"
@@ -124,18 +139,6 @@ export function SessionBar({
             );
           })}
         </ol>
-        <div className="flex items-center gap-5">
-          {readOnly && (
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-fg-subtle">
-              Read-only review
-            </span>
-          )}
-          <p className="font-mono text-[15px]" aria-label={`${shownElapsed} of ${shownLimit}`}>
-            {shownElapsed}
-            <span className="ml-2 text-[13px] text-fg-subtle">/ {shownLimit}</span>
-          </p>
-          <Button href={reportHref}>{readOnly ? "View report" : "End & get report"}</Button>
-        </div>
       </div>
       <div
         role="progressbar"

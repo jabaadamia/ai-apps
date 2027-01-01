@@ -44,7 +44,7 @@ export function Transcript({
           const isSelected = selectedSnapshotTurn !== undefined && selectedSnapshotTurn !== null && e.turnIndex === selectedSnapshotTurn;
           return (
             <li key={i} className="flex flex-col gap-[7px]">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>{candidateLabel(e)}</Label>
                 {onInspectCode && hasCode && (
                   <button
@@ -61,13 +61,13 @@ export function Transcript({
                   </button>
                 )}
               </div>
-              <p className="border-l-2 border-line-strong pl-3.5 text-[15px] leading-[23px] text-fg-muted">{e.text}</p>
+              <p className="break-words border-l-2 border-line-strong pl-3.5 text-[15px] leading-[23px] text-fg-muted">{e.text}</p>
             </li>
           );
         }
         return (
           <li key={i} className="flex flex-col gap-[7px]">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label tone={e.streaming ? "ember" : "subtle"}>
                 {e.streaming ? "Interviewer · streaming · first sentence 380 ms" : `Interviewer · ${e.time}`}
               </Label>
@@ -81,7 +81,7 @@ export function Transcript({
                 </button>
               )}
             </div>
-            <p className="text-[16px] leading-[25px]">{e.text}</p>
+            <p className="break-words text-[15px] leading-6 sm:text-[16px] sm:leading-[25px]">{e.text}</p>
             {e.streaming && (
               <span className="flex gap-[5px] pt-1" aria-label="More sentences coming">
                 <span className="size-[5px] animate-pulse rounded-full bg-ember" />

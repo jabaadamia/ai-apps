@@ -93,13 +93,13 @@ export function AccountClient() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-8 px-6 pb-20 pt-10 sm:px-10">
-      <section className="flex flex-col gap-3">
+    <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-6 px-4 pb-16 pt-8 sm:gap-8 sm:px-10 sm:pb-20 sm:pt-10">
+      <section className="flex flex-col gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <span aria-hidden className="size-1.5 rounded-full bg-ember" />
           <Label tone="muted">Account</Label>
         </div>
-        <h1 className="font-serif text-[44px] leading-[48px] tracking-[-0.01em] sm:text-[56px] sm:leading-[60px]">
+        <h1 className="font-serif text-[36px] leading-[40px] tracking-[-0.01em] sm:text-[56px] sm:leading-[60px]">
           Profile &amp; <em>settings</em>.
         </h1>
         <p className="max-w-[560px] text-[15px] leading-6 text-fg-muted">
@@ -146,7 +146,7 @@ export function AccountClient() {
             {/* Profile card */}
             <section
               aria-labelledby="profile-heading"
-              className="flex flex-col justify-between gap-6 rounded-md border border-line bg-raised p-7"
+              className="flex flex-col justify-between gap-6 rounded-md border border-line bg-raised p-5 sm:p-7"
             >
               <div className="flex flex-col gap-5">
                 <div className="flex items-center justify-between gap-3">
@@ -169,7 +169,7 @@ export function AccountClient() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-line pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <span className="text-xs text-fg-subtle">Signed in with email &amp; password</span>
                 <Button type="button" variant="secondary" disabled={signingOut} onClick={() => void handleSignOut()}>
                   {signingOut ? "Signing out…" : "Sign out"}
@@ -180,7 +180,7 @@ export function AccountClient() {
             {/* Practice overview card */}
             <section
               aria-labelledby="practice-overview-heading"
-              className="flex flex-col justify-between gap-6 rounded-md border border-line bg-raised p-7"
+              className="flex flex-col justify-between gap-6 rounded-md border border-line bg-raised p-5 sm:p-7"
             >
               <div className="flex flex-col gap-5">
                 <div className="flex items-center justify-between">
@@ -225,7 +225,7 @@ export function AccountClient() {
           {/* Data & privacy clarity */}
           <section
             aria-labelledby="data-privacy-heading"
-            className="flex flex-col gap-3 rounded-md border border-line bg-raised p-7"
+            className="flex flex-col gap-3 rounded-md border border-line bg-raised p-5 sm:p-7"
           >
             <Label tone="muted">Data &amp; privacy</Label>
             <h2 id="data-privacy-heading" className="text-lg font-medium">
@@ -256,7 +256,7 @@ export function AccountClient() {
           {/* Separated Danger Zone */}
           <section
             aria-labelledby="danger-zone-heading"
-            className="flex flex-col gap-4 rounded-md border border-fail/35 bg-raised p-7"
+            className="flex flex-col gap-4 rounded-md border border-fail/35 bg-raised p-5 sm:p-7"
           >
             <div className="flex flex-col gap-1.5">
               <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.07em] text-fail">

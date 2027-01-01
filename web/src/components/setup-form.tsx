@@ -7,15 +7,7 @@ import { Button } from "@/components/button";
 import { ApiError, questionsApi, sessionsApi, type BankQuestionOut, type SessionCreateIn } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { DIFFICULTIES, ROUNDS } from "@/lib/sample";
-
-const BANK_TOPICS: Array<{ label: string; slug: string }> = [
-  { label: "Arrays", slug: "arrays" },
-  { label: "Hash map", slug: "hash-map" },
-  { label: "Stack", slug: "stack" },
-  { label: "Strings", slug: "strings" },
-  { label: "OOP", slug: "oop" },
-  { label: "System design", slug: "system-design" },
-];
+import { FALLBACK_TOPICS, formatTopic } from "@/lib/topics";
 
 const ROUND_LABELS: Record<"coding" | "oop-design" | "mixed", string> = {
   coding: "Coding",
@@ -82,16 +74,40 @@ export function SetupForm() {
     [questionIdsInput],
   );
 
+  const availableTopics = useMemo(() => {
+    if (!bankQuestions) return FALLBACK_TOPICS;
+    const diff = difficulty === "Surprise me" ? null : difficulty.toLowerCase();
+    const seen = new Set<string>();
+    for (const q of bankQuestions) {
+      if (round !== "mixed" && q.kind !== round) continue;
+      if (diff && q.difficulty !== diff) continue;
+      for (const t of q.topics) seen.add(t);
+    }
+    return Array.from(seen)
+      .sort((a, b) => formatTopic(a).localeCompare(formatTopic(b)))
+      .map((slug) => ({ slug, label: formatTopic(slug) }));
+  }, [bankQuestions, round, difficulty]);
+
+  const activeTopics = useMemo(() => {
+    if (!bankQuestions) return topics;
+    const allowed = new Set(availableTopics.map((t) => t.slug));
+    const pruned = new Set<string>();
+    for (const t of topics) {
+      if (allowed.has(t)) pruned.add(t);
+    }
+    return pruned;
+  }, [bankQuestions, availableTopics, topics]);
+
   const filterMatchCount = useMemo(() => {
     if (!bankQuestions || parsedIds.length > 0) return null;
     const diff = difficulty === "Surprise me" ? null : difficulty.toLowerCase();
     return bankQuestions.filter((q) => {
       if (round !== "mixed" && q.kind !== round) return false;
       if (diff && q.difficulty !== diff) return false;
-      if (topics.size > 0 && !q.topics.some((t) => topics.has(t))) return false;
+      if (activeTopics.size > 0 && !q.topics.some((t) => activeTopics.has(t))) return false;
       return true;
     }).length;
-  }, [bankQuestions, parsedIds.length, round, difficulty, topics]);
+  }, [bankQuestions, parsedIds.length, round, difficulty, activeTopics]);
 
   const toggleTopic = (slug: string) =>
     setTopics((current) => {
@@ -115,7 +131,7 @@ export function SetupForm() {
             ...(difficulty !== "Surprise me"
               ? { difficulty: difficulty.toLowerCase() as "easy" | "medium" | "hard" }
               : {}),
-            ...(topics.size > 0 ? { topics: Array.from(topics) } : {}),
+            ...(activeTopics.size > 0 ? { topics: Array.from(activeTopics) } : {}),
             time_budget_minutes: minutes,
           };
 
@@ -145,7 +161,7 @@ export function SetupForm() {
     <form
       onSubmit={handleSubmit}
       aria-labelledby="setup-title"
-      className="w-full max-w-[600px] rounded-md border border-line bg-raised p-6 sm:p-8 lg:p-9"
+      className="w-full max-w-[600px] rounded-md border border-line bg-raised p-5 sm:p-8 lg:p-9"
     >
       <div className="flex flex-col gap-1.5 pb-[22px]">
         <h2 id="setup-title" className="text-[22px] font-medium tracking-[-0.01em]">
@@ -178,7 +194,7 @@ export function SetupForm() {
       </Row>
 
       <Row number="02" title="Difficulty">
-        <div className="flex flex-wrap gap-x-7 gap-y-2">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 sm:gap-x-7">
           {DIFFICULTIES.map((d) => {
             const on = d === difficulty;
             return (
@@ -201,8 +217,8 @@ export function SetupForm() {
 
       <Row number="03" title="Focus topics" note="optional">
         <div className="flex flex-wrap gap-2">
-          {BANK_TOPICS.map(({ label, slug }) => {
-            const on = topics.has(slug);
+          {availableTopics.map(({ label, slug }) => {
+            const on = activeTopics.has(slug);
             return (
               <button
                 key={slug}
