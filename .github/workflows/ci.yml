@@ -18,7 +18,7 @@ jobs:
         run: python -m evals.run_golden
         env:
           LLM_PROVIDER: azure
-          MODEL_ID: gpt-6-luna
+          MODEL_ID: gpt-4o
           JUDGE_MODEL: Kimi-K2.6
           AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
           AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}

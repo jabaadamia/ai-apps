@@ -47,6 +47,7 @@ DEFAULT_AZURE_API_VERSION = "2025-03-01-preview"
 # via `MOCKMATE_COST_RATES_JSON`.
 DEFAULT_COST_RATES: dict[str, dict[str, float]] = {
     "gpt-6-luna": {"in": 0.10, "out": 0.50},
+    "gpt-4o": {"in": 2.50, "out": 10.00},
     "gpt-5-mini": {"in": 0.25, "out": 2.00},
     "gpt-4.1-mini": {"in": 0.40, "out": 1.60},
     "gpt-audio-mini": {"in": 0.60, "out": 2.40, "audio_in": 10.00, "audio_out": 20.00},
