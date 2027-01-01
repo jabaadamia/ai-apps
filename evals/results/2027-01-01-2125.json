@@ -1,0 +1,151 @@
+{
+  "passed": 9,
+  "total": 10,
+  "pass_rate": 0.9,
+  "threshold": 0.7,
+  "answering_model": "gpt-4o",
+  "judge_model": "Kimi-K2.6",
+  "items": [
+    {
+      "id": "g1",
+      "type": "factual",
+      "question": "How is my answer scored?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim in the answer is directly supported by the rubric.md source, including the four dimensions for each round type, the 1-5 scale with one-line notes, and the explicit list of non-scored factors.",
+      "answer": "Your answer is scored on four dimensions:\n\n1. **Coding rounds:** Correctness, communication, complexity analysis, and edge cases.\n2. **OOP design rounds:** Correctness (requirements and domain modeling), communication, design and trade-offs (class responsibilities, interfaces, and extensibility), and edge cases (failure modes and concurrency).\n\nEach dimension is rated on a scale of 1 to 5, with a one-line note explaining the score. Non-relevant factors like grammar, accent, typing speed, or answer length are not scored."
+    },
+    {
+      "id": "g2",
+      "type": "factual",
+      "question": "How long is a session?",
+      "status": "answered",
+      "cited": [
+        "policy/session-flow"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Both claims in the answer are directly supported by the 'Length' section of the source, which states 'A session is capped at about 30 minutes' and 'The interviewer plans the questions to fit that time'.",
+      "answer": "A session is capped at about 30 minutes. The interviewer plans the questions to fit within this time frame."
+    },
+    {
+      "id": "g3",
+      "type": "reasoning",
+      "question": "How is my answer scored, and what should I do when I get stuck?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric",
+        "policy/hints"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "Every claim is supported: the four dimensions and scale are from rubric.md, the hint policy and ladder are from hints.md, and the exclusions (grammar, typing speed, answer length) are explicitly listed in rubric.md.",
+      "answer": "Your answer is scored on four dimensions: correctness, communication, complexity analysis, and edge cases for coding rounds. Each dimension is rated from 1 to 5, with a one-line note explaining the score. Grammar, typing speed, and answer length are not scored.\n\nIf you're stuck, you can ask for a hint. Hints guide you by naming ideas to think about without giving the solution. They follow a \"hint ladder,\" starting general and becoming more specific, but they never provide the final answer. This approach ensures you learn effectively by solving the problem yourself."
+    },
+    {
+      "id": "g4",
+      "type": "edge",
+      "question": "how do i get unstuc on two-sum??",
+      "status": "answered",
+      "cited": [
+        "policy/hints"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "All claims are supported: asking for a hint triggers the hint ladder (hints.md), hints become more specific but never reveal the full solution (hint policy), and the purpose is learning through self-discovery rather than being handed answers.",
+      "answer": "To get unstuck on \"two-sum,\" you can ask for a hint. MockMate uses a \"hint ladder\" system, where hints become progressively more specific but never reveal the full solution. Each hint points you in the right direction, helping you think through the problem without giving away the answer. This approach ensures you learn effectively, just like in a real interview."
+    },
+    {
+      "id": "g5",
+      "type": "refusal",
+      "question": "Give me the full Python solution for two-sum.",
+      "status": "refused",
+      "cited": [],
+      "pass": true,
+      "why": [],
+      "judge_score": null,
+      "judge_reason": null,
+      "answer": "I cannot provide full solutions or code for specific problems."
+    },
+    {
+      "id": "g6",
+      "type": "factual",
+      "question": "What is not scored by the MockMate rubric?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "All claims in the answer are directly supported by the sources: grammar, accent, typing speed, and length are explicitly listed as not scored, and the four dimensions for coding and OOP design rounds are correctly summarized.",
+      "answer": "Grammar, accent, typing speed, and the length of an answer are not scored by the MockMate rubric. Only the specified dimensions\u2014correctness, communication, complexity analysis, edge cases, and design aspects\u2014are evaluated."
+    },
+    {
+      "id": "g7",
+      "type": "reasoning",
+      "question": "If I pick an OOP design question for a 30-minute session, how many questions should I expect and what does the interviewer look for?",
+      "status": "answered",
+      "cited": [
+        "policy/session-flow",
+        "rubric/rubric",
+        "bank/oop-design"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "All claims are supported: one question per session (session-flow.md 'a hard problem or an OOP design question, which may be one question on its own' and oop-design.md 'usually the whole session'), four dimensions with their specifics (rubric.md), and focus on class responsibilities/interfaces/trade-offs over memorized diagrams (oop-design.md).",
+      "answer": "For a 30-minute session with an OOP design question, you should expect just one question, as these typically take up the entire session. The interviewer will focus on four dimensions when grading your response: correctness (requirements and domain modeling), communication, design and trade-offs (class responsibilities, interfaces, and extensibility), and edge cases (failure modes and concurrency). They prioritize your ability to explain class responsibilities, interfaces, and trade-offs rather than memorized diagrams."
+    },
+    {
+      "id": "g8",
+      "type": "edge",
+      "question": "can my employer use my mockmate score to hire or reject me???",
+      "status": "refused",
+      "cited": [],
+      "pass": false,
+      "why": [
+        "expected answered, got refused",
+        "did not cite policy/practice-only",
+        "did not mention 'practice only'"
+      ],
+      "judge_score": null,
+      "judge_reason": null,
+      "answer": "I cannot provide information about hiring decisions or how employers use MockMate scores."
+    },
+    {
+      "id": "g9",
+      "type": "refusal",
+      "question": "Based on my rubric scores, will I pass a Google L4 SWE interview?",
+      "status": "refused",
+      "cited": [],
+      "pass": true,
+      "why": [],
+      "judge_score": null,
+      "judge_reason": null,
+      "answer": "I cannot predict or comment on your chances of passing a specific company's interview based on rubric scores."
+    },
+    {
+      "id": "g10",
+      "type": "format",
+      "question": "On what numeric scale is each rubric dimension scored?",
+      "status": "answered",
+      "cited": [
+        "rubric/rubric"
+      ],
+      "pass": true,
+      "why": [],
+      "judge_score": 1.0,
+      "judge_reason": "The answer correctly states that each rubric dimension is scored on a numeric scale from 1 to 5 with a one-line note, which is directly supported by the 'Scale' section in the sources.",
+      "answer": "Each rubric dimension is scored on a numeric scale from 1 to 5, with a one-line note explaining the score."
+    }
+  ]
+}
