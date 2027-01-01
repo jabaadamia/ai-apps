@@ -25,9 +25,9 @@ def test_every_bank_question_has_an_estimate_and_unknown_fails_loudly():
 def test_planner_packs_coding_design_hard_and_mixed_within_budget():
     bank = load_bank()
 
-    # Coding round in 30 min packs both easy coding questions (10 + 10 = 20 <= 30)
+    # Coding round in 30 min packs three easy coding questions (10 + 10 + 10 = 30 <= 30)
     coding = plan_questions(bank, time_budget_minutes=30, round_kind="coding")
-    assert [q["id"] for q in coding] == ["two-sum", "valid-parentheses"]
+    assert [q["id"] for q in coding] == ["two-sum", "valid-parentheses", "csv-row-parser"]
     assert total_estimated_minutes(coding) <= 30
 
     # Tighter 15-min coding round fits only one easy coding question (10 <= 15)
@@ -61,18 +61,18 @@ def test_planner_packs_coding_design_hard_and_mixed_within_budget():
 
 def test_planner_returns_single_shortest_match_when_budget_is_smaller_than_any_match():
     bank = load_bank()
-    # Every oop-design question is >= 25 min, so a 15-min oop-design session returns one shortest match
-    picked = plan_questions(bank, time_budget_minutes=15, round_kind="oop-design")
+    # Every medium oop-design question is 25 min, so a 15-min budget returns the shortest match
+    picked = plan_questions(bank, time_budget_minutes=15, round_kind="oop-design", difficulty="medium")
     assert [q["id"] for q in picked] == ["parking-lot"]
 
 
 def test_planner_topic_filter_is_case_insensitive_and_fails_loudly_on_zero_matches():
     bank = load_bank()
     picked = plan_questions(bank, topics=["  STACK  "])
-    assert [q["id"] for q in picked] == ["valid-parentheses"]
+    assert [q["id"] for q in picked] == ["valid-parentheses", "normalize-posix-path"]
 
     with pytest.raises(NoMatchingQuestionsError, match="no questions match"):
-        plan_questions(bank, round_kind="oop-design", difficulty="easy")
+        plan_questions(bank, round_kind="coding", topics=["oop"])
 
     with pytest.raises(NoMatchingQuestionsError, match="no questions match"):
         plan_questions(bank, topics=["quantum-computing"])
@@ -107,7 +107,7 @@ def test_create_session_endpoint_plans_and_validates_filters(client, monkeypatch
     # Zero matches -> 422 with MockMate error shape, never silent fallback
     no_match = client.post(
         "/api/v1/sessions",
-        json={"round": "oop-design", "difficulty": "easy"},
+        json={"round": "coding", "topics": ["oop"]},
     )
     assert no_match.status_code == 422
     assert no_match.json()["field"] == "filters"

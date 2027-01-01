@@ -1,23 +1,12 @@
 from fastapi.testclient import TestClient
 
 from src.app import app
+from src.ingest.bank import load_bank
 
 client = TestClient(app)
 
-# With no question_ids, a session gets the whole bank in bank order (start_session). Two design
-# questions joined the bank with find_questions (docs/decisions/0010-question-bank-search.md).
-EXPECTED_IDS = [
-    "two-sum",
-    "valid-parentheses",
-    "product-except-self",
-    "merge-intervals",
-    "find-anagrams",
-    "parking-lot",
-    "rate-limiter",
-    "booking-system",
-    "backlog-spike",
-    "config-expander",
-]
+# With no question_ids, a session gets the whole bank in bank order (start_session).
+EXPECTED_IDS = [q["id"] for q in load_bank()]
 
 
 def test_create_session_returns_bank_questions() -> None:
@@ -38,24 +27,17 @@ def test_create_session_returns_bank_questions() -> None:
 def test_bank_shape_per_kind() -> None:
     resp = client.post("/api/v1/sessions", json={})
     assert resp.status_code == 201
-    by_id = {q["id"]: q for q in resp.json()["questions"]}
-    for qid in (
-        "two-sum",
-        "valid-parentheses",
-        "product-except-self",
-        "merge-intervals",
-        "find-anagrams",
-        "backlog-spike",
-        "config-expander",
-    ):
-        question = by_id[qid]
-        assert question["kind"] == "coding"
+    questions = resp.json()["questions"]
+    coding = [q for q in questions if q["kind"] == "coding"]
+    design = [q for q in questions if q["kind"] == "oop-design"]
+    assert len(coding) >= 35
+    assert len(design) >= 17
+    for question in coding:
         assert len(question["examples"]) >= 1
         assert all("input" in ex and "output" in ex for ex in question["examples"])
-    design = by_id["parking-lot"]
-    assert design["kind"] == "oop-design"
-    assert len(design["requirements"]) >= 1
-    assert len(design["deliverables"]) >= 1
+    for question in design:
+        assert len(question["requirements"]) >= 1
+        assert len(question["deliverables"]) >= 1
 
 
 def test_create_session_with_subset_ids() -> None:

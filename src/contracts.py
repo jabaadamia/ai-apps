@@ -56,7 +56,21 @@ PolicyTopic = Literal[
 # here is no longer used, so the model is never offered a filter that cannot match.
 QuestionKind = Literal["coding", "oop-design"]
 Difficulty = Literal["easy", "medium", "hard"]
-QuestionTopic = Literal["arrays", "hash-map", "oop", "stack", "strings", "system-design"]
+QuestionTopic = Literal[
+    "arrays",
+    "binary-search",
+    "concurrency",
+    "dp",
+    "graphs",
+    "hash-map",
+    "heaps",
+    "intervals",
+    "oop",
+    "stack",
+    "strings",
+    "system-design",
+    "trees",
+]
 
 # How many questions one search returns. Each result carries a full statement, so the bound is
 # what keeps a search from pasting the whole bank into the model's context.
